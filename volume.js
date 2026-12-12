@@ -250,16 +250,17 @@
       var cb = "_vw" + Math.random().toString(36).slice(2);
       var sc = document.createElement("script");
       var done = false;
+      function netErr(msg) { var e = new Error(msg); e.kind = "network"; return e; }
       var timer = setTimeout(function () {
-        if (done) return; done = true; cleanup(); reject(new Error("timeout"));
-      }, timeoutMs || 9000);
+        if (done) return; done = true; cleanup(); reject(netErr("timeout"));
+      }, timeoutMs || 15000);
       function cleanup() {
         clearTimeout(timer);
         if (sc.parentNode) sc.parentNode.removeChild(sc);
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
       }
       window[cb] = function (res) { if (done) return; done = true; cleanup(); resolve(res); };
-      sc.onerror = function () { if (done) return; done = true; cleanup(); reject(new Error("network")); };
+      sc.onerror = function () { if (done) return; done = true; cleanup(); reject(netErr("network")); };
       sc.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "callback=" + cb;
       (document.head || document.body).appendChild(sc);
     });
@@ -414,7 +415,7 @@
         "&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" + encodeURIComponent(VW_KEY) +
         "&query=" + encodeURIComponent(addr)).then(function (r) {
         var it = r && r.response && r.response.result && r.response.result.items && r.response.result.items[0];
-        if (!it || !it.id) throw new Error("주소를 찾지 못했습니다.");
+        if (!it || !it.id) { var e = new Error("주소를 찾지 못했습니다."); e.kind = "address"; throw e; }
         return {
           pnu: it.id,
           lat: it.point ? parseFloat(it.point.y) : lat,
@@ -428,7 +429,7 @@
       size: 1, page: 1, geometry: "false", attribute: "true"
     }).then(function (r) {
       var f = feats(r)[0];
-      if (!f || !f.properties || !f.properties.pnu) throw new Error("이 지점의 필지를 찾지 못했습니다.");
+      if (!f || !f.properties || !f.properties.pnu) { var e2 = new Error("이 지점의 필지를 찾지 못했습니다."); e2.kind = "parcel"; throw e2; }
       return { pnu: f.properties.pnu, lat: lat, lng: lng, addr: f.properties.addr || addr };
     });
   }
@@ -446,7 +447,7 @@
         if (f) {
           S.ring = ringOf(f);
           if (f.properties) {
-            if (f.properties.jiga) { S.jiga = parseFloat(f.properties.jiga) || 0; S.jigaYear = String(f.properties.gosi_year || ""); }
+            if (f.properties.jiga && !S.jiga) { S.jiga = parseFloat(f.properties.jiga) || 0; S.jigaYear = String(f.properties.gosi_year || ""); }
             if (f.properties.addr) S.addr = f.properties.addr;
           }
         }
@@ -462,12 +463,13 @@
         }
       }).catch(function () {});
 
-      var priceP = vwNed("getIndvdLandPriceAttr", { pnu: base.pnu, numOfRows: 30, pageNo: 1 }).then(function (r) {
+      var priceP = vwNed("getIndvdLandPriceAttr", { pnu: base.pnu, numOfRows: 50, pageNo: 1 }).then(function (r) {
         var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
         if (Array.isArray(arr) && arr.length) {
           arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
           var v = parseFloat(arr[0].pblntfPclnd) || 0;
-          if (v > 0 && !S.jiga) { S.jiga = v; S.jigaYear = String(arr[0].stdrYear || ""); }
+          // 개별공시지가 공표자료(가장 최근 stdrYear)를 우선 적용 — 주소요약 페이지와 같은 기준
+          if (v > 0) { S.jiga = v; S.jigaYear = String(arr[0].stdrYear || ""); }
         }
       }).catch(function () {});
 
@@ -512,7 +514,13 @@
         var lat0 = S.ring[0][1], lng0 = S.ring[0][0];
         S.la = areaOf(project(S.ring, lat0, lng0));
       }
-      if (!S.ring.length) throw new Error("필지 경계를 불러오지 못했습니다. 다른 주소로 시도해 주세요.");
+      if (!S.ring.length) { var e3 = new Error("필지 경계를 불러오지 못했습니다."); e3.kind = "parcel"; throw e3; }
+      // 필지 구성 초기화 (기본 1필지) — 다필지는 여기에 추가한다
+      S.origin = [S.ring[0][1], S.ring[0][0]];
+      S.parcels = [{ pnu: S.pnu, addr: S.addr, la: S.la, ring: S.ring, checked: true }];
+      S.baseParcel = S.parcels[0];
+      S.mapRings = [S.ring];
+      S.localPoly = project(S.ring, S.origin[0], S.origin[1]);
       return loadDistricts();
     }).then(function () {
       if (!S.params || S.paramsAddr !== S.addr) {
@@ -520,19 +528,33 @@
         S.paramsAddr = S.addr;
         S.floor = 1;
       }
+      S.applied = JSON.parse(JSON.stringify(S.params));
       S.ready = true;
       setStatus("");
+      S.applied = JSON.parse(JSON.stringify(S.params));
       renderAll(true);
     }).catch(function (e) {
-      setStatus((e && e.message ? e.message : "조회에 실패했습니다.") + " 주소를 다시 확인해 주세요.", "err");
+      // 주소 미검색 / 필지 미확인 / 네트워크·API 일시 오류를 구분해 안내
+      var kind = e && e.kind;
+      var msg = e && e.message ? e.message : "";
+      if (kind === "address" || msg.indexOf("주소를 찾지 못") >= 0) {
+        setStatus("입력한 주소로 필지를 찾지 못했습니다. 번지나 도로명주소를 다시 확인해 주세요.", "err");
+      } else if (kind === "parcel" || msg.indexOf("필지를 찾지 못") >= 0) {
+        setStatus("필지 경계를 확인하지 못했습니다. 지도에서 필지 위를 다시 클릭하거나 번지로 검색해 주세요.", "err");
+      } else {
+        setStatus("VWorld 서버 응답이 지연되거나 일시 오류입니다(네트워크·API). 입력한 주소는 그대로 두고 [필지 확인]을 다시 눌러 주세요.", "err");
+        try { console.warn("[volume] VWorld 오류:", e); } catch (err) {}
+      }
     });
   }
 
   function loadDistricts() {
     FOOT_CACHE = {};
-    var lat0 = S.ring[0][1], lng0 = S.ring[0][0];
-    S.localPoly = project(S.ring, lat0, lng0);
-    var b = bbox(S.ring);
+    var lat0 = S.origin ? S.origin[0] : S.ring[0][1], lng0 = S.origin ? S.origin[1] : S.ring[0][0];
+    if (!S.localPoly || !S.localPoly.length) S.localPoly = project(S.ring, lat0, lng0);
+    var rings = (S.mapRings && S.mapRings.length) ? S.mapRings : [S.ring];
+    var b = [1e9, 1e9, -1e9, -1e9];
+    rings.forEach(function (r) { var bb = bbox(r); b = [Math.min(b[0], bb[0]), Math.min(b[1], bb[1]), Math.max(b[2], bb[2]), Math.max(b[3], bb[3])]; });
     var siteArea = S.la || areaOf(S.localPoly);
     var zoneNames = S.designations.filter(function (d) {
       return ZONE[d.name] || /지역$/.test(d.name);
@@ -586,6 +608,63 @@
       });
       S.districtApprox = false;
     }).catch(function () { fallback(); });
+  }
+
+  /* ---------------- 필지 구성 (다필지) ---------------- */
+  function checkedParcels() {
+    return (S.parcels || []).filter(function (p) { return p.checked && p.ring && p.ring.length; });
+  }
+  function rebuildGeometry() {
+    var cs = checkedParcels();
+    if (!cs.length) return false;
+    S.origin = S.origin || [cs[0].ring[0][1], cs[0].ring[0][0]];
+    var polys = cs.map(function (p) { return [project(p.ring, S.origin[0], S.origin[1])]; });
+    var merged = polys[0];
+    if (polys.length > 1 && window.polygonClipping) {
+      try { merged = window.polygonClipping.union.apply(null, polys); } catch (e) { merged = polys[0]; }
+    }
+    var ring = biggestRing(merged) || polys[0][0];
+    S.localPoly = ring;
+    S.la = cs.reduce(function (s, p) { return s + (p.la || 0); }, 0) || areaOf(ring);
+    S.ring = cs[0].ring;
+    S.mapRings = cs.map(function (p) { return p.ring; });
+    FOOT_CACHE = {};
+    return true;
+  }
+  function applyParcelChange() {
+    if (!rebuildGeometry()) { setStatus("선택한 필지가 없습니다. 필지를 하나 이상 체크해 주세요.", "err"); return; }
+    setStatus("필지 구성으로 용도지역·면적을 다시 계산하는 중입니다…");
+    loadDistricts().then(function () {
+      if (!S.params || S.paramsAddr !== S.addr) { S.params = defaultParams(); S.paramsAddr = S.addr; }
+      S.ready = true;
+      renderAll(true);
+      setStatus("필지 구성을 반영했습니다. 구성 필지 " + checkedParcels().length + "개 · 공부 대지 " + m2p(S.la), "ok");
+    });
+  }
+  function addParcel(addr) {
+    setStatus("필지를 추가하는 중입니다…");
+    lookupPnu(addr, 0, 0).then(function (base) {
+      return vwData({
+        data: "LP_PA_CBND_BUBUN", geomFilter: "POINT(" + base.lng + " " + base.lat + ")",
+        size: 1, page: 1, geometry: "true", attribute: "true"
+      }).then(function (r) {
+        var f = feats(r)[0];
+        var ring = f ? ringOf(f) : [];
+        if (!ring.length) { setStatus("필지 경계를 찾지 못했습니다. 다른 번지로 시도해 주세요.", "err"); return; }
+        return vwNed("ladfrlList", { pnu: base.pnu, numOfRows: 1, pageNo: 1 }).then(function (lr) {
+          var lf = lr && lr.ladfrlVOList && lr.ladfrlVOList.ladfrlVOList && lr.ladfrlVOList.ladfrlVOList[0];
+          return lf ? (parseFloat(lf.lndpclAr) || 0) : 0;
+        }).catch(function () { return 0; }).then(function (la) {
+          if ((S.parcels || []).some(function (p) { return p.pnu === base.pnu; })) {
+            setStatus("이미 추가된 필지입니다.", "err"); return;
+          }
+          S.parcels.push({ pnu: base.pnu, addr: base.addr, la: la, ring: ring, checked: true });
+          applyParcelChange();
+        });
+      });
+    }).catch(function () {
+      setStatus("필지를 추가하지 못했습니다. 주소를 확인해 주세요.", "err");
+    });
   }
 
   /* ---------------- 파라미터 ---------------- */
@@ -813,8 +892,12 @@
     var needRaw = need;
     need = needRaw < 1 ? 0 : Math.floor(needRaw + 0.5);
 
-    var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly);
+    var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly, null);
     out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
+    var coreRectForPark = coreRectOf(out.footPoly, core);
+    if (p.parkMode !== "under" && p.parkMode !== "machine") {
+      park = parkingPlan(out.footPoly, coreRectForPark);
+    }
     var groundStalls = park.stalls.length;
     var underSpace = p.basement * baseFloorArea * 0.9;
     var underCap = p.parkMode === "ground" ? 0 : Math.floor(underSpace / (p.parkMode === "machine" ? 24 : 40));
@@ -856,10 +939,15 @@
   }
 
   /* ---- 주차 배치 (대지 여유공간에 2.5×5.0m 구획, 6m 차로) ---- */
-  function parkingPlan(footprint) {
+  function parkingPlan(footprint, coreRect) {
     var poly = S.localPoly;
     var stalls = [], rows = [];
     if (!poly.length) return { stalls: stalls, rows: rows };
+    var coreBox = coreRect ? bbox(coreRect) : null;
+    function hitsCore(xy) {
+      if (!coreBox) return false;
+      return xy[0] > coreBox[0] - 1.8 && xy[0] < coreBox[2] + 1.8 && xy[1] > coreBox[1] - 1.8 && xy[1] < coreBox[3] + 1.8;
+    }
     // 주 방향 = 가장 긴 경계
     var best = null, bestLen = 0;
     for (var i = 0; i < poly.length; i++) {
@@ -895,6 +983,7 @@
         if (pointInPoly(ctr, footUV) || pointInPoly(c1, footUV) || pointInPoly(c2, footUV) ||
           pointInPoly(c3, footUV) || pointInPoly(c4, footUV)) return false;
       }
+      if (hitsCore(toXY(u + w / 2, v + depth / 2))) return false;
       return !occupied(u, v, w);
     }
     var vLines = [], v;
@@ -1061,6 +1150,7 @@
 
   function renderLand() {
     var box = $("#vs-panel-land");
+    var cs = checkedParcels();
     var rows = [
       ["지번", esc(S.addr || "-")],
       ["PNU", esc(S.pnu)],
@@ -1084,17 +1174,74 @@
     }).join("");
 
     box.innerHTML =
-      '<div class="vs-def"><dt>구성 필지</dt><dd>1필지</dd></div>' +
+      '<div class="vs-parcel-box">' +
+        '<div class="vs-parcel-head"><b>선택한 토지</b><span>' + cs.length + '필지 · 공부 ' + m2p(S.la) + '</span></div>' +
+        '<div class="vs-row" style="margin-bottom:7px">' +
+          '<button type="button" class="dc-btn" id="vs-parcel-add" style="height:30px;font-size:11px;padding:0 6px">＋ 필지 추가</button>' +
+          '<button type="button" class="dc-btn" id="vs-parcel-auto" style="height:30px;font-size:11px;padding:0 6px">자동 구성 복원</button>' +
+          '<button type="button" class="dc-btn" id="vs-parcel-clear" style="height:30px;font-size:11px;padding:0 6px">선택 초기화</button>' +
+        '</div>' +
+        '<div class="vs-parcel-list">' +
+          ((S.parcels || []).map(function (p, i) {
+            return '<label class="vs-parcel-item' + (p.checked ? ' on' : '') + '">' +
+              '<input type="checkbox" data-parcel="' + i + '" ' + (p.checked ? 'checked' : '') + ' />' +
+              '<span><b>' + esc(p.addr || "-") + '</b><small>' + (p.la ? m2p(p.la) : '면적 미확인') + '</small></span></label>';
+          }).join("") || '<div class="vs-note">선택한 필지가 없습니다. 지도에서 필지를 클릭하세요.</div>') +
+        '</div>' +
+        '<p class="vs-note">체크한 필지 전체의 용도지역 편입 면적으로 계산합니다. 2필지 이상이면 하나의 건축 대지로 합쳐 봅니다.</p>' +
+      '</div>' +
+      '<div class="vs-sec-title">선택한 토지 기본정보</div>' +
+      '<div class="vs-def"><dt>구성 필지</dt><dd>' + cs.length + '필지</dd></div>' +
       rows.map(function (r, i) {
         return '<div class="vs-def"><dt>' + r[0] + '</dt><dd class="' + (i === 1 ? "sm" : "") + '">' + r[1] + '</dd></div>';
       }).join("") +
+      '<div class="vs-def"><dt>지구단위계획</dt><dd>' + (dguInside().length ? '포함 · ' + esc(dguInside().map(function (d) { return d.name; }).join(", ")) : (dguNear() ? '접함(경계 인접)' : '해당 없음')) + '</dd></div>' +
+      '<div class="vs-def"><dt>지단 기준 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
+      '<div class="vs-def"><dt>지단 허용 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
+      '<div class="vs-def"><dt>지단 상한 용적률</dt><dd>' + (S.dgu.length ? "법정용적률의 2배 이하" : ' 해당 없음') + '</dd></div>' +
+      (S.dgu.length ? '<div class="vs-dgu-line"><b>지구단위계획 적용 범위 확인</b><span>' + esc(dguInside().map(function (d) { return d.name; }).join(", ")) + ' 포함/접함 여부에 따라 건폐율·용적률·높이 기준이 달라집니다. [법규] 탭의 ‘지구단위 직접입력’에서 기준·허용·상한을 넣어 비교하세요.</span></div>' : '') +
       '<div class="vs-sec-title">용도지역 · 편입 면적</div>' + zoneHtml +
       (S.districtApprox ? '<p class="vs-note">용도지역별 면적 배분을 확인하지 못해 전체 대지를 대표 용도지역으로 계산했습니다.</p>' :
         '<p class="vs-note">용도지역별 면적은 VWorld 용도지역 도형과 필지 경계의 교차 면적입니다. 건폐율·용적률은 ' + esc(basisLabel()) +
         ' 기준 면적 가중평균이며, 지구단위계획·정비구역이 더 낮게 정하면 [법규] 탭에서 바꾸세요.</p>') +
       '<div class="vs-sec-title">용도지구 · 구역 · 기타 지정</div>' +
       (desig || '<div class="vs-note">지정 내역이 없습니다.</div>') +
-      '<p class="vs-note">출처: VWorld 토지이용계획 속성 · ‘포함/저촉’은 원문 표기 그대로입니다.</p>';
+      '<p class="vs-note">출처: VWorld 토지이용계획 속성 · ‘포함/저촉’은 원문 표기 그대로입니다.</p>' +
+      '<button type="button" class="vs-linkbtn" id="vs-go-history">검토 이력 보기 →</button>';
+
+    var addBtn = $("#vs-parcel-add");
+    if (addBtn) addBtn.onclick = function () {
+      openPromptModal("필지 추가", "추가할 필지 주소(지번·도로명)", function (v) { if (v) addParcel(v); });
+    };
+    var autoBtn = $("#vs-parcel-auto");
+    if (autoBtn) autoBtn.onclick = function () {
+      if (!S.baseParcel) { setStatus("기본 필지 정보가 없습니다. 먼저 주소를 검색해 주세요.", "err"); return; }
+      S.parcels = [S.baseParcel];
+      applyParcelChange();
+    };
+    var clearBtn = $("#vs-parcel-clear");
+    if (clearBtn) clearBtn.onclick = function () {
+      (S.parcels || []).forEach(function (p) { p.checked = false; });
+      renderLand();
+      setStatus("필지 선택을 초기화했습니다. 목록에서 다시 체크하거나 [자동 구성 복원]을 누르세요.", "ok");
+    };
+    $$("#vs-panel-land [data-parcel]").forEach(function (el) {
+      el.onchange = function () {
+        var i = parseInt(el.getAttribute("data-parcel"), 10);
+        if (!S.parcels[i]) return;
+        S.parcels[i].checked = el.checked;
+        if (checkedParcels().length) applyParcelChange();
+        else {
+          renderLand();
+          setStatus("필지가 모두 해지되었습니다. 하나 이상 체크해 주세요.", "err");
+        }
+      };
+    });
+    var hb = $("#vs-go-history");
+    if (hb) hb.onclick = function () {
+      var el = $("#vs-history-card");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
   }
 
   function renderBuilding() {
@@ -1195,7 +1342,11 @@
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>빠른 비교</span></div>' +
         '<div class="vs-seg"><button type="button" data-preset="max">용적률 최대</button>' +
           '<button type="button" data-preset="minbase">지하 최소화</button>' +
-          '<button type="button" data-preset="park">주차 우선</button></div></div>';
+          '<button type="button" data-preset="park">주차 우선</button></div>' +
+        '<div class="vs-ctl-hint">조건을 고른 뒤 ‘적용’을 누르면 계산합니다.</div></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>첫 제안</span>' +
+        '<button type="button" class="dc-btn" data-preset="reset" style="height:26px;font-size:11px;padding:0 9px">첫 제안으로 복원</button></div>' +
+        '<div class="vs-ctl-hint">필지를 처음 불러왔을 때의 기본 안으로 돌아갑니다.</div></div>';
 
     /* 용도 */
     var prof = profileOf();
@@ -1329,7 +1480,52 @@
           }).join("") +
         '</div>' +
         '<div class="vs-ctl-hint">2D·3D 매스에서 코어 위치를 바꿔 일조·접도 조건을 비교합니다.</div></div>';
+
+    /* AI 외관 */
+    var ext = S.ext || (S.ext = { mat: "석재", color: "짙은 색감", q: "표준 · 미리보기" });
+    var hasKey = !!getOpenAIKey();
+    var qNow = extQuota();
+    $("#vs-panel-ext").innerHTML =
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>외장 재료</span></div>' +
+        '<select id="in-ext-mat" class="vs-bigsel">' +
+          EXT_MATERIALS.map(function (x) { return '<option value="' + esc(x) + '"' + (ext.mat === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join("") +
+        '</select></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>색감</span></div>' +
+        '<select id="in-ext-color" class="vs-bigsel">' +
+          EXT_COLORS.map(function (x) { return '<option value="' + esc(x) + '"' + (ext.color === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join("") +
+        '</select></div>' +
+      '<div class="vs-ctl"><div class="vs-ctl-head"><span>화질</span></div>' +
+        '<select id="in-ext-q" class="vs-bigsel">' +
+          ['표준 · 미리보기', '고화질'].map(function (x) { return '<option value="' + esc(x) + '"' + (ext.q === x ? ' selected' : '') + '>' + esc(x) + (x === '표준 · 미리보기' ? ' (1024)' : ' (1536)') + '</option>'; }).join("") +
+        '</select></div>' +
+      '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-gen" style="width:100%;height:40px;font-size:13px;margin-top:2px">AI 외관 생성 · 1장</button>' +
+      '<div class="vs-ctl-hint" style="margin-top:6px">오늘 이 브라우저 ' + qNow.used + '/5장 · 남은 ' + Math.max(0, 5 - qNow.used) + '장 · 한국시간 자정 초기화</div>' +
+      '<div class="vs-ctl-hint">현재 3D 시점으로 AI 외관 이미지를 만듭니다. 버튼을 누를 때만 이미지 생성 비용이 발생합니다' + (hasKey ? '' : ' · API 키를 넣으면 실제 AI 이미지, 없으면 3D 재질 프리뷰') + '.</div>' +
+      '<div class="vs-row" style="margin-top:8px">' +
+        '<button type="button" class="dc-btn" id="vs-ext-preview" style="height:32px;font-size:11.5px">3D 재질 미리보기</button>' +
+        '<button type="button" class="dc-btn" id="vs-ext-copy" style="height:32px;font-size:11.5px">프롬프트 복사</button>' +
+      '</div>' +
+      '<details class="vs-detail" style="margin-top:10px"' + (hasKey ? '' : ' open') + '><summary>OpenAI API 키 설정</summary>' +
+        '<div class="vs-ctl-hint" style="margin:6px 0">키는 이 브라우저(localStorage)에만 저장되며 서버로 전송되지 않습니다.</div>' +
+        '<input id="in-openai-key" type="password" class="vs-bigsel" placeholder="' + (hasKey ? '저장된 키 있음 (변경 시 입력)' : 'sk-...') + '" autocomplete="off" />' +
+        '<div class="vs-row" style="margin-top:6px">' +
+          '<button type="button" class="dc-btn" id="vs-ext-savekey" style="height:30px;font-size:11px">키 저장</button>' +
+          '<button type="button" class="dc-btn" id="vs-ext-delkey" style="height:30px;font-size:11px">키 삭제</button>' +
+        '</div>' +
+        '<div class="vs-ctl-hint" style="margin-top:6px">gpt-image-1 · 1024×1024 기준 1장 약 $0.03. 호출은 사용량·잔액에 따라 실패할 수 있습니다.</div>' +
+      '</details>';
+    bindExtControls();
     bindControls();
+  }
+
+  function resetFirstProposal() {
+    if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    S.params = defaultParams();
+    S.floor = 1;
+    S.applied = JSON.parse(JSON.stringify(S.params));
+    renderControls();
+    renderAll(true);
+    setStatus("첫 제안(기본 안)으로 복원했습니다.", "ok");
   }
 
   function bindControls() {
@@ -1385,6 +1581,7 @@
         if (k === "max") { p.farLimit = p.farBase; p.bcrLimit = p.bcrBase; }
         if (k === "minbase") { p.basement = 1; }
         if (k === "park") { p.basement = Math.max(2, p.basement); p.parkMode = "under"; }
+        if (k === "reset") { resetFirstProposal(); return; }
         renderControls(); refreshLive();
       });
     });
@@ -1654,22 +1851,47 @@
     if (!footPoly.length) return null;
     var b = bbox(footPoly);
     var side = Math.sqrt(Math.max(9, coreArea));
-    var wCore = Math.min(side * 1.15, (b[2] - b[0]) * 0.42);
-    var dCore = Math.min(coreArea / wCore, (b[3] - b[1]) * 0.42);
+    var wCore = Math.min(side * 1.15, (b[2] - b[0]) * 0.45);
+    var dCore = Math.min(coreArea / Math.max(1, wCore), (b[3] - b[1]) * 0.45);
     var inset = 1.2;
-    var x0, y0;
-    var pos = S.params.corePos;
-    if (pos.indexOf("W") >= 0) x0 = b[0] + inset;
-    else if (pos.indexOf("E") >= 0) x0 = b[2] - inset - wCore;
-    else x0 = (b[0] + b[2]) / 2 - wCore / 2;
-    if (pos.indexOf("S") >= 0) y0 = b[1] + inset;
-    else if (pos.indexOf("N") >= 0) y0 = b[3] - inset - dCore;
-    else y0 = (b[1] + b[3]) / 2 - dCore / 2;
-    return [[x0, y0], [x0 + wCore, y0], [x0 + wCore, y0 + dCore], [x0, y0 + dCore]];
+    function makeRect(x0, y0) {
+      return [[x0, y0], [x0 + wCore, y0], [x0 + wCore, y0 + dCore], [x0, y0 + dCore]];
+    }
+    function inside(rc) {
+      // 사각형 4꼬짓점·변중심·중심이 건축 바닥 안에 있는지 (오목한 필지 대응)
+      var pts = [rc[0], rc[1], rc[2], rc[3]];
+      for (var i = 0; i < 4; i++) {
+        var a = rc[i], c = rc[(i + 1) % 4];
+        pts.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
+      }
+      pts.push([(rc[0][0] + rc[2][0]) / 2, (rc[0][1] + rc[2][1]) / 2]);
+      for (var j = 0; j < pts.length; j++) if (!pointInPoly(pts[j], footPoly)) return false;
+      return true;
+    }
+    var pos = S.params.corePos || "SE";
+    var xPref = pos.indexOf("W") >= 0 ? b[0] + inset : pos.indexOf("E") >= 0 ? b[2] - inset - wCore : (b[0] + b[2]) / 2 - wCore / 2;
+    var yPref = pos.indexOf("S") >= 0 ? b[1] + inset : pos.indexOf("N") >= 0 ? b[3] - inset - dCore : (b[1] + b[3]) / 2 - dCore / 2;
+    var cands = [
+      [xPref, yPref],
+      [b[0] + inset, b[1] + inset],
+      [b[2] - inset - wCore, b[1] + inset],
+      [b[0] + inset, b[3] - inset - dCore],
+      [b[2] - inset - wCore, b[3] - inset - dCore],
+      [(b[0] + b[2]) / 2 - wCore / 2, (b[1] + b[3]) / 2 - dCore / 2]
+    ];
+    for (var pass = 0; pass < 7; pass++) {
+      for (var i = 0; i < cands.length; i++) {
+        var rc = makeRect(cands[i][0], cands[i][1]);
+        if (inside(rc)) return rc;
+      }
+      wCore *= 0.8; dCore *= 0.8;   // 바닥 밖으로 나가면 줄여서 재시도
+      if (wCore < 3 || dCore < 3) break;
+    }
+    return null;   // 매스 안에 넣을 수 없으면 그리지 않는다
   }
 
   /* ---- 지적도 ---- */
-  var MAP = { map: null, cad: null, poly: null, marker: null, inited: false };
+  var MAP = { map: null, cad: null, poly: null, polys: null, marker: null, inited: false };
   function renderMap() {
     if (!S.ring.length) return;
     DC.loadNaverMaps(function () {
@@ -1677,8 +1899,9 @@
       var center = new naver.maps.LatLng(S.lat || S.ring[0][1], S.lng || S.ring[0][0]);
       if (!MAP.map) {
         MAP.map = new naver.maps.Map("vs-map", {
-          center: center, zoom: 17,
-          mapTypeControl: false, scaleControl: true, logoControl: true
+          center: center, zoom: 17, scrollWheel: false, disableDoubleTapZoom: false,
+          mapTypeControl: false, scaleControl: true, logoControl: true,
+          zoomControl: true, zoomControlOptions: { position: naver.maps.Position.TOP_RIGHT }
         });
         try { MAP.cad = new naver.maps.CadastralLayer(); MAP.cad.setMap(MAP.map); } catch (e) {}
       } else {
@@ -1686,15 +1909,21 @@
         MAP.map.setZoom(17);
       }
       if (MAP.poly) { MAP.poly.setMap(null); MAP.poly = null; }
+      if (MAP.polys) { MAP.polys.forEach(function (p) { p.setMap(null); }); MAP.polys = null; }
       if (MAP.marker) { MAP.marker.setMap(null); MAP.marker = null; }
-      var path = S.ring.map(function (p) { return new naver.maps.LatLng(p[1], p[0]); });
-      if (path.length) {
-        MAP.poly = new naver.maps.Polygon({
+      MAP.polys = [];
+      var rings = (S.mapRings && S.mapRings.length) ? S.mapRings : [S.ring];
+      rings.forEach(function (rg) {
+        var path = rg.map(function (p) { return new naver.maps.LatLng(p[1], p[0]); });
+        if (!path.length) return;
+        MAP.polys.push(new naver.maps.Polygon({
           map: MAP.map, paths: [path],
           fillColor: "#006839", fillOpacity: 0.22,
           strokeColor: "#112b23", strokeOpacity: 0.95, strokeWeight: 2
-        });
-      }
+        }));
+      });
+      var bd = $("#vs-stage-badge");
+      if (bd) bd.textContent = "지적도 · " + (checkedParcels().length > 1 ? checkedParcels().length + "필지 " : "") + (S.addr || "필지 경계");
     });
   }
 
@@ -1724,7 +1953,7 @@
       if (!THREE) return;
       var w = host.clientWidth || 600, h = host.clientHeight || 420;
       if (!R3.renderer) {
-        R3.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        R3.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
         R3.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
         host.appendChild(R3.renderer.domElement);
         R3.scene = new THREE.Scene();
@@ -1797,12 +2026,8 @@
       var geo = new THREE.ExtrudeGeometry(shapeOf(fp), { depth: fh - 0.18, bevelEnabled: false });
       geo.rotateX(Math.PI / 2);
       var isSel = i === S.floor;
-      var mat = new THREE.MeshStandardMaterial({
-        color: isSel ? prof3.c3dSel : prof3.c3d,
-        transparent: true, opacity: isSel ? 0.95 : 0.55,
-        roughness: 0.6, metalness: 0.05,
-        side: THREE.DoubleSide
-      });
+      var em = extMaterial(THREE, isSel, prof3);
+      var mat = new THREE.MeshStandardMaterial(em);
       var mesh = new THREE.Mesh(geo, mat);
       mesh.position.y = y + fh;
       R3.group.add(mesh);
@@ -1922,8 +2147,9 @@
       var barea = M.bAreas[b - 1];
       var bcore = Math.round(M.core * 0.6);
       var park = Math.max(0, barea - bcore - (b === 1 ? barea * 0.06 : 0));
+      var bDepth = p.b1Height + (b - 1) * p.b2Height;   // 지표면 기준 누적 깊이
       rows.push('<tr><td>B' + b + '</td><td class="lbl" style="text-align:left">' + (b === 1 ? (profileOf().dwellLabel === "공동주택" ? "부대시설 + 주차" : "근생·업무 + 주차") : "주차장") + '</td>' +
-        '<td>-' + n1(b === 1 ? p.b1Height : p.b2Height) + 'm</td><td>' + n0(Math.max(0, barea - bcore - park)) + '</td>' +
+        '<td>-' + n1(bDepth) + 'm</td><td>' + n0(Math.max(0, barea - bcore - park)) + '</td>' +
         '<td>' + n0(bcore) + '</td><td>' + n0(park) + '</td><td>' + n0(barea) + '</td></tr>');
     }
     box.innerHTML =
@@ -1933,7 +2159,7 @@
       '<tr class="sum"><td>지하 소계</td><td></td><td></td><td>-</td><td>-</td><td>' + n0(M.bTotal) + '</td><td>' + n0(M.bTotal) + '</td></tr>' +
       '<tr class="total"><td>전체 합계</td><td></td><td></td><td>' + n0(M.netGround) + '</td><td>' + n0(M.coreTotal) + '</td><td>' + n0(M.bTotal) + '</td><td>' + n0(M.total) + '</td></tr>' +
       '</tbody></table>' +
-      '<p class="vs-note">면적은 ㎡ 기준입니다. 전용(추정) + 층공용(코어) = 지상 층전체 · 지하는 주차·설비 면적으로 구분했습니다.</p>';
+      '<p class="vs-note">면적은 ㎡ 기준입니다. 전용(추정) + 층공용(코어) = 지상 층전체 · 지하는 주차·설비 면적으로 구분했습니다. 높이의 지상 값은 지표면 기준 누적 높이, 지하 값(B1 -4.0m, B2 -7.6m 등)은 지표면 기준 누적 깊이입니다.</p>';
     $("#vs-area-sum").textContent = "지상 " + n0(pyeong(M.farArea)) + "평 · 지하 " + n0(pyeong(M.bTotal)) + "평 · 합계 " + n0(pyeong(M.total)) + "평";
   }
 
@@ -1957,11 +2183,14 @@
     var self = total - loan;
     var sell = (p.sell || 0) * 10000;
     var sellCost = sell * (p.sellCost / 100);
-    var profit = sell > 0 ? sell - sellCost - total : null;
+    var hasBuy = buy > 0;
+    // 매입가가 없으면 사업이익·수익률을 산정하지 않는다 (총투자만으로 계산하면 의미 없는 수익률이 나옴)
+    var profit = (sell > 0 && hasBuy) ? sell - sellCost - total : null;
     var roi = (profit != null && total > 0) ? profit / total * 100 : null;
     var roe = (profit != null && self > 0) ? profit / self * 100 : null;
     var bep = total / (1 - (p.sellCost || 0) / 100);
     return {
+      hasBuy: hasBuy,
       groundP: groundP, underP: underP, totalP: totalP, buildCost: buildCost,
       buy: buy, taxBuy: taxBuy, broker: broker, newTax: newTax, reserve: reserve,
       lift: lift, loan: loan, interest: interest, total: total, self: self,
@@ -1979,7 +2208,8 @@
       '<div class="vs-biz-kpi"><span>총사업비</span><strong>' + eok(B.total) + '</strong></div>' +
       '<div class="vs-biz-kpi"><span>필요 자기자금</span><strong>' + eok(B.self) + '</strong></div>' +
       '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익</span><strong>' +
-        (B.profit == null ? "—" : eok(B.profit)) + '</strong></div>';
+        (B.profit == null ? "—" : eok(B.profit)) + '</strong></div>' +
+      (B.hasBuy ? '' : '<div style="grid-column:1/-1;font-size:11px;font-weight:700;color:#7a4d00;background:#fdf1d8;border:1px solid #eddcb0;border-radius:8px;padding:6px 9px;line-height:1.45">매입가(억원)를 입력하면 사업이익·수익률이 계산됩니다.</div>');
 
     var rows = [
       ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
@@ -2003,8 +2233,8 @@
       }).join("") +
       '</tbody></table>' +
       '<div class="vs-def" style="margin-top:6px"><dt>손익분기 매각가</dt><dd>' + eok(B.bep) + '</dd></div>' +
-      '<div class="vs-def"><dt>총투자 대비 수익률</dt><dd>' + (B.roi == null ? "—" : n1(B.roi) + "%") + '</dd></div>' +
-      '<div class="vs-def"><dt>자기자본 수익률</dt><dd>' + (B.roe == null ? "—" : n1(B.roe) + "%") + '</dd></div>';
+      '<div class="vs-def"><dt>총투자 대비 수익률</dt><dd>' + (B.roi == null ? (B.hasBuy ? "—" : "매입가 입력 필요") : n1(B.roi) + "%") + '</dd></div>' +
+      '<div class="vs-def"><dt>자기자본 수익률</dt><dd>' + (B.roe == null ? (B.hasBuy ? "—" : "매입가 입력 필요") : n1(B.roe) + "%") + '</dd></div>';
 
     $("#vs-biz-note").textContent = "공사비 산정 " + n0(B.totalP) + "평 (지상 " + n0(B.groundP) + "평 " + n0(M.farArea) +
       "㎡ / 지하 굴착 환산 " + n0(B.underP) + "평). 매입가·매각가는 억원 단위 입력이며, 부가세·소득·법인세는 반영하지 않았습니다.";
@@ -2081,6 +2311,7 @@
       S.params = JSON.parse(JSON.stringify(h.params));
       if (!S.params.biz) S.params.biz = defaultParams().biz;
       if (S.params.mainUse) S.mainUse = S.params.mainUse;
+      S.applied = JSON.parse(JSON.stringify(S.params));
       if (h.addr && h.addr !== S.addr) {
         loadParcel(h.addr, h.lat, h.lng);
         return;
@@ -2166,36 +2397,51 @@
     $("#vs-zoom-out").addEventListener("click", function () { S.zoom = clamp(S.zoom / 1.25, 0.3, 6); renderSvg(); });
     $("#vs-zoom-fit").addEventListener("click", function () { S.zoom = 1; S.panX = 0; S.panY = 0; renderSvg(); });
     $("#vs-print").addEventListener("click", function () { window.print(); });
-    $("#vs-save").addEventListener("click", function () {
-      if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
-      var list = loadHist();
-      var now = new Date();
-      list.unshift({
-        addr: S.addr, lat: S.lat, lng: S.lng, la: S.la,
-        floors: S.params.floors, far: S.M.far, when:
-          now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0") +
-          " " + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"),
-        params: JSON.parse(JSON.stringify(S.params))
-      });
-      saveHist(list);
-      renderHistory();
-      setStatus("검토안을 저장했습니다. (" + list.length + "건)", "ok");
-    });
-    $("#vs-reset").addEventListener("click", function () {
+    $("#vs-save").addEventListener("click", function () { saveStudy(); });
+    var resetBtn = $("#vs-reset");
+    if (resetBtn) resetBtn.addEventListener("click", function () { resetFirstProposal(); });
+    var revertBtn = $("#vs-revert");
+    if (revertBtn) revertBtn.addEventListener("click", function () {
       if (!S.ready) return;
-      S.params = defaultParams();
-      S.floor = 1;
+      if (!S.applied) { setStatus("되돌릴 적용본이 없습니다.", "err"); return; }
+      S.params = JSON.parse(JSON.stringify(S.applied));
+      S.mainUse = S.params.mainUse || "mixed";
+      S.floor = Math.min(S.floor, S.params.floors) || 1;
       renderControls();
       renderAll(true);
-      setStatus(basisLabel() + " 기준 기본안으로 복원했습니다.", "ok");
+      setStatus("적용 전 조건으로 되돌렸습니다.", "ok");
     });
     $("#vs-apply").addEventListener("click", function () {
       if (!S.ready) return;
       S.floor = Math.min(S.floor, S.params.floors);
+      S.applied = JSON.parse(JSON.stringify(S.params));
       renderAll(true);
       setStatus("조건을 적용했습니다. 지상 " + S.params.floors + "층 · 용적률 " + n2(S.M.far) + "%", "ok");
     });
     bindBiz();
+
+    // 하단 도구 바 (저장·불러오기·PDF·브리핑 영상·토지·3D·조건·면적표·수지표)
+    $$("#vs-bottombar button").forEach(function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute("data-act");
+        $$("#vs-bottombar button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        if (act === "save") { saveStudy(); }
+        else if (act === "load") { openLoadModal(); }
+        else if (act === "pdf") { window.print(); }
+        else if (act === "brief") { openBriefModal(); }
+        else if (act === "land") {
+          var bar = $('.vs-tabs[data-tabs="land"]');
+          if (bar) { var btn = bar.querySelector('button[data-tab="land"]'); if (btn) btn.click(); }
+          var card = $("#vs-panel-land");
+          if (card && card.closest) card.closest(".vs-card").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        else if (act === "3d") { setView("3d"); var st = $("#vs-stage"); if (st) st.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        else if (act === "cond") { scrollToPanel("scale"); }
+        else if (act === "area") { var a = $("#vs-area-card"); if (a) a.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        else if (act === "biz") { var z = $("#vs-biz-card"); if (z) z.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        setTimeout(function () { $$("#vs-bottombar button").forEach(function (x) { x.classList.remove("on"); }); }, 900);
+      };
+    });
 
     // 지도 클릭으로 필지 선택
     window.addEventListener("resize", function () {
@@ -2208,6 +2454,663 @@
       }
       if (S.view === "plan" || S.view === "parking") renderSvg();
     });
+  }
+
+  /* ================= 모달 · 저장/불러오기 ================= */
+  function modal(html, cls) {
+    var back = document.createElement("div");
+    back.className = "vs-modal-back";
+    back.innerHTML = '<div class="vs-modal ' + (cls || "") + '">' + html + '</div>';
+    document.body.appendChild(back);
+    function close() { back.remove(); document.body.style.overflow = ""; }
+    document.body.style.overflow = "hidden";
+    back.addEventListener("click", function (e) {
+      if (e.target === back || (e.target.closest && e.target.closest("[data-close]"))) close();
+    });
+    return { el: back, body: back.querySelector(".vs-modal"), close: close };
+  }
+
+  function openPromptModal(title, placeholder, cb) {
+    var m = modal(
+      '<div class="vs-modal-head"><h3>' + esc(title) + '</h3><button type="button" class="vs-modal-x" data-close>닫기 ✕</button></div>' +
+      '<input id="vs-prompt-input" class="vs-bigsel" style="margin-top:10px" placeholder="' + esc(placeholder) + '" autocomplete="off" />' +
+      '<div class="vs-row" style="margin-top:10px"><button type="button" class="dc-btn" data-close>취소</button>' +
+      '<button type="button" class="dc-btn dc-btn-navy" id="vs-prompt-ok">확인</button></div>'
+    );
+    var inp = m.el.querySelector("#vs-prompt-input");
+    setTimeout(function () { inp.focus(); }, 60);
+    function ok() { var v = (inp.value || "").trim(); if (!v) { inp.focus(); return; } m.close(); cb(v); }
+    m.el.querySelector("#vs-prompt-ok").onclick = ok;
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") ok(); });
+  }
+
+  function saveStudy() {
+    if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    var list = loadHist();
+    var now = new Date();
+    list.unshift({
+      addr: S.addr, lat: S.lat, lng: S.lng, la: S.la,
+      floors: S.params.floors, far: S.M.far, when:
+        now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0") +
+        " " + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"),
+      params: JSON.parse(JSON.stringify(S.params))
+    });
+    saveHist(list);
+    renderHistory();
+    setStatus("검토안을 저장했습니다. (" + list.length + "건)", "ok");
+  }
+
+  function openLoadModal() {
+    var list = loadHist();
+    var rows = list.length
+      ? list.map(function (h, i) {
+        return '<div class="vs-load-row"><div style="min-width:0"><b>' + esc(h.addr || "-") + '</b>' +
+          '<small>' + esc(h.when) + ' · 지상 ' + h.floors + 'F · ' + n2(h.far) + '% · ' + n0(pyeong(h.la)) + '평</small></div>' +
+          '<div class="vs-load-act"><button type="button" class="dc-btn" data-load="' + i + '">불러오기</button>' +
+          '<button type="button" class="dc-btn" data-del="' + i + '">삭제</button></div></div>';
+      }).join("")
+      : '<div class="vs-empty">저장된 검토안이 없습니다. 아래 [현재 검토안 저장]으로 남길 수 있습니다.</div>';
+    var m = modal(
+      '<div class="vs-modal-head"><h3>검토안 불러오기</h3><button type="button" class="vs-modal-x" data-close>닫기 ✕</button></div>' +
+      '<div class="vs-modal-list">' + rows + '</div>' +
+      '<div class="vs-row" style="margin-top:10px"><button type="button" class="dc-btn dc-btn-navy" id="vs-load-save" style="width:100%;height:36px">현재 검토안 저장</button></div>'
+    );
+    m.body.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      if (b.id === "vs-load-save") { saveStudy(); m.close(); return; }
+      var li = b.getAttribute("data-load");
+      if (li != null) { m.close(); loadHistAt(parseInt(li, 10)); return; }
+      var di = b.getAttribute("data-del");
+      if (di != null) {
+        var l2 = loadHist(); l2.splice(parseInt(di, 10), 1); saveHist(l2); m.close(); openLoadModal();
+      }
+    });
+  }
+
+  /* ================= AI 외관 ================= */
+  var LS_OPENAI = "dc_openai_key_v1";
+  var LS_EXTQ = "dc_ext_quota_v1";
+  var EXT_MATERIALS = ["석재", "벽돌", "금속 패널", "유리·금속 프레임", "커튼월", "노출콘크리트"];
+  var EXT_COLORS = ["짙은 색감", "밝은 색감", "따뜻한 색감", "차가운 색감", "중성 톤"];
+  var EXT_STYLE = {
+    "석재": { c: 0xd8d3c8, r: 0.82, m: 0.02 },
+    "벽돌": { c: 0xb06a4e, r: 0.94, m: 0.0 },
+    "금속 패널": { c: 0x9aa6ad, r: 0.34, m: 0.72 },
+    "유리·금속 프레임": { c: 0x8fb7c9, r: 0.22, m: 0.34 },
+    "커튼월": { c: 0x7fa6bd, r: 0.12, m: 0.46 },
+    "노출콘크리트": { c: 0xb9b7b0, r: 0.9, m: 0.0 }
+  };
+  var EXT_TONE = {
+    "짙은 색감": [0.72, 0.72, 0.74],
+    "밝은 색감": [1.16, 1.15, 1.12],
+    "따뜻한 색감": [1.08, 0.99, 0.9],
+    "차가운 색감": [0.92, 0.99, 1.1],
+    "중성 톤": [1, 1, 1]
+  };
+
+  function getOpenAIKey() {
+    try { return (localStorage.getItem(LS_OPENAI) || "").trim(); } catch (e) { return ""; }
+  }
+  function setOpenAIKey(k) { try { localStorage.setItem(LS_OPENAI, (k || "").trim()); } catch (e) {} }
+  function extQuota() {
+    var today = new Date().toISOString().slice(0, 10);
+    try {
+      var q = JSON.parse(localStorage.getItem(LS_EXTQ) || "{}");
+      if (!q || q.date !== today) return { date: today, used: 0 };
+      return { date: today, used: q.used || 0 };
+    } catch (e) { return { date: today, used: 0 }; }
+  }
+  function extQuotaAdd() {
+    var q = extQuota();
+    q.used += 1;
+    try { localStorage.setItem(LS_EXTQ, JSON.stringify(q)); } catch (e) {}
+  }
+
+  function extMaterial(THREE, isSel, prof3) {
+    var st = EXT_STYLE[(S.ext && S.ext.mat) || "석재"] || EXT_STYLE["석재"];
+    var tone = EXT_TONE[(S.ext && S.ext.color) || "짙은 색감"] || [1, 1, 1];
+    var c = new THREE.Color(st.c);
+    c.r = Math.min(1, c.r * tone[0]); c.g = Math.min(1, c.g * tone[1]); c.b = Math.min(1, c.b * tone[2]);
+    if (isSel) c.lerp(new THREE.Color(0xffffff), 0.22);
+    return {
+      color: c, transparent: true, opacity: isSel ? 0.97 : 0.62,
+      roughness: st.r, metalness: st.m, side: THREE.DoubleSide
+    };
+  }
+
+  function extPrompt() {
+    var M = S.M, p = S.params;
+    var matEn = { "석재": "cut stone", "벽돌": "brick", "금속 패널": "metal panel", "유리·금속 프레임": "glass and metal frame", "커튼월": "glass curtain wall", "노출콘크리트": "exposed concrete" }[(S.ext && S.ext.mat) || "석재"] || "stone";
+    var toneEn = { "짙은 색감": "deep dark tones", "밝은 색감": "light bright tones", "따뜻한 색감": "warm beige tones", "차가운 색감": "cool grey-blue tones", "중성 톤": "neutral grey tones" }[(S.ext && S.ext.color) || "짙은 색감"] || "neutral tones";
+    return "Photorealistic architectural exterior rendering of a newly built " + p.floors +
+      "-storey commercial building, " + Math.round(M.far) + "% FAR, on a " + Math.round(pyeong(M.A)) +
+      " pyeong urban site in Seoul. " + matEn + " facade, " + toneEn +
+      ", large ground-floor glazing, slim rooftop parapet, surrounding low-rise city context, pedestrians and cars at street level, clear daylight, three-quarter eye-level view, ultra detailed, no text, no watermark, no people close-up.";
+  }
+
+  function drawMassFallback(size) {
+    var S0 = size || 1024;
+    var cv = document.createElement("canvas");
+    cv.width = S0; cv.height = S0;
+    var g = cv.getContext("2d");
+    var bg = g.createLinearGradient(0, 0, 0, S0);
+    bg.addColorStop(0, "#0e211b"); bg.addColorStop(1, "#16352a");
+    g.fillStyle = bg; g.fillRect(0, 0, S0, S0);
+    if (!S.localPoly || !S.localPoly.length) return cv.toDataURL("image/png");
+    var b = bbox(S.localPoly);
+    var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    var span = Math.max(b[2] - b[0], b[3] - b[1], 1);
+    var k = S0 * 0.6 / span;
+    function iso(p, z) { return [S0 / 2 + (p[0] - cx - (p[1] - cy)) * k * 0.7, S0 * 0.72 + (p[0] - cx + (p[1] - cy)) * k * 0.35 - (z || 0) * k]; }
+    var floors = S.params.floors, fh = S.params.f1Height, fhh = S.params.floorHeight;
+    var st = EXT_STYLE[(S.ext && S.ext.mat) || "석재"];
+    for (var f = 1; f <= floors; f++) {
+      var z0 = (f === 1 ? 0 : fh + (f - 2) * fhh);
+      var z1 = z0 + (f === 1 ? fh : fhh) * 0.92;
+      var ring = S.localPoly.map(function (p) { return [p[0] * 0.94, p[1] * 0.94]; });
+      var top = ring.map(function (p) { return iso(p, z1); });
+      var bot = ring.map(function (p) { return iso(p, z0); });
+      g.beginPath();
+      g.moveTo(bot[0][0], bot[0][1]);
+      for (var i = 1; i < bot.length; i++) g.lineTo(bot[i][0], bot[i][1]);
+      g.lineTo(top[top.length - 1][0], top[top.length - 1][1]);
+      for (var j = top.length - 2; j >= 0; j--) g.lineTo(top[j][0], top[j][1]);
+      g.closePath();
+      var shade = 0.55 + 0.4 * (f / floors);
+      g.fillStyle = "rgba(" + Math.round(((st.c >> 16) & 255) * shade) + "," + Math.round(((st.c >> 8) & 255) * shade) + "," + Math.round((st.c & 255) * shade) + ",0.95)";
+      g.fill();
+      g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2; g.stroke();
+    }
+    g.fillStyle = "#dff0e7"; g.font = "600 " + Math.round(S0 * 0.028) + "px sans-serif"; g.textAlign = "center";
+    g.fillText("검토안 3D 매스 · 지상 " + floors + "F", S0 / 2, S0 * 0.9);
+    return cv.toDataURL("image/png");
+  }
+
+  function massSnapshot() {
+    if (R3.renderer && R3.renderer.domElement) {
+      try {
+        var u = R3.renderer.domElement.toDataURL("image/png");
+        if (u && u.length > 3000) return u;
+      } catch (e) {}
+    }
+    return drawMassFallback(1024);
+  }
+
+  function withMassSnapshot(cb) {
+    if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    var prev = S.view;
+    setView("3d");
+    setTimeout(function () {
+      render3D();
+      setTimeout(function () {
+        var url = massSnapshot();
+        if (prev && prev !== "3d") { /* 3D 시점을 유지해 재질을 보여준다 */ }
+        cb(url);
+      }, 420);
+    }, 120);
+  }
+
+  function callOpenAI(key, prompt, size, quality) {
+    return fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({ model: "gpt-image-1", prompt: prompt, n: 1, size: size || "1024x1024", quality: quality || "medium" })
+    }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          var msg = "API " + r.status;
+          try { var j = JSON.parse(t); if (j.error && j.error.message) msg += " · " + j.error.message; } catch (e) {}
+          throw new Error(msg);
+        });
+      }
+      return r.json();
+    }).then(function (j) {
+      var d = j && j.data && j.data[0];
+      if (d && d.b64_json) return "data:image/png;base64," + d.b64_json;
+      if (d && d.url) return d.url;
+      throw new Error("이미지 응답이 없습니다.");
+    });
+  }
+
+  function showExtModal(massUrl, aiUrl, opts) {
+    opts = opts || {};
+    var M = S.M, p = S.params;
+    var mat = (S.ext && S.ext.mat) || "석재";
+    var body =
+      '<div class="vs-modal-head"><h3>AI 외관 이미지</h3><button type="button" class="vs-modal-x" data-close>닫기 ✕</button></div>' +
+      '<div class="vs-modal-sub">' + p.floors + '층 · 높이 ' + n1(M.hTop) + 'm · ' + esc(mat) + ' · ' + (aiUrl ? '1024×1024 · OpenAI' : '3D 재질 프리뷰') + '</div>' +
+      '<div class="vs-modal-sec">검토안 3D 매스</div>' +
+      '<img class="vs-modal-img" src="' + massUrl + '" alt="검토안 3D 매스" />' +
+      (aiUrl
+        ? '<div class="vs-modal-sec">AI 외관 참고 이미지</div>' +
+          '<img class="vs-modal-img" src="' + aiUrl + '" alt="AI 외관 참고 이미지" />' +
+          '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D와 대조해 주세요. 계산 결과는 3D와 면적표가 기준입니다.</p>' +
+          '<p class="vs-note">이번 생성 추정 비용 $0.0295 · 입·출력 포함 (모델 gpt-image-1)</p>' +
+          '<a class="dc-btn dc-btn-navy" style="height:38px;padding:0 16px" download="AI외관_' + (S.addr || "").replace(/[\\/:*?"<>|\s]/g, "_") + '.png" href="' + aiUrl + '">AI 이미지 저장</a>'
+        : '<div class="vs-modal-sec">프롬프트</div>' +
+          '<textarea class="vs-modal-prompt" readonly>' + esc(extPrompt()) + '</textarea>' +
+          (opts.error ? '<div class="vs-alert err" style="margin-top:8px"><div>' + esc(opts.error) + '</div></div>' : '') +
+          '<p class="vs-note">' + (opts.needKey ? 'OpenAI API 키를 넣으면 이 프롬프트로 실제 AI 외관 이미지를 만들 수 있습니다. 아래 버튼은 3D 매스에 선택 재료·색감을 반영한 재질 프리뷰입니다.' : (opts.quota ? '오늘 생성 한도(5장)를 모두 사용했습니다. 한국시간 자정에 초기화됩니다.' : '3D 매스와 프롬프트를 그대로 두고, 외부 AI 도구에 붙여넣어 외관 이미지를 만들 수 있습니다.')) + '</p>' +
+          '<div class="vs-row"><button type="button" class="dc-btn" id="vs-ext-copy2" style="height:36px">프롬프트 복사</button>' +
+          '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-key2" style="height:36px">API 키 입력</button></div>');
+    var m = modal(body);
+    var c2 = m.el.querySelector("#vs-ext-copy2");
+    if (c2) c2.onclick = function () { copyText(extPrompt(), c2); };
+    var k2 = m.el.querySelector("#vs-ext-key2");
+    if (k2) k2.onclick = function () { m.close(); scrollToPanel("exterior"); setTimeout(function () { var el = $("#in-openai-key"); if (el) el.focus(); }, 300); };
+  }
+
+  function copyText(text, btn) {
+    function done() { if (btn) { var o = btn.textContent; btn.textContent = "복사됨"; setTimeout(function () { btn.textContent = o; }, 1400); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      ta.remove();
+    }
+  }
+
+  function bindExtControls() {
+    var save = $("#vs-ext-savekey");
+    if (save) save.onclick = function () {
+      var el = $("#in-openai-key");
+      var v = (el && el.value || "").trim();
+      if (!v) { setStatus("API 키를 입력해 주세요.", "err"); return; }
+      setOpenAIKey(v);
+      if (el) el.value = "";
+      setStatus("OpenAI API 키를 이 브라우저에 저장했습니다.", "ok");
+      renderControls();
+    };
+    var del = $("#vs-ext-delkey");
+    if (del) del.onclick = function () { setOpenAIKey(""); setStatus("저장된 OpenAI API 키를 삭제했습니다.", "ok"); renderControls(); };
+    var mat = $("#in-ext-mat");
+    if (mat) mat.onchange = function () { S.ext.mat = mat.value; if (S.view === "3d") render3D(); };
+    var col = $("#in-ext-color");
+    if (col) col.onchange = function () { S.ext.color = col.value; if (S.view === "3d") render3D(); };
+    var qq = $("#in-ext-q");
+    if (qq) qq.onchange = function () { S.ext.q = qq.value; };
+    var gen = $("#vs-ext-gen");
+    if (gen) gen.onclick = generateExt;
+    var prev = $("#vs-ext-preview");
+    if (prev) prev.onclick = function () { withMassSnapshot(function (u) { showExtModal(u, null, {}); }); };
+    var cp = $("#vs-ext-copy");
+    if (cp) cp.onclick = function () { copyText(extPrompt(), cp); };
+  }
+
+  function generateExt() {
+    if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    withMassSnapshot(function (massUrl) {
+      var key = getOpenAIKey();
+      if (!key) {
+        setStatus("OpenAI API 키가 없어 3D 재질 프리뷰를 표시했습니다. [API 키 입력]에서 키를 넣으면 실제 AI 외관 이미지를 만들 수 있습니다.", "ok");
+        showExtModal(massUrl, null, { needKey: true });
+        return;
+      }
+      var q = extQuota();
+      if (q.used >= 5) {
+        setStatus("오늘 AI 외관 생성 한도(5장)를 모두 사용했습니다.", "err");
+        showExtModal(massUrl, null, { quota: true });
+        return;
+      }
+      setStatus("AI 외관 이미지를 생성하는 중입니다… (10~40초)");
+      callOpenAI(key, extPrompt(), "1024x1024", (S.ext.q === "고화질") ? "high" : "medium")
+        .then(function (url) {
+          extQuotaAdd();
+          setStatus("AI 외관 이미지를 생성했습니다.", "ok");
+          showExtModal(massUrl, url, {});
+          renderControls();
+        })
+        .catch(function (e) {
+          setStatus("AI 외관 생성에 실패했습니다 — " + (e && e.message ? e.message : "오류") + " (키·잔액·네트워크 확인)", "err");
+          showExtModal(massUrl, null, { error: (e && e.message) || "생성 실패" });
+        });
+    });
+  }
+
+  /* ================= 브리핑 영상 ================= */
+  var BRIEF_THEMES = {
+    "크림": { bg: "#f6f1e7", ink: "#191919", accent: "#d13a1f", sub: "#6b6459", card: "#fffdf8", line: "#e2d9c8", dark: false },
+    "블루프린트": { bg: "#0e2233", ink: "#e8f3ff", accent: "#54c6ff", sub: "#8fb3c9", card: "#12293c", line: "#22415a", dark: true },
+    "스위스": { bg: "#ffffff", ink: "#111111", accent: "#e2231a", sub: "#666666", card: "#f6f6f6", line: "#dddddd", dark: false },
+    "테라코타": { bg: "#f4e7dd", ink: "#2a1a12", accent: "#c0562f", sub: "#7a5c4b", card: "#fff8f2", line: "#e6cfc0", dark: false }
+  };
+
+  function openBriefModal() {
+    if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    var body =
+      '<div class="vs-modal-head"><h3>브리핑 영상 만들기</h3></div>' +
+      '<p class="vs-modal-sub" style="white-space:normal;line-height:1.5">현재 검토안의 대지 개요·3D 매스·층별 면적·개략 공사비·체크포인트를 30초 영상으로 만듭니다. 30fps · WebM/MP4 · 최대 10MB.</p>' +
+      '<div class="vs-brief-opt"><b>비율</b>' +
+        '<label><input type="radio" name="brief-orient" value="portrait" checked /> 세로 9:16</label>' +
+        '<label><input type="radio" name="brief-orient" value="landscape" /> 가로 16:9</label></div>' +
+      '<div class="vs-brief-opt"><b>테마</b>' +
+        Object.keys(BRIEF_THEMES).map(function (k, i) { return '<label><input type="radio" name="brief-theme" value="' + esc(k) + '"' + (i === 0 ? ' checked' : '') + ' /> ' + esc(k) + '</label>'; }).join("") + '</div>' +
+      '<div class="vs-brief-opt"><b>사운드</b><label><input type="checkbox" id="brief-sound" checked /> 배경음과 효과음</label></div>' +
+      '<div class="vs-row" style="margin-top:14px"><button type="button" class="dc-btn" data-close style="height:38px">닫기</button>' +
+      '<button type="button" class="dc-btn dc-btn-navy" id="vs-brief-go" style="height:38px">만들기</button></div>' +
+      '<p class="vs-note" style="margin-top:8px">영상은 브라우저 안에서만 만들어지며 서버로 전송되지 않습니다. 만들기 버튼을 누르면 30초 뒤 파일이 저장됩니다.</p>';
+    var m = modal(body);
+    m.el.querySelector("#vs-brief-go").onclick = function () {
+      var orient = m.el.querySelector('input[name="brief-orient"]:checked').value;
+      var theme = m.el.querySelector('input[name="brief-theme"]:checked').value;
+      var sound = m.el.querySelector("#brief-sound").checked;
+      m.close();
+      makeBriefing({ landscape: orient === "landscape", theme: theme, sound: sound });
+    };
+  }
+
+  function briefData() {
+    var M = S.M, p = S.params, B = bizCalc();
+    var groups = [];
+    var byUse = {};
+    for (var f = 1; f <= p.floors; f++) {
+      var u = (p.uses[f - 1] || "-");
+      byUse[u] = (byUse[u] || 0) + (M.floorAreas[f - 1] || 0);
+    }
+    Object.keys(byUse).forEach(function (u) { groups.push({ u: u, a: byUse[u] }); });
+    groups.sort(function (a, b) { return b.a - a.a; });
+    return {
+      addr: S.addr, short: (S.addr || "").replace(/^(서울특별시|경기도|인천광역시|서울|경기|인천)\s+/, ""),
+      zones: (S.districts || []).map(function (d) { return d.name; }).join(" · "),
+      la: M.A, laPy: pyeong(M.A), floors: p.floors, basement: p.basement,
+      far: M.far, farLimit: M.farLimit, bcr: M.bcr, bcrLimit: M.bcrLimit,
+      totalM2: M.total, totalPy: pyeong(M.total), groundM2: M.farArea, underM2: M.bTotal,
+      hTop: M.hTop, hBot: M.hBot, need: M.need, planTotal: M.planTotal,
+      groups: groups, buildCost: B.buildCost, newTax: B.newTax, lift: B.lift, reserve: B.reserve,
+      costTotal: B.buildCost + B.newTax + B.lift + B.reserve, warnings: M.warnings.slice(0, 3),
+      basis: basisLabel(), mainUse: profileOf().label
+    };
+  }
+
+  function makeBriefing(opt) {
+    var D = briefData();
+    var W = opt.landscape ? 1920 : 1080, H = opt.landscape ? 1080 : 1920;
+    var theme = BRIEF_THEMES[opt.theme] || BRIEF_THEMES["크림"];
+    var qs = new URLSearchParams(location.search);
+    var DUR = Math.max(6, Math.min(60, parseInt(qs.get("briefSec") || "30", 10) || 30));
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d");
+    var slides = 5;
+    var per = DUR / slides;
+
+    var actx = null, audioDest = null;
+    if (opt.sound) {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        actx = new AC();
+        audioDest = actx.createMediaStreamDestination();
+        var pad = actx.createGain(); pad.gain.value = 0.045; pad.connect(audioDest); pad.connect(actx.destination);
+        [196, 246.94, 293.66].forEach(function (fr) {
+          var o = actx.createOscillator(); o.type = "sine"; o.frequency.value = fr; o.connect(pad); o.start();
+        });
+        for (var si = 0; si < slides; si++) {
+          (function (idx) {
+            setTimeout(function () {
+              if (!actx) return;
+              var o = actx.createOscillator(), g = actx.createGain();
+              o.type = "triangle"; o.frequency.value = 660 + idx * 40;
+              g.gain.setValueAtTime(0.0001, actx.currentTime);
+              g.gain.exponentialRampToValueAtTime(0.12, actx.currentTime + 0.02);
+              g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.35);
+              o.connect(g); g.connect(audioDest); o.start(); o.stop(actx.currentTime + 0.4);
+            }, Math.round(idx * per * 1000));
+          })(si);
+        }
+      } catch (e) { actx = null; }
+    }
+
+    var mime = null;
+    if (window.MediaRecorder) {
+      ["video/mp4;codecs=avc1.42E01E", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].some(function (m) {
+        if (MediaRecorder.isTypeSupported(m)) { mime = m; return true; }
+        return false;
+      });
+    }
+    if (!mime) { setStatus("이 브라우저에서는 영상 녹화(MediaRecorder)를 지원하지 않습니다.", "err"); return; }
+
+    var stream = cv.captureStream(30);
+    var tracks = stream.getVideoTracks().slice();
+    if (audioDest) tracks = tracks.concat(audioDest.stream.getAudioTracks());
+    var rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: 2200000 });
+    var chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      try { if (actx) actx.close(); } catch (e) {}
+      var blob = new Blob(chunks, { type: mime.split(";")[0] });
+      var ext = mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      var fname = "딜체커_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + new Date().toISOString().slice(0, 10) + "." + ext;
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = fname;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      setStatus("브리핑 영상을 만들었습니다 (" + Math.round(blob.size / 1024 / 1024 * 10) / 10 + "MB · " + fname + ")", "ok");
+    };
+
+    // 진행 표시 모달
+    var pm = modal(
+      '<div class="vs-modal-head"><h3>브리핑 영상 만드는 중</h3></div>' +
+      '<p class="vs-modal-sub" id="vs-brief-prog">0%</p>' +
+      '<div class="vs-brief-bar"><i id="vs-brief-bar" style="width:0%"></i></div>' +
+      '<div class="vs-brief-preview"><canvas id="vs-brief-canvas" width="' + W + '" height="' + H + '"></canvas></div>'
+    );
+    var pv = pm.el.querySelector("#vs-brief-canvas");
+    pv.style.width = "100%"; pv.style.maxWidth = opt.landscape ? "520px" : "300px";
+
+    var t0 = performance.now();
+    rec.start(200);
+    function frame() {
+      var el = (performance.now() - t0) / 1000;
+      var p = Math.min(1, el / DUR);
+      drawBriefSlide(ctx, W, H, theme, D, p, DUR);
+      var pvctx = pv.getContext("2d");
+      pvctx.drawImage(cv, 0, 0, pv.width, pv.height);
+      var prog = pm.el.querySelector("#vs-brief-prog");
+      var bar = pm.el.querySelector("#vs-brief-bar");
+      if (prog) prog.textContent = Math.round(p * 100) + "% · 남은 " + Math.max(0, Math.ceil(DUR - el)) + "초";
+      if (bar) bar.style.width = Math.round(p * 100) + "%";
+      if (el < DUR) requestAnimationFrame(frame);
+      else { try { rec.stop(); } catch (e) {} pm.close(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function drawBriefSlide(g, W, H, th, D, prog, DUR) {
+    var slide = Math.min(4, Math.floor(prog * 5));
+    var local = (prog * 5) - slide;
+    var ease = Math.min(1, local * 4);
+    var pad = W * 0.07;
+    g.fillStyle = th.bg; g.fillRect(0, 0, W, H);
+    if (th.dark) {
+      g.strokeStyle = "rgba(120,190,255,.10)"; g.lineWidth = 1;
+      for (var gx = 0; gx < W; gx += W / 24) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, H); g.stroke(); }
+      for (var gy = 0; gy < H; gy += W / 24) { g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); }
+    }
+    g.textBaseline = "alphabetic";
+    // header
+    g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif";
+    g.textAlign = "left"; g.fillText("DEALCHECKER · VOLUME BRIEFING", pad, pad * 0.75);
+    g.textAlign = "right"; g.fillStyle = th.accent;
+    g.fillText(D.short.length > 18 ? D.short.slice(0, 18) + "…" : D.short, W - pad, pad * 0.75);
+    // body card
+    var top = H * 0.10, cardH = H * 0.78;
+    g.fillStyle = th.card;
+    roundRect(g, pad, top, W - pad * 2, cardH, W * 0.02); g.fill();
+    g.strokeStyle = th.line; g.lineWidth = 2; g.stroke();
+
+    var x = pad + W * 0.045, y = top + H * 0.055, cw = W - pad * 2 - W * 0.09;
+    g.textAlign = "left";
+    if (slide === 0) {
+      tag(g, th, "01 · SITE BRIEFING", x, y, W);
+      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.072) + "px sans-serif";
+      wrapText(g, D.short, x, y + H * 0.075, cw, W * 0.072 * 1.22);
+      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.026) + "px sans-serif";
+      var sub = (D.zones || "용도지역 미확인") + " · " + n0(D.laPy) + "평 대지에 " + D.floors + "층 신축 빌딩을 올린다면?";
+      wrapText(g, sub, x, y + H * 0.165, cw, W * 0.026 * 1.5);
+      var rows = [["계획 규모", "지상 " + D.floors + "층 · 지하 " + D.basement + "층"], ["전체 연면적", n0(D.totalPy) + "평 (" + n0(D.totalM2) + "㎡)"], ["용적률", n2(D.far) + "% / 상한 " + n2(D.farLimit) + "%"], ["공부 대지면적", n0(D.laPy) + "평 (" + n0(D.la) + "㎡)"]];
+      var ry = y + H * 0.235;
+      rows.forEach(function (r) {
+        g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ry); g.lineTo(x + cw, ry); g.stroke();
+        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
+        g.fillText(r[0], x, ry + H * 0.036);
+        g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.03) + "px sans-serif"; g.textAlign = "right";
+        g.fillText(r[1], x + cw, ry + H * 0.036);
+        ry += H * 0.058;
+      });
+    } else if (slide === 1) {
+      tag(g, th, "02 · 3D MASS STUDY", x, y, W);
+      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.056) + "px sans-serif";
+      wrapText(g, "지상 " + D.floors + "층 · 지하 " + D.basement + "층  \n높이 " + n1(D.hTop) + "m 입체 볼륨", x, y + H * 0.065, cw, W * 0.058 * 1.2);
+      // isometric mass
+      var cxm = W / 2, cym = top + cardH * 0.55, sc = Math.min(cw / 2.6, H * 0.06) * 0.9;
+      var floors = D.floors, fh = 0.9;
+      for (var f = floors; f >= 1; f--) {
+        var yy = cym - (f - 1) * sc * 0.42;
+        var shrink = 1 - (floors - f) * 0.008;
+        g.beginPath();
+        var wl = sc * 1.55 * shrink, wr = sc * 1.55 * shrink, hd = sc * 1.15 * shrink, hh = sc * 0.42;
+        // top face
+        g.moveTo(cxm, yy - hh); g.lineTo(cxm + wl, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm - wr, yy - hh * 0.45); g.closePath();
+        g.fillStyle = f === floors ? (th.dark ? "#dbe9f5" : "#ffffff") : (th.dark ? "#cfe0ee" : "#f2f4f6");
+        g.fill(); g.strokeStyle = th.line; g.lineWidth = 1.2; g.stroke();
+        // left face
+        g.beginPath(); g.moveTo(cxm - wr, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm, yy + hd); g.lineTo(cxm - wr, yy + hd - hh * 0.45); g.closePath();
+        g.fillStyle = th.dark ? "#9db8d0" : "#d7dde3"; g.fill(); g.stroke();
+        // right face
+        g.beginPath(); g.moveTo(cxm + wl, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm, yy + hd); g.lineTo(cxm + wl, yy + hd - hh * 0.45); g.closePath();
+        g.fillStyle = th.dark ? "#7f9cb8" : "#c3ccd4"; g.fill(); g.stroke();
+      }
+      g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "center";
+      g.fillText("지상 " + D.floors + "F · GL ±0.0", cxm, cym + H * 0.095);
+      var boxes = [["지상 높이", n1(D.hTop) + "m"], ["지하 깊이", n1(D.hBot) + "m"], ["연면적", n0(D.totalPy) + "평"]];
+      var bw = cw / 3 - W * 0.01, by = top + cardH - H * 0.16;
+      boxes.forEach(function (b, i) {
+        var bx = x + i * (bw + W * 0.015);
+        g.fillStyle = th.bg; roundRect(g, bx, by, bw, H * 0.12, W * 0.012); g.fill();
+        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.02) + "px sans-serif"; g.textAlign = "left";
+        g.fillText(b[0], bx + W * 0.015, by + H * 0.035);
+        g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.034) + "px sans-serif";
+        g.fillText(b[1], bx + W * 0.015, by + H * 0.088);
+      });
+    } else if (slide === 2) {
+      tag(g, th, "03 · FLOOR BREAKDOWN", x, y, W);
+      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
+      g.fillText("층별 면적과 용도 구성", x, y + H * 0.06);
+      g.fillStyle = th.accent; g.font = "700 " + Math.round(W * 0.024) + "px sans-serif";
+      g.fillText("지상 " + n0(pyeong(D.groundM2)) + "평 · 지하 " + n0(pyeong(D.underM2)) + "평", x, y + H * 0.095);
+      var gy2 = y + H * 0.14, maxA = Math.max.apply(null, D.groups.map(function (q) { return q.a; }).concat([1]));
+      D.groups.slice(0, 6).forEach(function (q) {
+        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "left";
+        g.fillText(q.u, x, gy2 + H * 0.022);
+        g.fillStyle = th.ink; g.font = "700 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "right";
+        g.fillText(n0(pyeong(q.a)) + "평", x + cw, gy2 + H * 0.022);
+        g.fillStyle = th.line; roundRect(g, x, gy2 + H * 0.03, cw, H * 0.018, H * 0.009); g.fill();
+        g.fillStyle = th.accent; roundRect(g, x, gy2 + H * 0.03, cw * (q.a / maxA), H * 0.018, H * 0.009); g.fill();
+        gy2 += H * 0.075;
+      });
+      g.fillStyle = th.ink; roundRect(g, x, top + cardH - H * 0.16, cw, H * 0.11, W * 0.012); g.fill();
+      g.fillStyle = th.card; g.font = "700 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
+      g.fillText("전체 연면적 합계", x + W * 0.02, top + cardH - H * 0.09);
+      g.textAlign = "right"; g.font = "800 " + Math.round(W * 0.036) + "px sans-serif";
+      g.fillText(n0(D.totalM2) + "㎡", x + cw - W * 0.02, top + cardH - H * 0.088);
+      g.textAlign = "right"; g.font = "600 " + Math.round(W * 0.02) + "px sans-serif";
+      g.fillText("(" + n0(D.totalPy) + "평)", x + cw - W * 0.02, top + cardH - H * 0.055);
+    } else if (slide === 3) {
+      tag(g, th, "04 · COST RECEIPT", x, y, W);
+      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
+      g.fillText("개략 신축 공사비 영수증", x, y + H * 0.06);
+      g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.022) + "px sans-serif";
+      g.fillText("건축공사비 · 신축 취득세 · 리프트 · 예비비 합계 (매입가 제외)", x, y + H * 0.095);
+      var ry2 = y + H * 0.16;
+      [["건축공사비", D.buildCost], ["신축 원시취득세 등", D.newTax], ["주차설비(리프트)", D.lift], ["공사 예비비", D.reserve]].forEach(function (r) {
+        g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ry2); g.lineTo(x + cw, ry2); g.stroke();
+        g.fillStyle = th.ink; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
+        g.fillText(r[0], x, ry2 + H * 0.038);
+        g.textAlign = "right"; g.font = "800 " + Math.round(W * 0.026) + "px sans-serif";
+        g.fillText(eok(r[1]), x + cw, ry2 + H * 0.038);
+        ry2 += H * 0.055;
+      });
+      g.fillStyle = th.accent; roundRect(g, x, ry2 + H * 0.02, cw, H * 0.085, W * 0.012); g.fill();
+      g.fillStyle = "#fff"; g.font = "800 " + Math.round(W * 0.036) + "px sans-serif"; g.textAlign = "left";
+      g.fillText("개략 공사비", x + W * 0.02, ry2 + H * 0.075);
+      g.textAlign = "right";
+      g.fillText(eok(D.costTotal), x + cw - W * 0.02, ry2 + H * 0.075);
+      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.019) + "px sans-serif"; g.textAlign = "left";
+      wrapText(g, "* 공사비 평단 가정 · 토지·건물 매입가 미포함 · 금융비용 제외. 참고용 개략 검토입니다.", x, ry2 + H * 0.14, cw, H * 0.028);
+    } else {
+      tag(g, th, "05 · CHECKPOINTS", x, y, W);
+      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
+      g.fillText("확인해야 할 체크포인트", x, y + H * 0.06);
+      var cy2 = y + H * 0.15;
+      var pts = (D.warnings.length ? D.warnings : ["입력 조건 기준 용적률·주차 기준을 충족합니다."]).slice(0, 3)
+        .concat([
+          "지구단위계획 " + (D.zones.indexOf("지구단위") >= 0 ? "포함 여부" : "해당 여부") + "와 건폐·용적·높이 기준 확인",
+          "가로구역별 최고높이 · 정북 일조 · 건축선 후퇴",
+          "주차 " + D.planTotal + "대 / 필요 " + D.need + "대 — 실제 설계에서 재검토"
+        ]);
+      pts.slice(0, 5).forEach(function (t, i) {
+        g.fillStyle = th.accent; g.font = "800 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "left";
+        g.fillText(String(i + 1).padStart(2, "0"), x, cy2);
+        g.fillStyle = th.ink; g.font = "500 " + Math.round(W * 0.022) + "px sans-serif";
+        var lines = wrapText(g, t, x + W * 0.05, cy2, cw - W * 0.05, H * 0.032);
+        cy2 += H * 0.032 * lines + H * 0.028;
+      });
+      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.019) + "px sans-serif"; g.textAlign = "left";
+      wrapText(g, "본 검토는 공개 데이터와 입력 조건에 따른 개략 검토이며, 인허가·설계 적정성을 확정하지 않습니다. (" + D.basis + ")", x, top + cardH - H * 0.05, cw, H * 0.026);
+    }
+    // footer progress
+    var fy = H - H * 0.045;
+    g.fillStyle = th.line; g.fillRect(pad, fy, W - pad * 2, 3);
+    g.fillStyle = th.accent; g.fillRect(pad, fy, (W - pad * 2) * prog, 3);
+    g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.017) + "px sans-serif"; g.textAlign = "left";
+    g.fillText("딜체커 신축 볼륨스터디 검토 모형 · 인허가/시공 확정 안내 아님", pad, fy + H * 0.028);
+    g.textAlign = "right";
+    g.fillText(String(Math.round(prog * DUR)).padStart(2, "0") + " / " + DUR + "s", W - pad, fy + H * 0.028);
+    // slide fade-in
+    if (ease < 1) { g.fillStyle = "rgba(" + (th.dark ? "14,34,51" : "246,241,231") + "," + (0.9 * (1 - ease)) + ")"; g.fillRect(0, 0, W, H); }
+  }
+
+  function roundRect(g, x, y, w, h, r) {
+    r = Math.min(r, h / 2, w / 2);
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function wrapText(g, text, x, y, maxW, lh) {
+    var parts = String(text).split("\n");
+    var lines = 0;
+    parts.forEach(function (pt) {
+      var words = pt.split(" ");
+      var line = "";
+      words.forEach(function (w) {
+        var t = line ? line + " " + w : w;
+        if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y + lines * lh); lines++; line = w; }
+        else line = t;
+      });
+      if (line) { g.fillText(line, x, y + lines * lh); lines++; }
+    });
+    return lines;
+  }
+  function tag(g, th, text, x, y, W) {
+    g.fillStyle = th.accent; g.font = "800 " + Math.round(W * 0.021) + "px sans-serif"; g.textAlign = "left";
+    g.fillText(text, x, y);
+    g.fillStyle = th.line; g.fillRect(x, y + W * 0.012, W * 0.12, 3);
+  }
+
+  function scrollToPanel(name) {
+    var card = $(".vs-col-right .vs-card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(function () {
+      var bar = $('.vs-tabs[data-tabs="sim"]');
+      if (!bar) return;
+      var btn = bar.querySelector('button[data-tab="' + name + '"]');
+      if (btn) btn.click();
+    }, 220);
   }
 
   function init() {
@@ -2236,7 +3139,7 @@
       setView("map");
       DC.loadNaverMaps(function () {
         if (!window.naver || !naver.maps) return;
-        MAP.map = new naver.maps.Map("vs-map", { center: new naver.maps.LatLng(37.5205, 127.0205), zoom: 16 });
+        MAP.map = new naver.maps.Map("vs-map", { center: new naver.maps.LatLng(37.5205, 127.0205), zoom: 16, scrollWheel: false });
         try { MAP.cad = new naver.maps.CadastralLayer(); MAP.cad.setMap(MAP.map); } catch (e) {}
         naver.maps.Event.addListener(MAP.map, "click", function (e) {
           var latlng = e.coord;

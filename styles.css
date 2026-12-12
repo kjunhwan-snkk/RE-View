@@ -66,6 +66,8 @@ body {
   color: var(--ink);
   background: var(--page-bg);
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .num, .mono { font-variant-numeric: tabular-nums; }
 a { color: inherit; text-decoration: none; }
@@ -135,6 +137,14 @@ button, input, select { font-family: inherit; }
   .dc-menu a:not(.has-short) .nav-short { display: none; }
   .dc-badge-pill { display: none; }
   .dc-by-credit { font-size: 9.5px; }
+  /* 터치 영역 확보 (QA: 50~60대 사용자) */
+  :root { --nav-h: 50px; }
+  .dc-nav { height: var(--nav-h); }
+  .dc-menu a { height: 38px; padding: 0 7px; font-size: 11.5px; }
+  .dc-map-tool-btn { height: 38px; padding: 0 12px; }
+  .ad-tab { height: 40px; }
+  .st-pill { height: 38px; }
+  .tx-sel { height: 38px; }
 }
 @media (max-width: 430px) {
   .dc-nav { padding: 0 6px; }
@@ -143,7 +153,7 @@ button, input, select { font-family: inherit; }
   .dc-logo-title { font-size: 11px; }
   .dc-logo { gap: 5px !important; }
   .dc-menu { gap: 0; }
-  .dc-menu a { padding: 0 4px; font-size: 10.5px; height: 26px; border-radius: 6px; gap: 3px; }
+  .dc-menu a { padding: 0 5px; font-size: 11px; height: 38px; border-radius: 6px; gap: 3px; }
   .dc-by-credit { display: none; }
 }
 
@@ -400,6 +410,7 @@ button, input, select { font-family: inherit; }
 }
 .rep-tbl {
   width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11.5px;
+  table-layout: auto;
 }
 .rep-tbl th {
   background: var(--brand-navy); color: #fff; font-weight: 700;
@@ -407,7 +418,11 @@ button, input, select { font-family: inherit; }
 }
 .rep-tbl td {
   padding: 7px 6px; border-bottom: 1px solid #e4ede7; color: var(--ink);
+  word-break: keep-all;
 }
+.rep-tbl td.num, .rep-tbl td.num strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rep-tbl-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.rep-tbl-scroll .rep-tbl { min-width: 440px; }
 .rep-tbl tr.is-target td { background: #fdf6e9; font-weight: 700; }
 .rep-tbl tr.is-pick td { background: #f2f8f4; }
 .rep-sec-title {

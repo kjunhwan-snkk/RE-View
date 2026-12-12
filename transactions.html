@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="실거래 지도 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612121805" />
+<link rel="stylesheet" href="styles.css?v=202612130730" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -61,10 +61,11 @@
   #nmap { width: 100%; height: 100%; }
 
   .tx-geo-pill {
-    position: absolute; top: 56px; left: 50%; transform: translateX(-50%); z-index: 25;
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 25;
     background: rgba(17, 43, 35, .86); color: #fff; font-size: 11px; font-weight: 600;
-    padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+    padding: 5px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap;
   }
+  .tx-mask-note { font-size: 10px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
 
   @media (max-width: 860px) {
     html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
@@ -136,6 +137,7 @@
           <option value="1990s">1990년대 이전</option>
         </select>
       </div>
+      <div class="tx-mask-note">지번은 국토부 공개자료 기준 · 2026.12 이후 공개분은 일부 마스킹(*)</div>
     </div>
 
     <div class="tx-summary-bar">
@@ -164,13 +166,13 @@
   </section>
 </main>
 
-<script src="common.js?v=202612121805"></script>
+<script src="common.js?v=202612130730"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
 
   var S = {
-    sido: "서울", sg: "all", selectedYears: DC.makeYearSet(1), minEok: 10, kind: "all", minAreaPy: 0,
+    sido: "서울", sg: "all", dong: null, selectedYears: DC.makeYearSet(1), minEok: 10, kind: "all", minAreaPy: 0,
     minBldgPy: 0, bldgAge: "all",
     unit: "total",
     cadastral: false, satellite: false, radiusOn: false,
@@ -181,7 +183,19 @@
 
   var params = new URLSearchParams(window.location.search);
   if (params.get("sido")) S.sido = params.get("sido");
+  if (params.get("sgg")) S.sg = params.get("sgg");
   if (params.get("sg")) S.sg = params.get("sg");
+  if (params.get("dong")) S.dong = params.get("dong");
+  if (params.get("years")) {
+    var yv = params.get("years");
+    if (yv === "all") S.selectedYears = DC.makeYearSet("all");
+    else if (/^\d{4}$/.test(yv)) { S.selectedYears = {}; S.selectedYears[Number(yv)] = true; }
+    else {
+      var yset = {};
+      yv.split(",").forEach(function (y) { if (/^\d{4}$/.test(y)) yset[Number(y)] = true; });
+      if (Object.keys(yset).length) S.selectedYears = yset;
+    }
+  }
 
   function filteredDeals() {
     var minMan = S.minEok * 10000;
@@ -190,6 +204,7 @@
     return DC.deals.filter(function (d) {
       if (S.sido !== "수도권" && d.sido !== S.sido) return false;
       if (S.sg !== "all" && d.sg !== S.sg) return false;
+      if (S.dong && d.dn !== S.dong) return false;
       var yr = parseInt((d.d || "").slice(0, 4), 10);
       if (!S.selectedYears[yr]) return false;
       if (d.p < minMan) return false;
@@ -309,9 +324,11 @@
   function render() {
     var rows = filteredDeals();
     var med = DC.median(rows.map(function (d) { return d.lppp; }));
-    DC.$("#btn-back-sgg").hidden = (S.sg === "all");
+    var backBtn = DC.$("#btn-back-sgg");
+    backBtn.hidden = (S.sg === "all" && !S.dong);
+    backBtn.textContent = S.dong ? "동 전체" : "전체 지역";
 
-    if (S.sg === "all") {
+    if (S.sg === "all" && !S.dong) {
       DC.$("#tx-sum-title").textContent = (S.sido === "수도권" ? "수도권" : S.sido) + " 시군구별 실거래";
       DC.$("#tx-sum-sub").textContent = DC.num(rows.length) + "건 · 중위 " + DC.fmtPpp(med);
 
@@ -344,12 +361,42 @@
 
       if (MAP.ready) {
         clearOverlays();
+        // 버블 크기 축소 + 겹치면 밀어내기 (금액 마커와 겹침 완화)
+        var slots = [];
         gArr.forEach(function (g) {
           var sggInfo = DC.sggMap[g.code];
           if (!sggInfo || !sggInfo.lat) return;
-          var size = Math.round(48 + Math.min(24, Math.sqrt(g.list.length) * 2.2));
+          var size = Math.round(40 + Math.min(18, Math.sqrt(g.list.length) * 1.7));
+          slots.push({ g: g, info: sggInfo, size: size, lat: sggInfo.lat, lng: sggInfo.lng });
+        });
+        slots.sort(function (a, b) { return b.g.list.length - a.g.list.length; });
+        var placed = [];
+        slots.forEach(function (s) {
+          var guard = 0;
+          while (guard++ < 12) {
+            var hit = null;
+            for (var i = 0; i < placed.length; i++) {
+              var p = placed[i];
+              // 화면 거리 근사 (위도 1도 ≒ 111km 기준)
+              var dx = (s.lng - p.lng) * 88000;
+              var dy = (s.lat - p.lat) * 111000;
+              var need = (s.size + p.size) / 2 * 0.95;
+              if (dx * dx + dy * dy < need * need) { hit = p; break; }
+            }
+            if (!hit) break;
+            var ddx = (s.lng - hit.lng) * 88000, ddy = (s.lat - hit.lat) * 111000;
+            if (Math.abs(ddx) + Math.abs(ddy) < 1) { ddx = 1; ddy = 1; }
+            var len = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+            var push = ((s.size + hit.size) / 2) * 0.8;
+            s.lng += (ddx / len) * push / 88000;
+            s.lat += (ddy / len) * push / 111000;
+          }
+          placed.push(s);
+        });
+        placed.forEach(function (s) {
+          var g = s.g, size = s.size;
           var mk = new naver.maps.Marker({
-            position: new naver.maps.LatLng(sggInfo.lat, sggInfo.lng),
+            position: new naver.maps.LatLng(s.lat, s.lng),
             map: MAP.map,
             zIndex: 20 + g.list.length,
             icon: {
@@ -369,7 +416,7 @@
       }
     } else {
       var sggObj = DC.sggMap[S.sg];
-      DC.$("#tx-sum-title").textContent = (sggObj ? sggObj.name : "") + " 실거래";
+      DC.$("#tx-sum-title").textContent = (sggObj ? sggObj.name : "") + " " + (S.dong || "") + " 실거래";
       DC.$("#tx-sum-sub").textContent = DC.num(rows.length) + "건 · 중위 " + DC.fmtPpp(med);
 
       var showRows = rows.slice(0, 120);
@@ -405,6 +452,12 @@
 
   function fitCurrentSgg() {
     if (!MAP.ready) return;
+    if (S.dong) {
+      var dg = (DC.meta && DC.meta.dongs && S.sg !== "all") ? DC.meta.dongs[S.sg] : null;
+      var found = null;
+      (dg || []).some(function (d) { if (d[1] === S.dong) { found = d; return true; } return false; });
+      if (found) { MAP.map.morph(new naver.maps.LatLng(found[3], found[4]), 15); return; }
+    }
     if (S.sg === "all") {
       MAP.map.morph(new naver.maps.LatLng(37.545, 126.98), S.sido === "수도권" ? 10 : 11);
       return;
@@ -413,8 +466,8 @@
     if (g && g.lat) MAP.map.morph(new naver.maps.LatLng(g.lat, g.lng), 13);
   }
 
-  DC.$("#f-sido").addEventListener("change", function (e) { S.sido = e.target.value; S.sg = "all"; buildSgOptions(); render(); fitCurrentSgg(); });
-  DC.$("#f-sg").addEventListener("change", function (e) { S.sg = e.target.value; render(); fitCurrentSgg(); });
+  DC.$("#f-sido").addEventListener("change", function (e) { S.sido = e.target.value; S.sg = "all"; S.dong = null; buildSgOptions(); render(); fitCurrentSgg(); });
+  DC.$("#f-sg").addEventListener("change", function (e) { S.sg = e.target.value; S.dong = null; render(); fitCurrentSgg(); });
   var yearCtl = DC.mountYearFilter(DC.$("#f-year-btn"), {
     selected: S.selectedYears,
     onApply: function (set) { S.selectedYears = set; render(); }
@@ -424,7 +477,10 @@
   DC.$("#f-area").addEventListener("change", function (e) { S.minAreaPy = Number(e.target.value); render(); });
   DC.$("#f-bldg-area").addEventListener("change", function (e) { S.minBldgPy = Number(e.target.value); render(); });
   DC.$("#f-bldg-age").addEventListener("change", function (e) { S.bldgAge = e.target.value; render(); });
-  DC.$("#btn-back-sgg").addEventListener("click", function () { S.sg = "all"; DC.$("#f-sg").value = "all"; render(); fitCurrentSgg(); });
+  DC.$("#btn-back-sgg").addEventListener("click", function () {
+    if (S.dong) { S.dong = null; render(); fitCurrentSgg(); return; }
+    S.sg = "all"; DC.$("#f-sg").value = "all"; render(); fitCurrentSgg();
+  });
 
   DC.$("#tx-list").addEventListener("click", function (e) {
     var card = e.target.closest(".deal-card");

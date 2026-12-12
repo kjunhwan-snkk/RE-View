@@ -92,6 +92,10 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 /* --- 3 column grid --- */
 .vs-grid { display: grid; grid-template-columns: 296px minmax(0,1fr) 316px; gap: 12px; align-items: start; }
 .vs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* 좌측 대상지 카드를 스크롤에 고정해 아래 공백 대신 항상 요약이 보이게 */
+@media (min-width: 1201px) {
+  .vs-col-left .vs-card { position: sticky; top: calc(var(--nav-h) + 12px); }
+}
 .vs-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
 .vs-card-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -133,8 +137,16 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 
 .vs-desig { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #eef3ef; font-size: 11.5px; }
 .vs-desig:last-child { border-bottom: none; }
-.vs-desig b { font-weight: 600; color: var(--ink); }
-.vs-desig span { font-size: 10.5px; color: var(--muted); }
+.vs-desig > div { min-width: 0; }
+.vs-desig b { font-weight: 600; color: var(--ink); word-break: keep-all; }
+.vs-desig span { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+/* 좁은 좌측 카드의 주차 산정 표: 가로 잘림 대신 줄바꿈으로 표시 */
+#vs-panel-reason .vs-table { min-width: 0 !important; table-layout: fixed; width: 100%; }
+#vs-panel-reason .vs-table th, #vs-panel-reason .vs-table td {
+  white-space: normal; word-break: keep-all; padding: 5px 3px; font-size: 10.5px; line-height: 1.35;
+}
+#vs-panel-reason .vs-table th:nth-child(1), #vs-panel-reason .vs-table td:nth-child(1) { width: 38%; }
 .vs-pill { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #eef3ef; color: var(--fc-label); white-space: nowrap; }
 .vs-pill.in { background: var(--brand-blue-soft); color: var(--brand-blue); }
 .vs-pill.touch { background: #fbf1e3; color: #8c5412; }
@@ -270,6 +282,70 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-hist-row .vs-hist-act { display: flex; gap: 4px; flex-shrink: 0; }
 .vs-hist-row button { height: 24px; padding: 0 7px; font-size: 10.5px; border-radius: 6px; border: 1px solid var(--line); background: #fff; font-weight: 700; color: var(--fc-label); cursor: pointer; }
 .vs-hist-row button:hover { background: var(--brand-blue-soft); color: var(--brand-blue); }
+
+/* --- Bottom toolbar (전 화면 공통) --- */
+.vs-bottombar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+  display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, .96); border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  overflow-x: auto; scrollbar-width: none;
+}
+.vs-bottombar::-webkit-scrollbar { display: none; }
+.vs-bottombar button {
+  flex: 0 0 auto; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
+  background: #f4f8f6; color: var(--fc-label); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.vs-bottombar button.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
+@media (max-width: 640px) { .vs-bottombar button { height: 38px; padding: 0 11px; } }
+.vs-wrap { padding-bottom: 86px; }
+
+/* --- 선택 필지 박스 --- */
+.vs-parcel-box { background: #f7fbf9; border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px; margin-bottom: 10px; }
+.vs-parcel-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+.vs-parcel-head b { font-size: 11.5px; font-weight: 800; color: var(--brand-navy); }
+.vs-parcel-head span { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+.vs-parcel-list { display: flex; flex-direction: column; gap: 4px; }
+.vs-parcel-item { display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+.vs-parcel-item.on { border-color: var(--brand-blue-line); background: #f2f8f4; }
+.vs-parcel-item input { margin-top: 2px; accent-color: var(--brand-blue); width: 14px; height: 14px; flex-shrink: 0; }
+.vs-parcel-item span { min-width: 0; }
+.vs-parcel-item b { display: block; font-size: 11px; font-weight: 700; color: var(--ink); word-break: keep-all; }
+.vs-parcel-item small { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+.vs-linkbtn { width: 100%; margin-top: 8px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 11px; font-weight: 700; color: var(--brand-blue); cursor: pointer; }
+.vs-linkbtn:hover { background: var(--brand-blue-soft); }
+
+/* --- 모달 --- */
+.vs-modal-back {
+  position: fixed; inset: 0; z-index: 400; background: rgba(9, 26, 21, .58);
+  display: flex; align-items: center; justify-content: center; padding: 14px;
+}
+.vs-modal {
+  width: 100%; max-width: 580px; max-height: 88vh; overflow-y: auto;
+  background: #fff; border-radius: 16px; padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .3);
+}
+.vs-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vs-modal-head h3 { font-size: 17px; font-weight: 800; color: var(--brand-navy); }
+.vs-modal-x { height: 30px; padding: 0 10px; border-radius: 8px; border: none; background: var(--brand-navy); color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.vs-modal-sub { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.vs-modal-sec { font-size: 12px; font-weight: 800; color: var(--brand-navy); margin: 12px 0 6px; }
+.vs-modal-img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; background: #0e211b; }
+.vs-modal-prompt { width: 100%; min-height: 92px; border: 1px solid var(--line); border-radius: 9px; padding: 9px; font-size: 11.5px; line-height: 1.5; color: var(--ink); background: var(--bg); resize: vertical; }
+.vs-modal-list { margin-top: 10px; max-height: 52vh; overflow-y: auto; }
+.vs-load-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eef3ef; }
+.vs-load-row b { display: block; font-size: 12px; color: var(--ink); word-break: keep-all; }
+.vs-load-row small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.vs-load-act { display: flex; gap: 4px; flex-shrink: 0; }
+.vs-load-act .dc-btn { height: 28px; padding: 0 9px; font-size: 11px; }
+.vs-brief-opt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
+.vs-brief-opt b { font-size: 11.5px; font-weight: 800; color: var(--brand-navy); width: 100%; }
+.vs-brief-opt label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--fc-label); }
+.vs-brief-opt input[type=radio], .vs-brief-opt input[type=checkbox] { accent-color: var(--brand-blue); width: 15px; height: 15px; }
+.vs-brief-bar { height: 6px; border-radius: 99px; background: #e4eee8; overflow: hidden; margin-top: 8px; }
+.vs-brief-bar i { display: block; height: 100%; background: var(--brand-blue); transition: width .2s; }
+.vs-brief-preview { margin-top: 12px; display: flex; justify-content: center; }
+.vs-brief-preview canvas { border-radius: 10px; border: 1px solid var(--line); }
 
 .vs-empty { font-size: 11.5px; color: var(--muted); padding: 10px 0; text-align: center; }
 .vs-loading { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); padding: 8px 0; }

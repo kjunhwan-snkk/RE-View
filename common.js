@@ -44,6 +44,7 @@
   function fmtEok(man) {
     if (man == null || isNaN(man) || man <= 0) return "-";
     var eok = man / 10000;
+    if (eok >= 10000) return (Math.round(eok / 1000) / 10).toFixed(1) + "조";
     if (eok >= 100) return Math.round(eok).toLocaleString("ko-KR") + "억";
     if (eok >= 10) return (Math.round(eok * 10) / 10).toFixed(1).replace(/\.0$/, "") + "억";
     return (Math.round(eok * 100) / 100).toFixed(2).replace(/\.?0+$/, "") + "억";
@@ -56,11 +57,11 @@
   }
   DC.fmtEokFull = fmtEokFull;
 
-  // man per pyeong
+  // man per pyeong — 억 단위는 소수 둘째 자리로 통일(1.50억/평 · 1.01억/평)
   function fmtPpp(manPerPy) {
     if (!manPerPy || isNaN(manPerPy) || manPerPy <= 0) return "-";
     if (manPerPy >= 10000) {
-      return (manPerPy / 10000).toFixed(2).replace(/\.?0+$/, "") + "억원/평";
+      return (manPerPy / 10000).toFixed(2) + "억원/평";
     }
     return Math.round(manPerPy).toLocaleString("ko-KR") + "만원/평";
   }
@@ -68,7 +69,7 @@
 
   function fmtPppShort(manPerPy) {
     if (!manPerPy || isNaN(manPerPy) || manPerPy <= 0) return "-";
-    if (manPerPy >= 10000) return (manPerPy / 10000).toFixed(2).replace(/\.?0+$/, "") + "억/평";
+    if (manPerPy >= 10000) return (manPerPy / 10000).toFixed(2) + "억/평";
     return Math.round(manPerPy).toLocaleString("ko-KR") + "만/평";
   }
   DC.fmtPppShort = fmtPppShort;
@@ -387,7 +388,8 @@
         var all = [];
         yearArrays.forEach(function (arr) {
           for (var i = 0; i < arr.length; i++) {
-            var deal = toDeal(arr[i]);
+            // index=true → bySgg / byDong / byPnu 색인 생성 (통계 탭·상세 모달 이력에 필요)
+            var deal = toDeal(arr[i], true);
             if (deal) all.push(deal);
           }
         });
@@ -553,7 +555,7 @@
         '</div>' +
         '<div class="dc-modal-foot">' +
           '<button class="dc-btn" id="dc-m-close-btn">닫기</button>' +
-          '<a class="dc-btn dc-btn-navy" href="address.html?address=' + encodeURIComponent(d.addr) + '">주소 요약 · 가격검토 보기 →</a>' +
+          '<a class="dc-btn dc-btn-navy" href="address.html?address=' + encodeURIComponent(d.addr) + '&tab=dealcheck">주소 요약 · 가격검토 보기 →</a>' +
         '</div>' +
       '</div>';
     document.body.appendChild(div);
@@ -778,6 +780,39 @@
       setSelected: function (newSet) { selected = Object.assign({}, newSet); updateBtn(); },
       getSelected: function () { return Object.assign({}, selected); }
     };
+  };
+
+  // VWorld 필지 좌표 단일 조회 — 주소페이지와 규모검토가 같은 필지 좌표를 쓰도록 통일
+  var VW_KEY = "7F2C87C8-D328-45AB-8FEE-5F46E457C8F9";
+  DC.vworldParcelPoint = function (addr, cb) {
+    var a = String(addr || "").trim();
+    if (!a || !/\d/.test(a)) { cb(null); return; }
+    var url = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326" +
+      "&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" +
+      encodeURIComponent(VW_KEY) + "&query=" + encodeURIComponent(a);
+    var cbName = "_dcvp_" + Math.random().toString(36).slice(2);
+    var sc = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return; done = true; cleanup(); cb(null);
+    }, 4000);
+    function cleanup() {
+      clearTimeout(timer);
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+    window[cbName] = function (r) {
+      if (done) return; done = true; cleanup();
+      var it = r && r.response && r.response.status === "OK" && r.response.result &&
+        r.response.result.items && r.response.result.items[0];
+      if (!it || !it.point) { cb(null); return; }
+      cb({ lat: parseFloat(it.point.y), lng: parseFloat(it.point.x), pnu: it.id || "" });
+    };
+    sc.onerror = function () {
+      if (done) return; done = true; cleanup(); cb(null);
+    };
+    sc.src = url + "&callback=" + cbName;
+    (document.head || document.body).appendChild(sc);
   };
 
   window.DC = DC;
