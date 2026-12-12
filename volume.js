@@ -831,6 +831,9 @@
       floorAreas.push(f <= lowF ? foot : upperF);
     }
     out.floorPolys = floorAreas.map(function (a) { return footprintPoly(S.localPoly, a); });
+    // 코어는 전 층에 걸쳐 서는 수직 부재이므로 가장 작은 층 바닥을 기준으로 앉힌다
+    // (1층이 넓고 위층이 좁은 매스에서 코어가 위층 밖으로 삐져나오지 않게)
+    var corePoly = null;
     var farArea = floorAreas.reduce(function (s, x) { return s + x; }, 0);
     var far = A > 0 ? farArea / A * 100 : 0;
 
@@ -894,7 +897,11 @@
 
     var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly, null);
     out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
-    var coreRectForPark = coreRectOf(out.footPoly, core);
+    var coreIdx = 0;
+    floorAreas.forEach(function (a, i) { if (a < floorAreas[coreIdx]) coreIdx = i; });
+    corePoly = coreRectOf(out.floorPolys[coreIdx] || out.footPoly, core);
+    out.corePoly = corePoly;
+    var coreRectForPark = corePoly || coreRectOf(out.footPoly, core);
     if (p.parkMode !== "under" && p.parkMode !== "machine") {
       park = parkingPlan(out.footPoly, coreRectForPark);
     }
@@ -1792,7 +1799,7 @@
     out.push('<path d="' + pathOf(footPoly) + '" fill="rgba(' + profileOf().rgb + ',0.60)" stroke="#eaf3ee" stroke-width="1.6"/>');
 
     // 코어
-    var coreRect = coreRectOf(footPoly, M.core);
+    var coreRect = M.corePoly || coreRectOf(footPoly, M.core);
     if (coreRect) {
       var cp = coreRect.map(tx);
       out.push('<path d="' + cp.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ") + ' Z" fill="#2f7fd0" stroke="#9fd0ff" stroke-width="1.1"/>');
@@ -2109,7 +2116,7 @@
     }
 
     // 코어 — 2D와 같은 회전 사각형을 그대로 압출해 3D에서도 건물 벽면에 밀착시킨다
-    var corePoly = coreRectOf((M.floorPolys && M.floorPolys[0]) || M.footPoly || poly, M.core);
+    var corePoly = M.corePoly || coreRectOf((M.floorPolys && M.floorPolys[0]) || M.footPoly || poly, M.core);
     if (corePoly) {
       var coreTop = y + 1.2;
       var coreGeo = new THREE.ExtrudeGeometry(shapeOf(corePoly), { depth: coreTop, bevelEnabled: false });
