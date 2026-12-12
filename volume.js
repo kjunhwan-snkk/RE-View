@@ -408,6 +408,24 @@
     return best;
   }
 
+  // 상층 바닥: 1층 바닥(기준) 형상을 중심축소해 항상 1층 안에 들어가도록 한다
+  var UPPER_CACHE = {};
+  function upperPolyOf(basePoly, baseArea, targetArea) {
+    if (!basePoly || basePoly.length < 3) return basePoly;
+    if (targetArea >= baseArea - 0.5) return basePoly;
+    var key = Math.round(targetArea) + ":" + Math.round(baseArea);
+    if (UPPER_CACHE[key]) return UPPER_CACHE[key];
+    var p = scalePoly(basePoly, Math.sqrt(Math.max(0.01, targetArea) / Math.max(1, baseArea)));
+    if (window.polygonClipping) {
+      try {
+        var r = biggestRing(window.polygonClipping.intersection([S.localPoly], [p]));
+        if (r && areaOf(r) > areaOf(p) * 0.9) p = r;
+      } catch (e) {}
+    }
+    UPPER_CACHE[key] = p;
+    return p;
+  }
+
   /* ---------------- 조회 ---------------- */
   function lookupPnu(addr, lat, lng) {
     if (addr && /\d/.test(addr)) {
@@ -830,7 +848,13 @@
     for (var f = 1; f <= floors; f++) {
       floorAreas.push(f <= lowF ? foot : upperF);
     }
-    out.floorPolys = floorAreas.map(function (a) { return footprintPoly(S.localPoly, a); });
+    // 1층 바닥을 기준으로 위층 바닥을 안쪽으로 줄여 항상 포함되게 한다(대지 형상이 오목해도 위층이 삐져나오지 않게)
+    var footBase = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
+    var footBaseA = areaOf(footBase) || foot || A;
+    out.floorPolys = floorAreas.map(function (a, i) {
+      return i === 0 ? footBase : upperPolyOf(footBase, footBaseA, a);
+    });
+    out.footPoly = footBase;
     // 코어는 전 층에 걸쳐 서는 수직 부재이므로 가장 작은 층 바닥을 기준으로 앉힌다
     // (1층이 넓고 위층이 좁은 매스에서 코어가 위층 밖으로 삐져나오지 않게)
     var corePoly = null;
@@ -895,8 +919,7 @@
     var needRaw = need;
     need = needRaw < 1 ? 0 : Math.floor(needRaw + 0.5);
 
-    var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly, null);
-    out.footPoly = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
+    var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(footBase, null);
     var coreIdx = 0;
     floorAreas.forEach(function (a, i) { if (a < floorAreas[coreIdx]) coreIdx = i; });
     corePoly = coreRectOf(out.floorPolys[coreIdx] || out.footPoly, core);
