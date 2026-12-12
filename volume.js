@@ -1851,43 +1851,44 @@
     if (!footPoly.length) return null;
     var b = bbox(footPoly);
     var side = Math.sqrt(Math.max(9, coreArea));
-    var wCore = Math.min(side * 1.15, (b[2] - b[0]) * 0.45);
-    var dCore = Math.min(coreArea / Math.max(1, wCore), (b[3] - b[1]) * 0.45);
-    var inset = 1.2;
-    function makeRect(x0, y0) {
-      return [[x0, y0], [x0 + wCore, y0], [x0 + wCore, y0 + dCore], [x0, y0 + dCore]];
-    }
+    var wBase = Math.min(side * 1.15, (b[2] - b[0]) * 0.45);
+    var dBase = Math.min(coreArea / Math.max(1, wBase), (b[3] - b[1]) * 0.45);
+    var inset = 1.0;
+    function makeRect(x0, y0, w, d) { return [[x0, y0], [x0 + w, y0], [x0 + w, y0 + d], [x0, y0 + d]]; }
     function inside(rc) {
-      // 사각형 4꼬짓점·변중심·중심이 건축 바닥 안에 있는지 (오목한 필지 대응)
       var pts = [rc[0], rc[1], rc[2], rc[3]];
       for (var i = 0; i < 4; i++) {
         var a = rc[i], c = rc[(i + 1) % 4];
-        pts.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);
+        pts.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);   // 변 중간점(오목 대응)
       }
       pts.push([(rc[0][0] + rc[2][0]) / 2, (rc[0][1] + rc[2][1]) / 2]);
       for (var j = 0; j < pts.length; j++) if (!pointInPoly(pts[j], footPoly)) return false;
       return true;
     }
     var pos = S.params.corePos || "SE";
-    var xPref = pos.indexOf("W") >= 0 ? b[0] + inset : pos.indexOf("E") >= 0 ? b[2] - inset - wCore : (b[0] + b[2]) / 2 - wCore / 2;
-    var yPref = pos.indexOf("S") >= 0 ? b[1] + inset : pos.indexOf("N") >= 0 ? b[3] - inset - dCore : (b[1] + b[3]) / 2 - dCore / 2;
-    var cands = [
-      [xPref, yPref],
-      [b[0] + inset, b[1] + inset],
-      [b[2] - inset - wCore, b[1] + inset],
-      [b[0] + inset, b[3] - inset - dCore],
-      [b[2] - inset - wCore, b[3] - inset - dCore],
-      [(b[0] + b[2]) / 2 - wCore / 2, (b[1] + b[3]) / 2 - dCore / 2]
-    ];
-    for (var pass = 0; pass < 7; pass++) {
-      for (var i = 0; i < cands.length; i++) {
-        var rc = makeRect(cands[i][0], cands[i][1]);
+    var prefX = pos.indexOf("W") >= 0 ? b[0] + inset : pos.indexOf("E") >= 0 ? b[2] - inset - wBase : (b[0] + b[2]) / 2 - wBase / 2;
+    var prefY = pos.indexOf("S") >= 0 ? b[1] + inset : pos.indexOf("N") >= 0 ? b[3] - inset - dBase : (b[1] + b[3]) / 2 - dBase / 2;
+    // 바닥(임의 형상) 안에서 요청 위치에서 가장 가까운 자리를 그리드 탐색으로 찾고, 안 들어가면 줄여서 재시도
+    for (var s = 1; s >= 0.34; s *= 0.85) {
+      var w = wBase * s, d = dBase * s;
+      var cands = [];
+      for (var i = 0; i <= 8; i++) {
+        for (var j = 0; j <= 8; j++) {
+          cands.push([
+            b[0] + inset + Math.max(0, b[2] - b[0] - 2 * inset - w) * (i / 8),
+            b[1] + inset + Math.max(0, b[3] - b[1] - 2 * inset - d) * (j / 8)
+          ]);
+        }
+      }
+      cands.sort(function (A, B) {
+        return Math.hypot(A[0] - prefX, A[1] - prefY) - Math.hypot(B[0] - prefX, B[1] - prefY);
+      });
+      for (var k = 0; k < cands.length; k++) {
+        var rc = makeRect(cands[k][0], cands[k][1], w, d);
         if (inside(rc)) return rc;
       }
-      wCore *= 0.8; dCore *= 0.8;   // 바닥 밖으로 나가면 줄여서 재시도
-      if (wCore < 3 || dCore < 3) break;
     }
-    return null;   // 매스 안에 넣을 수 없으면 그리지 않는다
+    return null;
   }
 
   /* ---- 지적도 ---- */
