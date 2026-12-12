@@ -901,6 +901,7 @@
     floorAreas.forEach(function (a, i) { if (a < floorAreas[coreIdx]) coreIdx = i; });
     corePoly = coreRectOf(out.floorPolys[coreIdx] || out.footPoly, core);
     out.corePoly = corePoly;
+    out.coreBasePoly = out.floorPolys[coreIdx] || out.footPoly;   // 코어가 붙은 기준층 바닥(2D에 점선으로 표시)
     var coreRectForPark = corePoly || coreRectOf(out.footPoly, core);
     if (p.parkMode !== "under" && p.parkMode !== "machine") {
       park = parkingPlan(out.footPoly, coreRectForPark);
@@ -1800,6 +1801,9 @@
 
     // 코어
     var coreRect = M.corePoly || coreRectOf(footPoly, M.core);
+    if (M.coreBasePoly && M.coreBasePoly !== footPoly && M.coreBasePoly.length > 2) {
+      out.push('<path d="' + pathOf(M.coreBasePoly) + '" fill="none" stroke="#9fd0ff" stroke-width="1" stroke-dasharray="5 4" opacity="0.5"/>');
+    }
     if (coreRect) {
       var cp = coreRect.map(tx);
       out.push('<path d="' + cp.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ") + ' Z" fill="#2f7fd0" stroke="#9fd0ff" stroke-width="1.1"/>');
