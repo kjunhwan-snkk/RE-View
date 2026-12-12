@@ -2596,13 +2596,23 @@
 
   function extPrompt() {
     var M = S.M, p = S.params;
-    var matEn = { "석재": "cut stone", "벽돌": "brick", "금속 패널": "metal panel", "유리·금속 프레임": "glass and metal frame", "커튼월": "glass curtain wall", "노출콘크리트": "exposed concrete" }[(S.ext && S.ext.mat) || "석재"] || "stone";
+    var matEn = {
+      "석재": "large cut stone (limestone) panels with punched window openings",
+      "벽돌": "brick masonry with punched window openings",
+      "금속 패널": "anodized metal panels with vertical joints",
+      "유리·금속 프레임": "glass windows with slim dark metal frames",
+      "커튼월": "a full glass curtain wall with slim mullions",
+      "노출콘크리트": "exposed board-formed concrete"
+    }[(S.ext && S.ext.mat) || "석재"] || "cut stone panels";
     var toneEn = { "짙은 색감": "deep dark tones", "밝은 색감": "light bright tones", "따뜻한 색감": "warm beige tones", "차가운 색감": "cool grey-blue tones", "중성 톤": "neutral grey tones" }[(S.ext && S.ext.color) || "짙은 색감"] || "neutral tones";
     return "Photorealistic architectural exterior rendering of a newly built " + p.floors +
       "-storey commercial building, " + Math.round(M.hTop) + " m tall, " + Math.round(M.far) +
       "% FAR, on a " + Math.round(pyeong(M.A)) + " pyeong urban site in Seoul, South Korea. " +
-      matEn + " facade, " + toneEn +
-      ", large ground-floor glazing with recessed entrance, slim rooftop parapet, clean facade grid, neighboring low-rise buildings and street trees, parked cars and a few pedestrians at street level, clear daylight with soft shadows, three-quarter eye-level view, high detail, architectural photography, no text, no watermark, no logo, no bird's-eye view.";
+      "The facade is " + matEn + ", in " + toneEn +
+      ", large ground-floor glazing with recessed entrance, slim rooftop parapet, clean facade grid, " +
+      "neighboring low-rise buildings and street trees, parked cars and a few pedestrians at street level, " +
+      "clear daylight with soft shadows, three-quarter eye-level view, 35mm lens, high detail, " +
+      "architectural photography, no text, no watermark, no logo, no bird's-eye view.";
   }
 
   function drawMassFallback(size) {
@@ -2764,6 +2774,7 @@
       save: m.el.querySelector("#vs-ext-save"),
       regen: m.el.querySelector("#vs-ext-regen"),
       mode: mode,
+      state: opts.state || "",
       _t: null
     };
     api.regen.onclick = function () {
@@ -2788,7 +2799,7 @@
         clearInterval(api._t); api._t = null;
         return;
       }
-      api.warn.textContent = "무료 AI 생성은 45초 간격으로 가능합니다. " + w + "초 후 다시 눌러 주세요.";
+      if (api.state !== "ok") api.warn.textContent = "무료 AI 생성은 45초 간격으로 가능합니다. " + w + "초 후 다시 눌러 주세요.";
       api.regen.disabled = true; api.regen.textContent = "다시 생성 (" + w + "초)";
     }, 500);
   }
@@ -2798,6 +2809,7 @@
     var secs = Math.max(1, Math.round((o.ms || 0) / 1000));
     api.ai.innerHTML = '<img class="vs-modal-img" src="' + url + '" alt="AI 외관 참고 이미지" style="background:#eef3ef" />';
     api.warn.textContent = "";
+    api.state = "ok";
     api.note.innerHTML =
       '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D 매스·면적표와 대조해 주세요. 계산의 기준은 3D 매스와 면적표입니다.</p>' +
       '<p class="vs-note">' + esc(o.mode === "openai"
