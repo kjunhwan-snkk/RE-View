@@ -89,14 +89,28 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 .vs-kpi.hi strong { color: #fff; }
 .vs-kpi.warn strong { color: var(--up); }
 
-/* --- 3 column grid --- */
-.vs-grid { display: grid; grid-template-columns: 296px minmax(0,1fr) 316px; gap: 12px; align-items: start; }
-.vs-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* --- 3 column grid (DOM 순서 = 검토 흐름: 토지 → 3D → 조건 → 면적표 → 수지표 → 이력) --- */
+.vs-grid {
+  display: grid; grid-template-columns: 296px minmax(0,1fr) 316px; gap: 12px; align-items: start;
+  grid-template-areas:
+    "land viewer  cond"
+    "land area    cond"
+    "land biz     history";
+}
+/* 컬럼 래퍼는 화면 배치에만 쓰고, 카드가 그리드 아이템이 되도록 한다 */
+.vs-col { display: contents; }
+.vs-card-land { grid-area: land; }
+.vs-card-viewer { grid-area: viewer; }
+.vs-card-cond { grid-area: cond; }
+#vs-area-card { grid-area: area; }
+#vs-biz-card { grid-area: biz; }
+.vs-card-history { grid-area: history; }
+.vs-cond-body { max-height: 640px; overflow-y: auto; }
 /* 좌측 대상지 카드를 스크롤에 고정해 아래 공백 대신 항상 요약이 보이게 */
 @media (min-width: 1201px) {
-  .vs-col-left .vs-card { position: sticky; top: calc(var(--nav-h) + 12px); }
+  .vs-card-land { position: sticky; top: calc(var(--nav-h) + 12px); }
 }
-.vs-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.vs-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: hidden; min-width: 0; }
 .vs-card-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 11px 13px; border-bottom: 1px solid var(--line); background: #fbfdfc;
@@ -286,19 +300,25 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 /* --- Bottom toolbar (전 화면 공통) --- */
 .vs-bottombar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
-  display: flex; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: rgba(255, 255, 255, .96); border-top: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  display: flex; gap: 5px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  background: #f4f7f5; border-top: 1px solid #cfded6;
+  box-shadow: 0 -4px 16px rgba(15, 39, 30, .14);
   overflow-x: auto; scrollbar-width: none;
 }
 .vs-bottombar::-webkit-scrollbar { display: none; }
 .vs-bottombar button {
-  flex: 0 0 auto; height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line);
-  background: #f4f8f6; color: var(--fc-label); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+  flex: 0 0 auto; height: 36px; padding: 0 13px; border-radius: 9px; border: 1px solid #c3d5cb;
+  background: #ffffff; color: #163026; font-size: 12.5px; font-weight: 700; letter-spacing: -.01em;
+  white-space: nowrap; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 39, 30, .06);
 }
-.vs-bottombar button.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
-@media (max-width: 640px) { .vs-bottombar button { height: 38px; padding: 0 11px; } }
-.vs-wrap { padding-bottom: 86px; }
+.vs-bottombar button:hover { background: #eaf3ee; border-color: #a7c2b4; }
+.vs-bottombar button:active { background: #dcebe3; }
+.vs-bottombar button.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); box-shadow: 0 2px 8px rgba(15, 39, 30, .28); }
+@media (max-width: 640px) {
+  .vs-bottombar { gap: 4px; padding: 6px 7px calc(6px + env(safe-area-inset-bottom)); background: #f4f7f5; }
+  .vs-bottombar button { height: 40px; padding: 0 12px; font-size: 12.5px; font-weight: 700; }
+}
+.vs-wrap { padding-bottom: 92px; }
 
 /* --- 선택 필지 박스 --- */
 .vs-parcel-box { background: #f7fbf9; border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px; margin-bottom: 10px; }
@@ -335,6 +355,20 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-modal-img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; background: #0e211b; }
 .vs-modal-prompt { width: 100%; min-height: 92px; border: 1px solid var(--line); border-radius: 9px; padding: 9px; font-size: 11.5px; line-height: 1.5; color: var(--ink); background: var(--bg); resize: vertical; }
 .vs-modal-list { margin-top: 10px; max-height: 52vh; overflow-y: auto; }
+/* --- AI 외관 모달 --- */
+.vs-ext-load {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  padding: 46px 14px; border: 1px dashed #c8dcd1; border-radius: 12px; background: #f7fbf9; text-align: center;
+}
+.vs-ext-load b { font-size: 12.5px; font-weight: 800; color: var(--brand-navy); }
+.vs-ext-load i { font-style: normal; font-size: 11px; color: var(--muted); }
+.vs-ext-load .vs-spin { width: 20px; height: 20px; border-width: 3px; }
+.vs-ext-warn { margin-top: 8px; font-size: 11.5px; font-weight: 700; color: #8f2b21; }
+.vs-ext-warn:empty { display: none; }
+.vs-modal-acts { display: flex; gap: 8px; margin-top: 12px; }
+.vs-modal-acts .dc-btn { flex: 1 1 0; height: 40px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.vs-modal-acts .dc-btn[hidden] { display: none; }
+.vs-modal-acts .dc-btn[disabled] { opacity: .55; cursor: default; }
 .vs-load-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eef3ef; }
 .vs-load-row b { display: block; font-size: 12px; color: var(--ink); word-break: keep-all; }
 .vs-load-row small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
@@ -369,7 +403,8 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
   .vs-wrap { max-width: none; padding: 0; }
   .vs-grid { display: block; }
   .vs-col { display: block; }
-  .vs-card { box-shadow: none; border-color: #bbb; margin-bottom: 8px; break-inside: avoid; }
+  .vs-card { box-shadow: none; border-color: #bbb; margin-bottom: 8px; break-inside: avoid; grid-area: auto; }
+  .vs-cond-body { max-height: none; overflow: visible; }
   .vs-printonly { display: block; }
   .vs-panel { display: block !important; }
   table.vs-table { min-width: 0; font-size: 10px; }
@@ -377,17 +412,25 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 
 /* --- responsive --- */
 @media (max-width: 1200px) {
-  .vs-grid { grid-template-columns: 260px minmax(0,1fr); }
-  .vs-col-right { grid-column: 1 / -1; }
-  .vs-col-right .vs-card-body { }
+  .vs-grid {
+    grid-template-columns: 260px minmax(0,1fr);
+    grid-template-areas:
+      "land viewer"
+      "land cond"
+      "land area"
+      "land biz"
+      "history history";
+  }
   .vs-kpis { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .vs-biz { grid-template-columns: 1fr; }
 }
 @media (max-width: 820px) {
-  .vs-wrap { padding: 10px 10px 44px; }
-  .vs-grid { grid-template-columns: 1fr; }
-  .vs-col-center { order: -1; }
-  .vs-col-right { grid-column: auto; }
+  .vs-wrap { padding: 10px 10px 96px; }
+  .vs-grid { grid-template-columns: 1fr; grid-template-areas: none; }
+  .vs-card-land, .vs-card-viewer, .vs-card-cond, .vs-card-history,
+  #vs-area-card, #vs-biz-card { grid-area: auto; }
+  .vs-card-land { position: static; }
+  .vs-cond-body { max-height: none; overflow: visible; }
   .vs-canvas-wrap { height: 360px; }
   .vs-h1 { font-size: 17px; }
   .vs-head { padding: 13px 13px; }

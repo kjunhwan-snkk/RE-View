@@ -7,8 +7,8 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="규모검토 · 실거래 분석" />
 <meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202612130825" />
-<link rel="stylesheet" href="volume.css?v=202612130825" />
+<link rel="stylesheet" href="styles.css?v=202612130812" />
+<link rel="stylesheet" href="volume.css?v=202612130812" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
@@ -66,9 +66,9 @@
   <div class="vs-alert vs-noprint" id="vs-status" hidden><span>ⓘ</span><div id="vs-status-msg"></div></div>
 
   <div class="vs-grid">
-    <!-- ===== 좌: 대상지 정보 ===== -->
+    <!-- ===== 1. 토지(대상지 정보) ===== -->
     <div class="vs-col vs-col-left">
-      <section class="vs-card">
+      <section class="vs-card vs-card-land" id="vs-card-land">
         <div class="vs-card-head"><h2>대상지 정보</h2><span class="vs-mini" id="vs-src">VWorld</span></div>
         <div class="vs-tabs" data-tabs="land">
           <button type="button" class="on" data-tab="land">토지</button>
@@ -85,9 +85,9 @@
       </section>
     </div>
 
-    <!-- ===== 중앙: 규모 미리보기 ===== -->
+    <!-- ===== 2~5. 3D 규모 미리보기 → 조건 → 면적표 → 수지표 ===== -->
     <div class="vs-col vs-col-center">
-      <section class="vs-card vs-viewer">
+      <section class="vs-card vs-viewer vs-card-viewer" id="vs-card-viewer">
         <div class="vs-viewer-head">
           <h2>규모 미리보기</h2>
           <div class="vs-vtabs" id="vs-views">
@@ -126,7 +126,32 @@
         </div>
       </section>
 
-      <!-- 면적표 -->
+      <!-- 3. 시뮬레이션 조건 -->
+      <section class="vs-card vs-card-cond" id="vs-card-cond">
+        <div class="vs-card-head"><h2>시뮬레이션 조건</h2><span class="vs-mini" id="vs-params-sum">-</span></div>
+        <div class="vs-tabs" data-tabs="sim">
+          <button type="button" class="on" data-tab="scale">규모</button>
+          <button type="button" data-tab="use">용도</button>
+          <button type="button" data-tab="law">법규</button>
+          <button type="button" data-tab="park">주차</button>
+          <button type="button" data-tab="core">층고·코어</button>
+          <button type="button" data-tab="exterior">AI 외관</button>
+        </div>
+        <div class="vs-card-body vs-cond-body">
+          <div class="vs-panel on" data-panel="scale" id="vs-panel-scale"></div>
+          <div class="vs-panel" data-panel="use" id="vs-panel-use"></div>
+          <div class="vs-panel" data-panel="law" id="vs-panel-law"></div>
+          <div class="vs-panel" data-panel="park" id="vs-panel-park"></div>
+          <div class="vs-panel" data-panel="core" id="vs-panel-core"></div>
+          <div class="vs-panel" data-panel="exterior" id="vs-panel-ext"></div>
+        </div>
+        <div class="vs-applybar vs-noprint">
+          <button type="button" class="dc-btn" id="vs-revert">변경 취소</button>
+          <button type="button" class="dc-btn dc-btn-navy" id="vs-apply">적용</button>
+        </div>
+      </section>
+
+      <!-- 4. 면적표 -->
       <section class="vs-card" id="vs-area-card">
         <div class="vs-card-head">
           <h2>층별 면적표</h2>
@@ -137,7 +162,7 @@
         </div>
       </section>
 
-      <!-- 사업수지 -->
+      <!-- 5. 사업수지 -->
       <section class="vs-card" id="vs-biz-card">
         <div class="vs-card-head">
           <h2>간단 사업수지</h2>
@@ -188,33 +213,9 @@
       </section>
     </div>
 
-    <!-- ===== 우: 시뮬레이션 조건 ===== -->
+    <!-- ===== 6. 검토 이력(저장/불러오기) ===== -->
     <div class="vs-col vs-col-right">
-      <section class="vs-card">
-        <div class="vs-card-head"><h2>시뮬레이션 조건</h2><span class="vs-mini" id="vs-params-sum">-</span></div>
-        <div class="vs-tabs" data-tabs="sim">
-          <button type="button" class="on" data-tab="scale">규모</button>
-          <button type="button" data-tab="use">용도</button>
-          <button type="button" data-tab="law">법규</button>
-          <button type="button" data-tab="park">주차</button>
-          <button type="button" data-tab="core">층고·코어</button>
-          <button type="button" data-tab="exterior">AI 외관</button>
-        </div>
-        <div class="vs-card-body" style="max-height:640px;overflow-y:auto">
-          <div class="vs-panel on" data-panel="scale" id="vs-panel-scale"></div>
-          <div class="vs-panel" data-panel="use" id="vs-panel-use"></div>
-          <div class="vs-panel" data-panel="law" id="vs-panel-law"></div>
-          <div class="vs-panel" data-panel="park" id="vs-panel-park"></div>
-          <div class="vs-panel" data-panel="core" id="vs-panel-core"></div>
-          <div class="vs-panel" data-panel="exterior" id="vs-panel-ext"></div>
-        </div>
-        <div class="vs-applybar vs-noprint">
-          <button type="button" class="dc-btn" id="vs-revert">변경 취소</button>
-          <button type="button" class="dc-btn dc-btn-navy" id="vs-apply">적용</button>
-        </div>
-      </section>
-
-      <section class="vs-card vs-noprint" id="vs-history-card">
+      <section class="vs-card vs-card-history vs-noprint" id="vs-history-card">
         <div class="vs-card-head"><h2>검토 이력</h2><span class="vs-mini">이 브라우저에 저장</span></div>
         <div class="vs-card-body" id="vs-history">
           <div class="vs-empty">저장된 검토안이 없습니다.</div>
@@ -226,19 +227,19 @@
 </main>
 
 <nav class="vs-bottombar vs-noprint" id="vs-bottombar" aria-label="검토 도구">
-  <button type="button" data-act="save">저장</button>
-  <button type="button" data-act="load">불러오기</button>
-  <button type="button" data-act="pdf">PDF</button>
-  <button type="button" data-act="brief">브리핑 영상</button>
   <button type="button" data-act="land">토지</button>
   <button type="button" data-act="3d">3D</button>
   <button type="button" data-act="cond">조건</button>
   <button type="button" data-act="area">면적표</button>
   <button type="button" data-act="biz">수지표</button>
+  <button type="button" data-act="pdf">PDF</button>
+  <button type="button" data-act="brief">브리핑 영상</button>
+  <button type="button" data-act="save">저장</button>
+  <button type="button" data-act="load">불러오기</button>
 </nav>
 
-<script src="common.js?v=202612130825"></script>
+<script src="common.js?v=202612130812"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="volume.js?v=202612130825"></script>
+<script src="volume.js?v=202612130812"></script>
 </body>
 </html>

@@ -1484,7 +1484,6 @@
     /* AI 외관 */
     var ext = S.ext || (S.ext = { mat: "석재", color: "짙은 색감", q: "표준 · 미리보기" });
     var hasKey = !!getOpenAIKey();
-    var qNow = extQuota();
     $("#vs-panel-ext").innerHTML =
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>외장 재료</span></div>' +
         '<select id="in-ext-mat" class="vs-bigsel">' +
@@ -1496,23 +1495,22 @@
         '</select></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>화질</span></div>' +
         '<select id="in-ext-q" class="vs-bigsel">' +
-          ['표준 · 미리보기', '고화질'].map(function (x) { return '<option value="' + esc(x) + '"' + (ext.q === x ? ' selected' : '') + '>' + esc(x) + (x === '표준 · 미리보기' ? ' (1024)' : ' (1536)') + '</option>'; }).join("") +
+          ['표준 · 미리보기', '고화질'].map(function (x) { return '<option value="' + esc(x) + '"' + (ext.q === x ? ' selected' : '') + '>' + esc(x) + (x === '표준 · 미리보기' ? ' (1024)' : ' (1280)') + '</option>'; }).join("") +
         '</select></div>' +
-      '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-gen" style="width:100%;height:40px;font-size:13px;margin-top:2px">AI 외관 생성 · 1장</button>' +
-      '<div class="vs-ctl-hint" style="margin-top:6px">오늘 이 브라우저 ' + qNow.used + '/5장 · 남은 ' + Math.max(0, 5 - qNow.used) + '장 · 한국시간 자정 초기화</div>' +
-      '<div class="vs-ctl-hint">현재 3D 시점으로 AI 외관 이미지를 만듭니다. 버튼을 누를 때만 이미지 생성 비용이 발생합니다' + (hasKey ? '' : ' · API 키를 넣으면 실제 AI 이미지, 없으면 3D 재질 프리뷰') + '.</div>' +
-      '<div class="vs-row" style="margin-top:8px">' +
-        '<button type="button" class="dc-btn" id="vs-ext-preview" style="height:32px;font-size:11.5px">3D 재질 미리보기</button>' +
-        '<button type="button" class="dc-btn" id="vs-ext-copy" style="height:32px;font-size:11.5px">프롬프트 복사</button>' +
-      '</div>' +
-      '<details class="vs-detail" style="margin-top:10px"' + (hasKey ? '' : ' open') + '><summary>OpenAI API 키 설정</summary>' +
-        '<div class="vs-ctl-hint" style="margin:6px 0">키는 이 브라우저(localStorage)에만 저장되며 서버로 전송되지 않습니다.</div>' +
-        '<input id="in-openai-key" type="password" class="vs-bigsel" placeholder="' + (hasKey ? '저장된 키 있음 (변경 시 입력)' : 'sk-...') + '" autocomplete="off" />' +
+      '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-gen" style="width:100%;height:42px;font-size:13.5px;font-weight:800;margin-top:2px">AI 외관 생성 · 1장</button>' +
+      '<div class="vs-ctl-hint" id="vs-ext-hint" style="margin-top:6px">버튼을 누르면 현재 매스에 맞춘 AI 외관 참고 이미지를 만들어 3D 매스와 함께 보여줍니다. 별도 키 입력 없이 바로 생성됩니다.</div>' +
+      '<details class="vs-detail vs-noprint" style="margin-top:10px"><summary>고급 · 3D 재질 미리보기 · 프롬프트 · API 키</summary>' +
+        '<div class="vs-ctl-hint" style="margin:6px 0">기본은 무료 AI(Pollinations)로 생성하며 45초에 1장입니다. OpenAI 키를 저장하면 키가 우선 사용됩니다.</div>' +
+        '<input id="in-openai-key" type="password" class="vs-bigsel" placeholder="' + (hasKey ? '저장된 키 있음 (변경 시 입력)' : 'OpenAI 키 sk-... (선택)') + '" autocomplete="off" />' +
         '<div class="vs-row" style="margin-top:6px">' +
           '<button type="button" class="dc-btn" id="vs-ext-savekey" style="height:30px;font-size:11px">키 저장</button>' +
           '<button type="button" class="dc-btn" id="vs-ext-delkey" style="height:30px;font-size:11px">키 삭제</button>' +
         '</div>' +
-        '<div class="vs-ctl-hint" style="margin-top:6px">gpt-image-1 · 1024×1024 기준 1장 약 $0.03. 호출은 사용량·잔액에 따라 실패할 수 있습니다.</div>' +
+        '<div class="vs-row" style="margin-top:8px">' +
+          '<button type="button" class="dc-btn" id="vs-ext-preview" style="height:32px;font-size:11.5px">3D 재질 미리보기</button>' +
+          '<button type="button" class="dc-btn" id="vs-ext-copy" style="height:32px;font-size:11.5px">프롬프트 복사</button>' +
+        '</div>' +
+        '<div class="vs-ctl-hint" style="margin-top:6px">키는 이 브라우저(localStorage)에만 저장되며 서버로 전송되지 않습니다. gpt-image-1 · 1024×1024 1장 약 $0.03.</div>' +
       '</details>';
     bindExtControls();
     bindControls();
@@ -2531,7 +2529,8 @@
 
   /* ================= AI 외관 ================= */
   var LS_OPENAI = "dc_openai_key_v1";
-  var LS_EXTQ = "dc_ext_quota_v1";
+  var LS_EXTFREE = "dc_ext_free_ts_v1";
+  var EXT_FREE_GAP = 45; /* 무료 AI(Pollinations) 최소 생성 간격(초) */
   var EXT_MATERIALS = ["석재", "벽돌", "금속 패널", "유리·금속 프레임", "커튼월", "노출콘크리트"];
   var EXT_COLORS = ["짙은 색감", "밝은 색감", "따뜻한 색감", "차가운 색감", "중성 톤"];
   var EXT_STYLE = {
@@ -2549,23 +2548,38 @@
     "차가운 색감": [0.92, 0.99, 1.1],
     "중성 톤": [1, 1, 1]
   };
+  var EXT = { busy: false, lastUrl: "", tick: null };
 
   function getOpenAIKey() {
     try { return (localStorage.getItem(LS_OPENAI) || "").trim(); } catch (e) { return ""; }
   }
   function setOpenAIKey(k) { try { localStorage.setItem(LS_OPENAI, (k || "").trim()); } catch (e) {} }
-  function extQuota() {
-    var today = new Date().toISOString().slice(0, 10);
-    try {
-      var q = JSON.parse(localStorage.getItem(LS_EXTQ) || "{}");
-      if (!q || q.date !== today) return { date: today, used: 0 };
-      return { date: today, used: q.used || 0 };
-    } catch (e) { return { date: today, used: 0 }; }
+
+  /* 무료 AI 생성 간격(45초) 추적 */
+  function freeWaitLeft() {
+    var t = 0;
+    try { t = parseInt(localStorage.getItem(LS_EXTFREE) || "0", 10) || 0; } catch (e) {}
+    if (!t) return 0;
+    return Math.max(0, EXT_FREE_GAP - Math.floor((Date.now() - t) / 1000));
   }
-  function extQuotaAdd() {
-    var q = extQuota();
-    q.used += 1;
-    try { localStorage.setItem(LS_EXTQ, JSON.stringify(q)); } catch (e) {}
+  function freeMarkUsed() { try { localStorage.setItem(LS_EXTFREE, String(Date.now())); } catch (e) {} }
+
+  function refreshGenBtn() {
+    var btn = $("#vs-ext-gen");
+    if (!btn) return;
+    var hasKey = !!getOpenAIKey();
+    var w = hasKey ? 0 : freeWaitLeft();
+    if (EXT.busy) { btn.disabled = true; btn.textContent = "AI 외관 생성 중…"; }
+    else if (w > 0) { btn.disabled = true; btn.textContent = "AI 외관 생성 · " + w + "초 후 가능"; }
+    else { btn.disabled = false; btn.textContent = "AI 외관 생성 · 1장"; }
+  }
+  function startGenTick() {
+    if (EXT.tick) return;
+    EXT.tick = setInterval(function () {
+      var btn = $("#vs-ext-gen");
+      if (!btn) { clearInterval(EXT.tick); EXT.tick = null; return; }
+      refreshGenBtn();
+    }, 1000);
   }
 
   function extMaterial(THREE, isSel, prof3) {
@@ -2585,9 +2599,10 @@
     var matEn = { "석재": "cut stone", "벽돌": "brick", "금속 패널": "metal panel", "유리·금속 프레임": "glass and metal frame", "커튼월": "glass curtain wall", "노출콘크리트": "exposed concrete" }[(S.ext && S.ext.mat) || "석재"] || "stone";
     var toneEn = { "짙은 색감": "deep dark tones", "밝은 색감": "light bright tones", "따뜻한 색감": "warm beige tones", "차가운 색감": "cool grey-blue tones", "중성 톤": "neutral grey tones" }[(S.ext && S.ext.color) || "짙은 색감"] || "neutral tones";
     return "Photorealistic architectural exterior rendering of a newly built " + p.floors +
-      "-storey commercial building, " + Math.round(M.far) + "% FAR, on a " + Math.round(pyeong(M.A)) +
-      " pyeong urban site in Seoul. " + matEn + " facade, " + toneEn +
-      ", large ground-floor glazing, slim rooftop parapet, surrounding low-rise city context, pedestrians and cars at street level, clear daylight, three-quarter eye-level view, ultra detailed, no text, no watermark, no people close-up.";
+      "-storey commercial building, " + Math.round(M.hTop) + " m tall, " + Math.round(M.far) +
+      "% FAR, on a " + Math.round(pyeong(M.A)) + " pyeong urban site in Seoul, South Korea. " +
+      matEn + " facade, " + toneEn +
+      ", large ground-floor glazing with recessed entrance, slim rooftop parapet, clean facade grid, neighboring low-rise buildings and street trees, parked cars and a few pedestrians at street level, clear daylight with soft shadows, three-quarter eye-level view, high detail, architectural photography, no text, no watermark, no logo, no bird's-eye view.";
   }
 
   function drawMassFallback(size) {
@@ -2640,13 +2655,11 @@
 
   function withMassSnapshot(cb) {
     if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
-    var prev = S.view;
     setView("3d");
     setTimeout(function () {
       render3D();
       setTimeout(function () {
         var url = massSnapshot();
-        if (prev && prev !== "3d") { /* 3D 시점을 유지해 재질을 보여준다 */ }
         cb(url);
       }, 420);
     }, 120);
@@ -2662,7 +2675,7 @@
         return r.text().then(function (t) {
           var msg = "API " + r.status;
           try { var j = JSON.parse(t); if (j.error && j.error.message) msg += " · " + j.error.message; } catch (e) {}
-          throw new Error(msg);
+          var err = new Error(msg); err.status = r.status; throw err;
         });
       }
       return r.json();
@@ -2674,32 +2687,133 @@
     });
   }
 
-  function showExtModal(massUrl, aiUrl, opts) {
+  /* 키 없이 쓰는 무료 AI 이미지 생성 (image.pollinations.ai) */
+  function callPollinations(prompt, size) {
+    var w = size || 1024;
+    var url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
+      "?width=" + w + "&height=" + w + "&nologo=true&seed=" + Date.now();
+    var opts = { cache: "no-store", mode: "cors" };
+    var ctl = null;
+    try { ctl = new AbortController(); opts.signal = ctl.signal; } catch (e) {}
+    var timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 120000);
+
+    function readErr(r) {
+      return r.text().then(function (t) {
+        var code = "", msg = "";
+        try { var j = JSON.parse(t); code = (j && j.error && j.error.code) || ""; msg = (j && j.error && j.error.message) || ""; } catch (e) {}
+        var err = new Error(msg || ("이미지 응답이 아닙니다 (HTTP " + r.status + ")"));
+        err.status = r.status; err.code = code;
+        err.retry = parseInt(r.headers.get("retry-after") || "0", 10) || 0;
+        throw err;
+      }, function () {
+        var err = new Error("이미지 응답을 읽지 못했습니다 (HTTP " + r.status + ")"); err.status = r.status; throw err;
+      });
+    }
+
+    return fetch(url, opts).then(function (r) {
+      if (!r.ok) return readErr(r);
+      var ct = (r.headers.get("content-type") || "").toLowerCase();
+      if (ct.indexOf("json") >= 0) return readErr(r);
+      return r.blob().then(function (b) {
+        if (!b || b.size < 1024) { var err = new Error("이미지 응답이 비어 있습니다."); err.status = 0; throw err; }
+        return URL.createObjectURL(b);
+      });
+    }).then(function (u) {
+      clearTimeout(timer);
+      return u;
+    }, function (e) {
+      clearTimeout(timer);
+      throw e;
+    });
+  }
+
+  function safeFileName(base) {
+    return ((base || "검토안") + "").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60);
+  }
+
+  function showExtModal(massUrl, opts) {
     opts = opts || {};
     var M = S.M, p = S.params;
+    var mode = opts.mode || "free";
     var mat = (S.ext && S.ext.mat) || "석재";
+    var tone = (S.ext && S.ext.color) || "짙은 색감";
+    var srcLabel = mode === "openai" ? "OpenAI gpt-image-1" : (mode === "preview" ? "3D 재질 프리뷰" : "무료 AI · Pollinations");
     var body =
       '<div class="vs-modal-head"><h3>AI 외관 이미지</h3><button type="button" class="vs-modal-x" data-close>닫기 ✕</button></div>' +
-      '<div class="vs-modal-sub">' + p.floors + '층 · 높이 ' + n1(M.hTop) + 'm · ' + esc(mat) + ' · ' + (aiUrl ? '1024×1024 · OpenAI' : '3D 재질 프리뷰') + '</div>' +
+      '<div class="vs-modal-sub">' + esc(S.addr || "선택 필지") + ' · 지상 ' + p.floors + '층 · 높이 ' + n1(M.hTop) + 'm · ' + esc(mat) + ' · ' + esc(tone) + ' · ' + esc(srcLabel) + '</div>' +
       '<div class="vs-modal-sec">검토안 3D 매스</div>' +
       '<img class="vs-modal-img" src="' + massUrl + '" alt="검토안 3D 매스" />' +
-      (aiUrl
-        ? '<div class="vs-modal-sec">AI 외관 참고 이미지</div>' +
-          '<img class="vs-modal-img" src="' + aiUrl + '" alt="AI 외관 참고 이미지" />' +
-          '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D와 대조해 주세요. 계산 결과는 3D와 면적표가 기준입니다.</p>' +
-          '<p class="vs-note">이번 생성 추정 비용 $0.0295 · 입·출력 포함 (모델 gpt-image-1)</p>' +
-          '<a class="dc-btn dc-btn-navy" style="height:38px;padding:0 16px" download="AI외관_' + (S.addr || "").replace(/[\\/:*?"<>|\s]/g, "_") + '.png" href="' + aiUrl + '">AI 이미지 저장</a>'
-        : '<div class="vs-modal-sec">프롬프트</div>' +
-          '<textarea class="vs-modal-prompt" readonly>' + esc(extPrompt()) + '</textarea>' +
-          (opts.error ? '<div class="vs-alert err" style="margin-top:8px"><div>' + esc(opts.error) + '</div></div>' : '') +
-          '<p class="vs-note">' + (opts.needKey ? 'OpenAI API 키를 넣으면 이 프롬프트로 실제 AI 외관 이미지를 만들 수 있습니다. 아래 버튼은 3D 매스에 선택 재료·색감을 반영한 재질 프리뷰입니다.' : (opts.quota ? '오늘 생성 한도(5장)를 모두 사용했습니다. 한국시간 자정에 초기화됩니다.' : '3D 매스와 프롬프트를 그대로 두고, 외부 AI 도구에 붙여넣어 외관 이미지를 만들 수 있습니다.')) + '</p>' +
-          '<div class="vs-row"><button type="button" class="dc-btn" id="vs-ext-copy2" style="height:36px">프롬프트 복사</button>' +
-          '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-key2" style="height:36px">API 키 입력</button></div>');
+      '<div class="vs-modal-sec">AI 외관 참고 이미지</div>' +
+      '<div id="vs-ext-ai">' + (opts.state === "loading"
+        ? '<div class="vs-ext-load"><span class="vs-spin"></span><b>AI 외관 참고 이미지를 생성하는 중…</b><i>보통 5~25초 걸립니다. 창을 닫지 마세요.</i></div>'
+        : '') + '</div>' +
+      '<div id="vs-ext-warn" class="vs-ext-warn"></div>' +
+      '<div id="vs-ext-note"></div>' +
+      '<div class="vs-modal-acts">' +
+        '<button type="button" class="dc-btn" id="vs-ext-regen">다시 생성</button>' +
+        '<a class="dc-btn dc-btn-navy" id="vs-ext-save" hidden>AI 이미지 저장</a>' +
+      '</div>';
     var m = modal(body);
-    var c2 = m.el.querySelector("#vs-ext-copy2");
-    if (c2) c2.onclick = function () { copyText(extPrompt(), c2); };
-    var k2 = m.el.querySelector("#vs-ext-key2");
-    if (k2) k2.onclick = function () { m.close(); scrollToPanel("exterior"); setTimeout(function () { var el = $("#in-openai-key"); if (el) el.focus(); }, 300); };
+    var api = {
+      el: m.el, close: m.close,
+      ai: m.el.querySelector("#vs-ext-ai"),
+      warn: m.el.querySelector("#vs-ext-warn"),
+      note: m.el.querySelector("#vs-ext-note"),
+      save: m.el.querySelector("#vs-ext-save"),
+      regen: m.el.querySelector("#vs-ext-regen"),
+      mode: mode,
+      _t: null
+    };
+    api.regen.onclick = function () {
+      if (EXT.busy) return;
+      var w = getOpenAIKey() ? 0 : freeWaitLeft();
+      if (w > 0) { api.warn.textContent = "무료 AI 생성은 45초 간격으로 가능합니다. " + w + "초 후 다시 눌러 주세요."; startModalCountdown(api); return; }
+      m.close();
+      setTimeout(generateExt, 100);
+    };
+    if (mode === "free") startModalCountdown(api);
+    return api;
+  }
+
+  function startModalCountdown(api) {
+    if (api._t) return;
+    api._t = setInterval(function () {
+      if (!api.el.parentNode) { clearInterval(api._t); api._t = null; return; }
+      var w = getOpenAIKey() ? 0 : freeWaitLeft();
+      if (w <= 0) {
+        api.warn.textContent = "";
+        api.regen.disabled = false; api.regen.textContent = "다시 생성";
+        clearInterval(api._t); api._t = null;
+        return;
+      }
+      api.warn.textContent = "무료 AI 생성은 45초 간격으로 가능합니다. " + w + "초 후 다시 눌러 주세요.";
+      api.regen.disabled = true; api.regen.textContent = "다시 생성 (" + w + "초)";
+    }, 500);
+  }
+
+  function fillExtAI(api, url, o) {
+    o = o || {};
+    var secs = Math.max(1, Math.round((o.ms || 0) / 1000));
+    api.ai.innerHTML = '<img class="vs-modal-img" src="' + url + '" alt="AI 외관 참고 이미지" style="background:#eef3ef" />';
+    api.warn.textContent = "";
+    api.note.innerHTML =
+      '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D 매스·면적표와 대조해 주세요. 계산의 기준은 3D 매스와 면적표입니다.</p>' +
+      '<p class="vs-note">' + esc(o.mode === "openai"
+        ? "OpenAI gpt-image-1 · 약 " + secs + "초 · 1장 약 $0.03"
+        : "무료 AI(Pollinations) 생성 · 약 " + secs + "초 · 45초에 1장") + '</p>';
+    api.save.hidden = false;
+    api.save.href = url;
+    api.save.setAttribute("download", "AI외관_" + safeFileName(S.addr) + (o.mode === "openai" ? ".png" : ".jpg"));
+  }
+
+  function fillExtFallback(api, msg) {
+    var fb = drawMassFallback(1024);
+    api.ai.innerHTML = '<img class="vs-modal-img" src="' + fb + '" alt="3D 재질 프리뷰" />' +
+      '<div class="vs-alert err" style="margin-top:8px"><div>' + esc(msg) + '</div></div>';
+    api.note.innerHTML = '<p class="vs-note">지금은 대신 3D 재질 프리뷰를 보여드립니다. 위 버튼으로 잠시 후 다시 생성하면 실제 AI 외관 이미지가 나옵니다.</p>';
+    api.save.hidden = false;
+    api.save.href = fb;
+    api.save.setAttribute("download", "3D재질_" + safeFileName(S.addr) + ".png");
   }
 
   function copyText(text, btn) {
@@ -2719,14 +2833,15 @@
     if (save) save.onclick = function () {
       var el = $("#in-openai-key");
       var v = (el && el.value || "").trim();
-      if (!v) { setStatus("API 키를 입력해 주세요.", "err"); return; }
+      if (!v) { setStatus("OpenAI 키를 입력해 주세요.", "err"); return; }
       setOpenAIKey(v);
       if (el) el.value = "";
-      setStatus("OpenAI API 키를 이 브라우저에 저장했습니다.", "ok");
+      setStatus("OpenAI 키를 이 브라우저에 저장했습니다. 다음 생성부터 키가 우선 사용됩니다.", "ok");
       renderControls();
+      return;
     };
     var del = $("#vs-ext-delkey");
-    if (del) del.onclick = function () { setOpenAIKey(""); setStatus("저장된 OpenAI API 키를 삭제했습니다.", "ok"); renderControls(); };
+    if (del) del.onclick = function () { setOpenAIKey(""); setStatus("저장된 OpenAI 키를 삭제했습니다. 무료 AI로 생성합니다.", "ok"); renderControls(); };
     var mat = $("#in-ext-mat");
     if (mat) mat.onchange = function () { S.ext.mat = mat.value; if (S.view === "3d") render3D(); };
     var col = $("#in-ext-color");
@@ -2736,38 +2851,55 @@
     var gen = $("#vs-ext-gen");
     if (gen) gen.onclick = generateExt;
     var prev = $("#vs-ext-preview");
-    if (prev) prev.onclick = function () { withMassSnapshot(function (u) { showExtModal(u, null, {}); }); };
+    if (prev) prev.onclick = function () { withMassSnapshot(function (u) { showExtModal(u, { mode: "preview" }); }); };
     var cp = $("#vs-ext-copy");
     if (cp) cp.onclick = function () { copyText(extPrompt(), cp); };
+    refreshGenBtn();
+    startGenTick();
   }
 
   function generateExt() {
     if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    if (EXT.busy) { setStatus("이미 생성 중입니다. 조금만 기다려 주세요.", "ok"); return; }
+    var key = getOpenAIKey();
+    if (!key) {
+      var w = freeWaitLeft();
+      if (w > 0) { setStatus("무료 AI 생성은 45초 간격으로 가능합니다. " + w + "초 후에 다시 눌러 주세요.", "err"); refreshGenBtn(); return; }
+      freeMarkUsed();
+    }
+    EXT.busy = true;
+    refreshGenBtn();
+    if (EXT.lastUrl && EXT.lastUrl.indexOf("blob:") === 0) {
+      try { URL.revokeObjectURL(EXT.lastUrl); } catch (e) {}
+    }
+    EXT.lastUrl = "";
+    var mode = key ? "openai" : "free";
     withMassSnapshot(function (massUrl) {
-      var key = getOpenAIKey();
-      if (!key) {
-        setStatus("OpenAI API 키가 없어 3D 재질 프리뷰를 표시했습니다. [API 키 입력]에서 키를 넣으면 실제 AI 외관 이미지를 만들 수 있습니다.", "ok");
-        showExtModal(massUrl, null, { needKey: true });
-        return;
-      }
-      var q = extQuota();
-      if (q.used >= 5) {
-        setStatus("오늘 AI 외관 생성 한도(5장)를 모두 사용했습니다.", "err");
-        showExtModal(massUrl, null, { quota: true });
-        return;
-      }
-      setStatus("AI 외관 이미지를 생성하는 중입니다… (10~40초)");
-      callOpenAI(key, extPrompt(), "1024x1024", (S.ext.q === "고화질") ? "high" : "medium")
-        .then(function (url) {
-          extQuotaAdd();
-          setStatus("AI 외관 이미지를 생성했습니다.", "ok");
-          showExtModal(massUrl, url, {});
-          renderControls();
-        })
-        .catch(function (e) {
-          setStatus("AI 외관 생성에 실패했습니다 — " + (e && e.message ? e.message : "오류") + " (키·잔액·네트워크 확인)", "err");
-          showExtModal(massUrl, null, { error: (e && e.message) || "생성 실패" });
-        });
+      var api = showExtModal(massUrl, { mode: mode, state: "loading" });
+      setStatus("AI 외관 이미지를 생성하는 중입니다… (보통 5~25초)");
+      var t0 = Date.now();
+      var job = key
+        ? callOpenAI(key, extPrompt(), "1024x1024", (S.ext.q === "고화질") ? "high" : "medium")
+        : callPollinations(extPrompt(), (S.ext.q === "고화질") ? 1280 : 1024);
+      job.then(function (url) {
+        EXT.busy = false;
+        EXT.lastUrl = url;
+        fillExtAI(api, url, { mode: mode, ms: Date.now() - t0 });
+        setStatus("AI 외관 이미지를 만들었습니다. 3D 매스·면적표와 대조해 보세요.", "ok");
+        refreshGenBtn();
+      }).catch(function (e) {
+        EXT.busy = false;
+        var st = (e && e.status) || 0, code = (e && e.code) || "";
+        var msg;
+        if (st === 402 || code === "FREE_LIMIT") msg = "무료 AI 생성은 45초 간격으로 가능합니다. 잠시 후 다시 눌러 주세요.";
+        else if (st === 429) msg = "요청이 몰려 잠시 제한되었습니다. 1분 뒤 다시 눌러 주세요.";
+        else if (st === 502 || st === 503 || st === 504) msg = "AI 생성 서버가 잠시 혼잡합니다. 10~20초 뒤 다시 눌러 주세요.";
+        else if (!st && e && e.name === "AbortError") msg = "AI 생성 응답이 너무 늦어 중단했습니다. 1분 뒤 다시 눌러 주세요.";
+        else msg = "AI 외관 생성에 실패했습니다 — " + ((e && e.message) || "알 수 없는 오류");
+        setStatus(msg, "err");
+        fillExtFallback(api, msg);
+        refreshGenBtn();
+      });
     });
   }
 
@@ -3107,7 +3239,7 @@
   }
 
   function scrollToPanel(name) {
-    var card = $(".vs-col-right .vs-card");
+    var card = $("#vs-card-cond");
     if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(function () {
       var bar = $('.vs-tabs[data-tabs="sim"]');
