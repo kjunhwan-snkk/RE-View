@@ -943,10 +943,23 @@
     var poly = S.localPoly;
     var stalls = [], rows = [];
     if (!poly.length) return { stalls: stalls, rows: rows };
-    var coreBox = coreRect ? bbox(coreRect) : null;
+    // 코어는 주축에 맞춰 회전한 사각형이므로 축정렬 bbox 대신 회전 좌표계로 충돌을 본다
+    var coreBox = null;
+    if (coreRect && coreRect.length === 4) {
+      var k0 = coreRect[0], k1 = coreRect[1], k2 = coreRect[2];
+      var ax = [k1[0] - k0[0], k1[1] - k0[1]], ay = [k2[0] - k1[0], k2[1] - k1[1]];
+      var axl = Math.hypot(ax[0], ax[1]) || 1, ayl = Math.hypot(ay[0], ay[1]) || 1;
+      coreBox = {
+        c: centroid(coreRect), eu: [ax[0] / axl, ax[1] / axl], ev: [ay[0] / ayl, ay[1] / ayl],
+        hu: axl / 2, hv: ayl / 2
+      };
+    }
     function hitsCore(xy) {
       if (!coreBox) return false;
-      return xy[0] > coreBox[0] - 1.8 && xy[0] < coreBox[2] + 1.8 && xy[1] > coreBox[1] - 1.8 && xy[1] < coreBox[3] + 1.8;
+      var dx = xy[0] - coreBox.c[0], dy = xy[1] - coreBox.c[1];
+      var u = dx * coreBox.eu[0] + dy * coreBox.eu[1];
+      var v = dx * coreBox.ev[0] + dy * coreBox.ev[1];
+      return Math.abs(u) < coreBox.hu + 1.6 && Math.abs(v) < coreBox.hv + 1.6;
     }
     // 주 방향 = 가장 긴 경계
     var best = null, bestLen = 0;
@@ -1845,45 +1858,102 @@
     });
   }
 
-  function coreRectOf(footPoly, coreArea) {
-    if (!footPoly.length) return null;
-    var b = bbox(footPoly);
-    var side = Math.sqrt(Math.max(9, coreArea));
-    var wBase = Math.min(side * 1.15, (b[2] - b[0]) * 0.45);
-    var dBase = Math.min(coreArea / Math.max(1, wBase), (b[3] - b[1]) * 0.45);
-    var inset = 1.0;
-    function makeRect(x0, y0, w, d) { return [[x0, y0], [x0 + w, y0], [x0 + w, y0 + d], [x0, y0 + d]]; }
-    function inside(rc) {
-      var pts = [rc[0], rc[1], rc[2], rc[3]];
-      for (var i = 0; i < 4; i++) {
-        var a = rc[i], c = rc[(i + 1) % 4];
-        pts.push([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]);   // 변 중간점(오목 대응)
+  /* ---- 코어 배치 ----
+     건축 바닥 폴리곤의 최소 면적 외접 사각형 방향(주축)을 먼저 구하고, 코어 사각형을 그 축에
+     평행하게 놓는다. 축정렬 사각형을 그대로 쓰면 필지가 틀어진 만큼 코어만 사선으로 어긋나
+     보이므로, 주축 좌표계(u=주축, v=직교)에서 배치를 계산한 뒤 다시 실좌표로 돌린다. */
+  function coreFrameOf(poly) {
+    var best = null, bestArea = Infinity;
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len < 0.5) continue;
+      var eu = [dx / len, dy / len], ev = [-eu[1], eu[0]];
+      var minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+      for (var j = 0; j < poly.length; j++) {
+        var u = poly[j][0] * eu[0] + poly[j][1] * eu[1];
+        var v = poly[j][0] * ev[0] + poly[j][1] * ev[1];
+        if (u < minU) minU = u; if (u > maxU) maxU = u;
+        if (v < minV) minV = v; if (v > maxV) maxV = v;
       }
-      pts.push([(rc[0][0] + rc[2][0]) / 2, (rc[0][1] + rc[2][1]) / 2]);
-      for (var j = 0; j < pts.length; j++) if (!pointInPoly(pts[j], footPoly)) return false;
+      var area = (maxU - minU) * (maxV - minV);
+      if (area < bestArea - 1e-6) {
+        bestArea = area;
+        best = { eu: eu, ev: ev, minU: minU, maxU: maxU, minV: minV, maxV: maxV };
+      }
+    }
+    return best;
+  }
+
+  function coreRectOf(footPoly, coreArea) {
+    if (!footPoly || footPoly.length < 3) return null;
+    var fr = coreFrameOf(footPoly);
+    if (!fr) return null;
+    var eu = fr.eu, ev = fr.ev;
+    function toUV(p) { return [p[0] * eu[0] + p[1] * eu[1], p[0] * ev[0] + p[1] * ev[1]]; }
+    function toXY(u, v) { return [u * eu[0] + v * ev[0], u * eu[1] + v * ev[1]]; }
+    var uvPoly = footPoly.map(toUV);
+    var spanU = fr.maxU - fr.minU, spanV = fr.maxV - fr.minV;
+    if (spanU < 1.2 || spanV < 1.2) return null;
+    var wall = 0.35;                                   // 외벽 안쪽 여유 — 코어는 외벽에 붙인다
+    var area = Math.max(9, coreArea || 0);
+    var side = Math.sqrt(area);
+    // 코어 면적이 크면 주축 방향으로 늘리고, 그래도 모자라면 직교 방향 깊이를 늘린다
+    var dBase = Math.min(spanV * 0.55, side * 0.9);
+    var wBase = area / Math.max(1, dBase);
+    var wMax = Math.max(1.5, spanU * 0.9), dMax = Math.max(1.5, spanV * 0.9);
+    if (wBase > wMax) { wBase = wMax; dBase = Math.min(dMax, area / wBase); }
+    if (dBase > dMax) { dBase = dMax; wBase = Math.min(wMax, area / dBase); }
+
+    // 요청한 코어 위치(N/S/E/W 코너·벽면) → 주축 좌표계에서 붙일 쪽
+    var pos = String(S.params.corePos || "SE").toUpperCase();
+    var dirE = pos.indexOf("E") >= 0 ? 1 : pos.indexOf("W") >= 0 ? -1 : 0;
+    var dirN = pos.indexOf("N") >= 0 ? 1 : pos.indexOf("S") >= 0 ? -1 : 0;
+    var su = dirE * eu[0] + dirN * eu[1];
+    var sv = dirE * ev[0] + dirN * ev[1];
+    var flushU = 0, flushV = 0;
+    if (dirE !== 0 && dirN !== 0) { flushU = su; flushV = sv; }        // 코너: 두 벽면에 동시에 밀착
+    else if (Math.abs(su) >= Math.abs(sv)) { flushU = su; }            // 한 쪽 벽면: 그 벽에 밀착·나머지는 중앙
+    else { flushV = sv; }
+    function anchorU(w) {
+      if (!flushU) return (fr.minU + fr.maxU - w) / 2;
+      return flushU > 0 ? fr.maxU - wall - w : fr.minU + wall;
+    }
+    function anchorV(d) {
+      if (!flushV) return (fr.minV + fr.maxV - d) / 2;
+      return flushV > 0 ? fr.maxV - wall - d : fr.minV + wall;
+    }
+    function insideRect(u, v, w, d) {
+      var pts = [
+        [u, v], [u + w, v], [u + w, v + d], [u, v + d],
+        [u + w / 2, v], [u + w, v + d / 2], [u + w / 2, v + d], [u, v + d / 2],
+        [u + w / 2, v + d / 2]
+      ];
+      for (var i = 0; i < pts.length; i++) if (!pointInPoly(pts[i], uvPoly)) return false;
       return true;
     }
-    var pos = S.params.corePos || "SE";
-    var prefX = pos.indexOf("W") >= 0 ? b[0] + inset : pos.indexOf("E") >= 0 ? b[2] - inset - wBase : (b[0] + b[2]) / 2 - wBase / 2;
-    var prefY = pos.indexOf("S") >= 0 ? b[1] + inset : pos.indexOf("N") >= 0 ? b[3] - inset - dBase : (b[1] + b[3]) / 2 - dBase / 2;
-    // 바닥(임의 형상) 안에서 요청 위치에서 가장 가까운 자리를 그리드 탐색으로 찾고, 안 들어가면 줄여서 재시도
-    for (var s = 1; s >= 0.34; s *= 0.85) {
-      var w = wBase * s, d = dBase * s;
-      var cands = [];
-      for (var i = 0; i <= 8; i++) {
-        for (var j = 0; j <= 8; j++) {
-          cands.push([
-            b[0] + inset + Math.max(0, b[2] - b[0] - 2 * inset - w) * (i / 8),
-            b[1] + inset + Math.max(0, b[3] - b[1] - 2 * inset - d) * (j / 8)
-          ]);
+    // 바닥 형상 안에서 요청한 벽면·모서리에 가장 가까운 자리를 찾고, 안 들어가면 조금씩 줄여 재시도
+    for (var s = 1; s >= 0.3; s *= 0.88) {
+      var w = Math.min(Math.max(1.5, wBase * s), Math.max(1.5, spanU - 2 * wall));
+      var d = Math.min(Math.max(1.5, dBase * s), Math.max(1.5, spanV - 2 * wall));
+      var pu = anchorU(w), pv = anchorV(d);
+      var uMin = fr.minU + wall, uMax = Math.max(uMin, fr.maxU - wall - w);
+      var vMin = fr.minV + wall, vMax = Math.max(vMin, fr.maxV - wall - d);
+      var cu = clamp(pu, uMin, uMax), cv = clamp(pv, vMin, vMax);
+      var cands = [[cu, cv]], N = 16;
+      for (var i2 = 0; i2 <= N; i2++) {
+        for (var j2 = 0; j2 <= N; j2++) {
+          cands.push([uMin + (uMax - uMin) * (i2 / N), vMin + (vMax - vMin) * (j2 / N)]);
         }
       }
       cands.sort(function (A, B) {
-        return Math.hypot(A[0] - prefX, A[1] - prefY) - Math.hypot(B[0] - prefX, B[1] - prefY);
+        return Math.hypot(A[0] - pu, A[1] - pv) - Math.hypot(B[0] - pu, B[1] - pv);
       });
       for (var k = 0; k < cands.length; k++) {
-        var rc = makeRect(cands[k][0], cands[k][1], w, d);
-        if (inside(rc)) return rc;
+        if (insideRect(cands[k][0], cands[k][1], w, d)) {
+          var u0 = cands[k][0], v0 = cands[k][1];
+          return [toXY(u0, v0), toXY(u0 + w, v0), toXY(u0 + w, v0 + d), toXY(u0, v0 + d)];
+        }
       }
     }
     return null;
@@ -1942,7 +2012,7 @@
     document.head.appendChild(sc);
   }
 
-  var R3 = { renderer: null, scene: null, camera: null, group: null, theta: -0.6, phi: 1.05, radius: 190, target: [0, 6, 0] };
+  var R3 = { renderer: null, scene: null, camera: null, group: null, theta: Math.PI + 0.55, phi: 1.0, radius: 190, target: [0, 6, 0] };
 
   function render3D() {
     if (!S.localPoly.length) return;
@@ -1993,7 +2063,7 @@
     var prof3 = profileOf();
     var poly = S.localPoly;
     var c = centroid(poly);
-    function v(pt) { return new THREE.Vector3(pt[0] - c[0], 0, -(pt[1] - c[1])); }
+    function v(pt) { return new THREE.Vector3(pt[0] - c[0], 0, pt[1] - c[1]); }
     function shapeOf(pl) {
       var s = new THREE.Shape();
       pl.forEach(function (pt, i) {
@@ -2011,7 +2081,7 @@
     siteMesh.position.y = 0.06;
     R3.group.add(siteMesh);
     // 대지 경계선 (닫힌 루프)
-    var pts = poly.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], 0.55, -(pt[1] - c[1])); });
+    var pts = poly.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], 0.55, pt[1] - c[1]); });
     pts.push(pts[0]);
     R3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
       new THREE.LineBasicMaterial({ color: 0x7ec9a2, linewidth: 2 })));
@@ -2031,22 +2101,21 @@
       mesh.position.y = y + fh;
       R3.group.add(mesh);
       // 층 테두리
-      var ring = fp.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], y + fh, -(pt[1] - c[1])); });
+      var ring = fp.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], y + fh, pt[1] - c[1]); });
       ring.push(ring[0]);
       R3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring),
         new THREE.LineBasicMaterial({ color: isSel ? 0xffffff : 0x7ec9a2, transparent: true, opacity: isSel ? 0.95 : 0.55 })));
       y += fh;
     }
 
-    // 코어
+    // 코어 — 2D와 같은 회전 사각형을 그대로 압출해 3D에서도 건물 벽면에 밀착시킨다
     var corePoly = coreRectOf((M.floorPolys && M.floorPolys[0]) || M.footPoly || poly, M.core);
     if (corePoly) {
-      var cb = bbox(corePoly);
-      var cw = cb[2] - cb[0], cd = cb[3] - cb[1];
-      var coreGeo = new THREE.BoxGeometry(cw, y + 1.2, cd);
-      var coreMesh = new THREE.Mesh(coreGeo, new THREE.MeshStandardMaterial({ color: 0x2f7fd0, roughness: 0.5, metalness: 0.15 }));
-      var cc = centroid(corePoly);
-      coreMesh.position.set(cc[0] - c[0], y / 2 + 0.6, -(cc[1] - c[1]));
+      var coreTop = y + 1.2;
+      var coreGeo = new THREE.ExtrudeGeometry(shapeOf(corePoly), { depth: coreTop, bevelEnabled: false });
+      coreGeo.rotateX(Math.PI / 2);
+      var coreMesh = new THREE.Mesh(coreGeo, new THREE.MeshStandardMaterial({ color: 0x2f7fd0, roughness: 0.45, metalness: 0.15 }));
+      coreMesh.position.y = coreTop;
       R3.group.add(coreMesh);
     }
 
@@ -2063,7 +2132,7 @@
 
     // 주변 도로 표시 (대지 외곽 여유)
     var outer = scalePoly(poly, 1.14);
-    var roadPts = outer.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], 0.12, -(pt[1] - c[1])); });
+    var roadPts = outer.map(function (pt) { return new THREE.Vector3(pt[0] - c[0], 0.12, pt[1] - c[1]); });
     roadPts.push(roadPts[0]);
     R3.group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(roadPts),
       new THREE.LineBasicMaterial({ color: 0x4f7a68, transparent: true, opacity: 0.6 })));
@@ -2072,6 +2141,8 @@
     var span = Math.max(bb[2] - bb[0], bb[3] - bb[1]);
     R3.target = [0, Math.min(y * 0.45, 16), 0];
     R3.radius = clamp(Math.max(span * 2.2, y * 2.4, 40), 40, 600);
+    R3.panLimit = Math.max(span, 24);
+    R3.topLimit = Math.max(y, 10);
     R3.phi = 0.98;
   }
 
@@ -2085,48 +2156,114 @@
     R3.camera.lookAt(R3.target[0], R3.target[1], R3.target[2]);
   }
 
+  /* 3D 조작 — 한 손가락(마우스 왼쪽) 회전, 두 손가락(Shift·오른쪽 버튼) 이동, 휠·핀치 확대.
+     터치의 경우 두 손가락의 중점 이동을 카메라 target 패닝으로 직접 계산한다(페이지 스크롤 간섭 없음). */
   function bindOrbit(el) {
-    var dragging = false, lx = 0, ly = 0, pinch = 0;
     el.style.cursor = "grab";
+    el.style.touchAction = "none";
+    var pointers = {}, start = null;
+    var THREE = window.THREE;
+    function ids() { return Object.keys(pointers); }
+    function count() { return ids().length; }
+    function mid() {
+      var k = ids(), a = pointers[k[0]], b = pointers[k[1]];
+      return [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    }
+    function spread() {
+      var k = ids(), a = pointers[k[0]], b = pointers[k[1]];
+      return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+    function render() {
+      if (!R3.renderer || !R3.scene) return;
+      updateCamera();
+      R3.renderer.render(R3.scene, R3.camera);
+    }
+    function clampTarget() {
+      var lim = R3.panLimit || 120, top = R3.topLimit || 40;
+      R3.target[0] = clamp(R3.target[0], -lim, lim);
+      R3.target[1] = clamp(R3.target[1], 0, top + 10);
+      R3.target[2] = clamp(R3.target[2], -lim, lim);
+    }
+    // 화면 이동량(px) → 카메라 기준 target 이동(끌은 지점이 손가락을 따라오게)
+    function panBy(dxPx, dyPx) {
+      if (!R3.camera || !THREE) return;
+      var m = R3.camera.matrixWorld.elements;
+      var k = R3.radius * 0.0018;
+      R3.target[0] += (-dxPx * m[0] + dyPx * m[4]) * k;
+      R3.target[1] += (-dxPx * m[1] + dyPx * m[5]) * k;
+      R3.target[2] += (-dxPx * m[2] + dyPx * m[6]) * k;
+      clampTarget();
+    }
+    function startRotate(x, y) {
+      start = { mode: "rotate", x: x, y: y, theta: R3.theta, phi: R3.phi };
+    }
+    function startPinch() {
+      start = { mode: "pinch", dist: spread(), mid: mid() };
+    }
     el.addEventListener("pointerdown", function (e) {
-      dragging = true; lx = e.clientX; ly = e.clientY; el.style.cursor = "grabbing";
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (el.setPointerCapture) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+      if (count() === 1) {
+        var isPan = e.button === 2 || e.button === 1 || e.shiftKey;
+        if (isPan) start = { mode: "pan", x: e.clientX, y: e.clientY };
+        else startRotate(e.clientX, e.clientY);
+        el.style.cursor = "grabbing";
+      } else if (count() === 2) {
+        startPinch();
+      }
+      e.preventDefault();
     });
     el.addEventListener("pointermove", function (e) {
-      if (!dragging) return;
-      var dx = e.clientX - lx, dy = e.clientY - ly;
-      lx = e.clientX; ly = e.clientY;
-      if (e.shiftKey) {
-        R3.target[0] -= dx * 0.6; R3.target[1] += dy * 0.6;
-      } else {
-        R3.theta -= dx * 0.008;
-        R3.phi = clamp(R3.phi - dy * 0.006, 0.18, 1.48);
+      if (!pointers[e.pointerId]) return;
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (!start) return;
+      if (count() >= 2) {
+        if (start.mode !== "pinch") startPinch();
+        var d = spread(), mi = mid();
+        if (start.dist > 0) R3.radius = clamp(R3.radius * (start.dist / d), 18, 1200);
+        panBy(mi[0] - start.mid[0], mi[1] - start.mid[1]);
+        start.dist = d; start.mid = mi;
+        e.preventDefault();
+        render();
+        return;
       }
-      updateCamera();
-      R3.renderer.render(R3.scene, R3.camera);
+      var dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (start.mode === "pan") {
+        panBy(dx, dy);
+        start.x = e.clientX; start.y = e.clientY;
+      } else {
+        R3.theta = start.theta - dx * 0.008;
+        R3.phi = clamp(start.phi - dy * 0.006, 0.18, 1.48);
+        start.x = e.clientX; start.y = e.clientY;
+        start.theta = R3.theta; start.phi = R3.phi;
+      }
+      e.preventDefault();
+      render();
     });
-    function end() { dragging = false; el.style.cursor = "grab"; }
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
+    function release(e) {
+      if (pointers[e.pointerId]) delete pointers[e.pointerId];
+      var n = count();
+      if (n === 1) {
+        var k = ids()[0];
+        startRotate(pointers[k].x, pointers[k].y);   // 남은 손가락으로 계속 조작
+      } else if (n === 0) {
+        start = null;
+        el.style.cursor = "grab";
+      } else {
+        startPinch();
+      }
+    }
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", function (e) { if (!el.hasPointerCapture || !el.hasPointerCapture(e.pointerId)) release(e); });
     el.addEventListener("wheel", function (e) {
       e.preventDefault();
-      R3.radius = clamp(R3.radius * (1 + Math.sign(e.deltaY) * 0.09), 25, 1200);
-      updateCamera();
-      R3.renderer.render(R3.scene, R3.camera);
+      if (e.shiftKey) panBy(-e.deltaY * 1.2, 0);
+      else R3.radius = clamp(R3.radius * (1 + Math.sign(e.deltaY) * 0.09), 18, 1200);
+      render();
     }, { passive: false });
-    el.addEventListener("touchmove", function (e) {
-      if (e.touches.length === 2) {
-        e.preventDefault();
-        var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        if (pinch) {
-          R3.radius = clamp(R3.radius * (pinch / d), 25, 1200);
-          updateCamera();
-          R3.renderer.render(R3.scene, R3.camera);
-        }
-        pinch = d;
-      }
-    }, { passive: false });
-    el.addEventListener("touchend", function () { pinch = 0; });
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    el.addEventListener("dblclick", function () { R3.target = [0, (R3.topLimit || 20) * 0.45, 0]; R3.phi = 0.98; render(); });
   }
 
   /* ---------------- 면적표 ---------------- */
