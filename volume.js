@@ -2690,8 +2690,10 @@
   /* 키 없이 쓰는 무료 AI 이미지 생성 (image.pollinations.ai) */
   function callPollinations(prompt, size) {
     var w = size || 1024;
+    /* seed 는 2147483647 이하여야 한다(초 단위 시각 사용) */
+    var seed = Math.floor(Date.now() / 1000) % 2147483647;
     var url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
-      "?width=" + w + "&height=" + w + "&nologo=true&seed=" + Date.now();
+      "?width=" + w + "&height=" + w + "&nologo=true&seed=" + seed;
     var opts = { cache: "no-store", mode: "cors" };
     var ctl = null;
     try { ctl = new AbortController(); opts.signal = ctl.signal; } catch (e) {}
@@ -2892,6 +2894,7 @@
         var st = (e && e.status) || 0, code = (e && e.code) || "";
         var msg;
         if (st === 402 || code === "FREE_LIMIT") msg = "무료 AI 생성은 45초 간격으로 가능합니다. 잠시 후 다시 눌러 주세요.";
+        else if (code === "BAD_REQUEST") msg = "AI 생성 요청이 거부되었습니다. 잠시 후 다시 눌러 주세요. (" + ((e && e.message) || "요청 형식") + ")";
         else if (st === 429) msg = "요청이 몰려 잠시 제한되었습니다. 1분 뒤 다시 눌러 주세요.";
         else if (st === 502 || st === 503 || st === 504) msg = "AI 생성 서버가 잠시 혼잡합니다. 10~20초 뒤 다시 눌러 주세요.";
         else if (!st && e && e.name === "AbortError") msg = "AI 생성 응답이 너무 늦어 중단했습니다. 1분 뒤 다시 눌러 주세요.";
