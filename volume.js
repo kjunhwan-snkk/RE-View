@@ -2147,10 +2147,11 @@
     var bb = bbox(poly);
     var span = Math.max(bb[2] - bb[0], bb[3] - bb[1]);
     R3.target = [0, Math.min(y * 0.45, 16), 0];
-    R3.radius = clamp(Math.max(span * 2.2, y * 2.4, 40), 40, 600);
+    R3.radius = clamp(Math.max(span * 1.7, y * 2.1, 36), 36, 600);
     R3.panLimit = Math.max(span, 24);
     R3.topLimit = Math.max(y, 10);
     R3.phi = 0.98;
+    R3.home = { target: R3.target.slice(), radius: R3.radius, phi: R3.phi, theta: Math.PI + 0.55 };
   }
 
   function updateCamera() {
@@ -2161,6 +2162,20 @@
     var z = r * Math.sin(R3.phi) * Math.cos(R3.theta);
     R3.camera.position.set(R3.target[0] + x, R3.target[1] + y, R3.target[2] + z);
     R3.camera.lookAt(R3.target[0], R3.target[1], R3.target[2]);
+  }
+
+  function zoom3D(f) {
+    if (!R3.renderer) return;
+    R3.radius = clamp(R3.radius * f, 18, 1200);
+    updateCamera();
+    R3.renderer.render(R3.scene, R3.camera);
+  }
+  function reset3D() {
+    if (!R3.renderer) return;
+    var h = R3.home;
+    if (h) { R3.target = h.target.slice(); R3.radius = h.radius; R3.phi = h.phi; R3.theta = h.theta; }
+    updateCamera();
+    R3.renderer.render(R3.scene, R3.camera);
   }
 
   /* 3D 조작 — 한 손가락(마우스 왼쪽) 회전, 두 손가락(Shift·오른쪽 버튼) 이동, 휠·핀치 확대.
@@ -2536,9 +2551,15 @@
         }
       } else renderSvg();
     });
-    $("#vs-zoom-in").addEventListener("click", function () { S.zoom = clamp(S.zoom * 1.25, 0.3, 6); renderSvg(); });
-    $("#vs-zoom-out").addEventListener("click", function () { S.zoom = clamp(S.zoom / 1.25, 0.3, 6); renderSvg(); });
-    $("#vs-zoom-fit").addEventListener("click", function () { S.zoom = 1; S.panX = 0; S.panY = 0; renderSvg(); });
+    $("#vs-zoom-in").addEventListener("click", function () {
+      if (S.view === "3d") zoom3D(1 / 1.2); else { S.zoom = clamp(S.zoom * 1.25, 0.3, 6); renderSvg(); }
+    });
+    $("#vs-zoom-out").addEventListener("click", function () {
+      if (S.view === "3d") zoom3D(1.2); else { S.zoom = clamp(S.zoom / 1.25, 0.3, 6); renderSvg(); }
+    });
+    $("#vs-zoom-fit").addEventListener("click", function () {
+      if (S.view === "3d") reset3D(); else { S.zoom = 1; S.panX = 0; S.panY = 0; renderSvg(); }
+    });
     $("#vs-print").addEventListener("click", function () { window.print(); });
     $("#vs-save").addEventListener("click", function () { saveStudy(); });
     var resetBtn = $("#vs-reset");
