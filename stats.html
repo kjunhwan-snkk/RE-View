@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="시장분석 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612130745" />
+<link rel="stylesheet" href="styles.css?v=202612130800" />
 <style>
   .st-wrap { max-width: 1080px; margin: 0 auto; padding: 18px 14px 60px; }
   .st-top-controls {
@@ -187,7 +187,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612130745"></script>
+<script src="common.js?v=202612130800"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -327,7 +327,7 @@
     var maxV = Math.max(1, Math.max.apply(null, chartVals));
     var latestYm = DC.deals.length ? DC.deals[0].ym : "";
     var partialYm = latestYm;
-    DC.$("#st-chart-sub").textContent = (isCustomYrs ? DC.formatYearLabel(S.selectedYears) : ("최근 " + S.years + "년")) + " (" + months.length + "개월 전체)" +
+    DC.$("#st-chart-sub").textContent = (isCustomYrs ? DC.formatYearLabel(S.selectedYears) : ("최근 " + S.years + "년")) + " (" + months.length + "개월" + (months.length >= 13 ? " · 양끝 부분월" : "") + ")" +
       (partialYm && months.indexOf(partialYm) >= 0 ? " · " + partialYm.slice(2).replace("-", ".") + " 집계중(잠정)" : "");
     DC.$("#st-chart-title").textContent = S.chartMetric === "cnt" ? "월별 거래량" : (S.chartMetric === "sum" ? "월별 거래금액 (억)" : "월별 중위 평당가 (만원/평)");
     var chartEl = DC.$("#st-chart");

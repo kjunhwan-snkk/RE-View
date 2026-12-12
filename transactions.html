@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="실거래 지도 · 실거래 분석" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612130745" />
+<link rel="stylesheet" href="styles.css?v=202612130800" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -166,7 +166,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612130745"></script>
+<script src="common.js?v=202612130800"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -367,29 +367,31 @@
           var sggInfo = DC.sggMap[g.code];
           if (!sggInfo || !sggInfo.lat) return;
           var size = Math.round(40 + Math.min(18, Math.sqrt(g.list.length) * 1.7));
-          slots.push({ g: g, info: sggInfo, size: size, lat: sggInfo.lat, lng: sggInfo.lng });
+          slots.push({ g: g, info: sggInfo, size: size, lat: sggInfo.lat, lng: sggInfo.lng, oLat: sggInfo.lat, oLng: sggInfo.lng });
         });
         slots.sort(function (a, b) { return b.g.list.length - a.g.list.length; });
         var placed = [];
+        var MAX_SHIFT = 0.0055;   // 실제 위치에서 최대 약 600m까지만 밀어낸다
         slots.forEach(function (s) {
           var guard = 0;
           while (guard++ < 12) {
             var hit = null;
             for (var i = 0; i < placed.length; i++) {
               var p = placed[i];
-              // 화면 거리 근사 (위도 1도 ≒ 111km 기준)
               var dx = (s.lng - p.lng) * 88000;
               var dy = (s.lat - p.lat) * 111000;
-              var need = (s.size + p.size) / 2 * 0.95;
+              var need = (s.size + p.size) / 2 * 0.92;
               if (dx * dx + dy * dy < need * need) { hit = p; break; }
             }
             if (!hit) break;
             var ddx = (s.lng - hit.lng) * 88000, ddy = (s.lat - hit.lat) * 111000;
             if (Math.abs(ddx) + Math.abs(ddy) < 1) { ddx = 1; ddy = 1; }
             var len = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
-            var push = ((s.size + hit.size) / 2) * 0.8;
-            s.lng += (ddx / len) * push / 88000;
-            s.lat += (ddy / len) * push / 111000;
+            var push = ((s.size + hit.size) / 2) * 0.7;
+            var nLng = s.lng + (ddx / len) * push / 88000;
+            var nLat = s.lat + (ddy / len) * push / 111000;
+            if (Math.abs(nLng - s.oLng) > MAX_SHIFT || Math.abs(nLat - s.oLat) > MAX_SHIFT) break;
+            s.lng = nLng; s.lat = nLat;
           }
           placed.push(s);
         });

@@ -386,10 +386,16 @@
       })
       .then(function (yearArrays) {
         var all = [];
+        var seenR = {};
         yearArrays.forEach(function (arr) {
           for (var i = 0; i < arr.length; i++) {
+            var r = arr[i];
+            // 동일 거래 중복 행 제거 (PNU·계약일·금액·면적 기준) — 색인 전에 걸러 통계 이중집계 방지
+            var dk = r[1] + "|" + r[3] + "|" + r[7] + "|" + r[8] + "|" + r[9];
+            if (seenR[dk]) continue;
+            seenR[dk] = 1;
             // index=true → bySgg / byDong / byPnu 색인 생성 (통계 탭·상세 모달 이력에 필요)
-            var deal = toDeal(arr[i], true);
+            var deal = toDeal(r, true);
             if (deal) all.push(deal);
           }
         });

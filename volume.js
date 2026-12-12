@@ -2883,7 +2883,9 @@
       try { if (actx) actx.close(); } catch (e) {}
       var blob = new Blob(chunks, { type: mime.split(";")[0] });
       var ext = mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
-      var fname = "딜체커_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + new Date().toISOString().slice(0, 10) + "." + ext;
+      var now2 = new Date();
+      var ymd = now2.getFullYear() + "-" + String(now2.getMonth() + 1).padStart(2, "0") + "-" + String(now2.getDate()).padStart(2, "0");
+      var fname = "딜체커_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + ymd + "." + ext;
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = fname;
       document.body.appendChild(a); a.click();
@@ -3018,7 +3020,8 @@
       g.textAlign = "right"; g.font = "800 " + Math.round(W * 0.036) + "px sans-serif";
       g.fillText(n0(D.totalM2) + "㎡", x + cw - W * 0.02, top + cardH - H * 0.088);
       g.textAlign = "right"; g.font = "600 " + Math.round(W * 0.02) + "px sans-serif";
-      g.fillText("(" + n0(D.totalPy) + "평)", x + cw - W * 0.02, top + cardH - H * 0.055);
+      g.fillStyle = "rgba(255,255,255,.72)";
+      g.fillText("(" + n0(D.totalPy) + "평)", x + cw - W * 0.02, top + cardH - H * 0.052);
     } else if (slide === 3) {
       tag(g, th, "04 · COST RECEIPT", x, y, W);
       g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";

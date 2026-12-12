@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="실거래 분석" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202612130745" />
+<link rel="stylesheet" href="styles.css?v=202612130800" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
@@ -162,7 +162,7 @@
     <div class="home-hero-kicker">수도권 상업용 부동산 10억+ 실거래 분석</div>
     <h1>실거래·적정가격을 바로 확인하세요</h1>
     <p>국토교통부 실거래 공개자료(서울·경기·인천, 10억 원 이상)를 기반으로 주변 반경 500m 거래와 비준가격을 즉시 검토합니다.</p>
-    <p class="home-db-note">실거래·가격검토 DB: 2022.01~2026.12 (20,916건) · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</p>
+    <p class="home-db-note" id="home-db-note">실거래·가격검토 DB: 2022.01~2026.12 · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</p>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
         <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 잠원동 28-6)" autocomplete="off" />
@@ -249,7 +249,7 @@
   </section>
 </main>
 
-<script src="common.js?v=202612130745"></script>
+<script src="common.js?v=202612130800"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -286,6 +286,12 @@
 
   DC.loadData().then(function () {
     DC.attachAutocomplete(input, suggest, goAddress);
+
+    var dbNote = DC.$("#home-db-note");
+    if (dbNote) {
+      dbNote.textContent = "실거래·가격검토 DB: " + (DC.meta.meta.period || "2022.01~2026.12") +
+        " (" + DC.num(DC.deals.length) + "건) · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)";
+    }
 
     var top6 = DC.deals.filter(function (d) {
       return d.sido === "서울" && d.pn && d.j && String(d.j).indexOf("*") === -1;
