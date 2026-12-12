@@ -418,8 +418,8 @@
     var p = scalePoly(basePoly, Math.sqrt(Math.max(0.01, targetArea) / Math.max(1, baseArea)));
     if (window.polygonClipping) {
       try {
-        var r = biggestRing(window.polygonClipping.intersection([S.localPoly], [p]));
-        if (r && areaOf(r) > areaOf(p) * 0.9) p = r;
+        var r = biggestRing(window.polygonClipping.intersection([basePoly], [p]));
+        if (r && areaOf(r) > 1) p = r;
       } catch (e) {}
     }
     UPPER_CACHE[key] = p;
