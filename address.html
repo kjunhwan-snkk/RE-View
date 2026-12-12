@@ -7,7 +7,7 @@
 <meta property="og:site_name" content="실거래 분석" />
 <meta property="og:title" content="주소 요약 및 가격검토 · 실거래 분석" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612130800" />
+<link rel="stylesheet" href="styles.css?v=202612130825" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -199,12 +199,12 @@
   @media (max-width: 900px) {
     .ad-map-wrap { height: 38vh; min-height: 250px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
-    .ad-search-box { top: 10px; left: 10px; width: calc(100% - 66px); }
+    .ad-search-box { top: 10px; left: 10px; width: calc(100% - 96px); }
     .ad-map-hint { margin-top: 5px; font-size: 10.5px; padding: 4px 9px; max-width: 100%; }
     .ad-map-wrap .dc-map-tools { top: auto; bottom: 12px; left: 10px; right: auto; }
     .ad-map-wrap .dc-map-layer-btn { bottom: 56px; left: 10px; }
     .ad-map-collapse {
-      position: absolute; right: 10px; top: 56px; z-index: 42; height: 32px; padding: 0 10px;
+      position: absolute; right: 10px; top: 10px; z-index: 42; height: 32px; padding: 0 10px;
       border-radius: 8px; border: 1px solid var(--line); background: var(--paper);
       font-size: 11px; font-weight: 700; color: var(--ink); box-shadow: var(--shadow-sm);
     }
@@ -255,7 +255,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612130800"></script>
+<script src="common.js?v=202612130825"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -1716,7 +1716,7 @@
     if (window.naver && naver.maps) {
       MAP.map = new naver.maps.Map("nmap", {
         center: new naver.maps.LatLng(S.targetLat, S.targetLng),
-        zoom: S.hasTarget ? 16 : 14, minZoom: 10, maxZoom: 19, zoomControl: true, scaleControl: true,
+        zoom: S.hasTarget ? 16 : 14, minZoom: 10, maxZoom: 19, zoomControl: window.innerWidth > 900, scaleControl: true,
         zoomControlOptions: { position: naver.maps.Position.TOP_RIGHT },
         scaleControlOptions: { position: naver.maps.Position.BOTTOM_RIGHT }
       });

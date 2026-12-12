@@ -312,6 +312,8 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-parcel-item span { min-width: 0; }
 .vs-parcel-item b { display: block; font-size: 11px; font-weight: 700; color: var(--ink); word-break: keep-all; }
 .vs-parcel-item small { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+.vs-parcel-box .vs-row { flex-wrap: wrap; gap: 5px; }
+.vs-parcel-box .vs-row > .dc-btn { flex: 1 1 46%; white-space: nowrap; padding: 0 4px; font-size: 10.5px; }
 .vs-linkbtn { width: 100%; margin-top: 8px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 11px; font-weight: 700; color: var(--brand-blue); cursor: pointer; }
 .vs-linkbtn:hover { background: var(--brand-blue-soft); }
 
