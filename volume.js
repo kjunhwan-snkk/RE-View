@@ -1912,24 +1912,11 @@
     if (wBase > wMax) { wBase = wMax; dBase = Math.min(dMax, area / wBase); }
     if (dBase > dMax) { dBase = dMax; wBase = Math.min(wMax, area / dBase); }
 
-    // 요청한 코어 위치(N/S/E/W 코너·벽면) → 주축 좌표계에서 붙일 쪽
+    // 요청한 코어 위치(N/S/E/W 코너·벽면)를 주축 좌표계의 방향 벡터로
     var pos = String(S.params.corePos || "SE").toUpperCase();
     var dirE = pos.indexOf("E") >= 0 ? 1 : pos.indexOf("W") >= 0 ? -1 : 0;
     var dirN = pos.indexOf("N") >= 0 ? 1 : pos.indexOf("S") >= 0 ? -1 : 0;
-    var su = dirE * eu[0] + dirN * eu[1];
-    var sv = dirE * ev[0] + dirN * ev[1];
-    var flushU = 0, flushV = 0;
-    if (dirE !== 0 && dirN !== 0) { flushU = su; flushV = sv; }        // 코너: 두 벽면에 동시에 밀착
-    else if (Math.abs(su) >= Math.abs(sv)) { flushU = su; }            // 한 쪽 벽면: 그 벽에 밀착·나머지는 중앙
-    else { flushV = sv; }
-    function anchorU(w) {
-      if (!flushU) return (fr.minU + fr.maxU - w) / 2;
-      return flushU > 0 ? fr.maxU - wall - w : fr.minU + wall;
-    }
-    function anchorV(d) {
-      if (!flushV) return (fr.minV + fr.maxV - d) / 2;
-      return flushV > 0 ? fr.maxV - wall - d : fr.minV + wall;
-    }
+    var wantLen = Math.hypot(dirE, dirN) || 1;
     function insideRect(u, v, w, d) {
       var pts = [
         [u, v], [u + w, v], [u + w, v + d], [u, v + d],
@@ -1939,28 +1926,81 @@
       for (var i = 0; i < pts.length; i++) if (!pointInPoly(pts[i], uvPoly)) return false;
       return true;
     }
-    // 바닥 형상 안에서 요청한 벽면·모서리에 가장 가까운 자리를 찾고, 안 들어가면 조금씩 줄여 재시도
-    for (var s = 1; s >= 0.3; s *= 0.88) {
-      var w = Math.min(Math.max(1.5, wBase * s), Math.max(1.5, spanU - 2 * wall));
-      var d = Math.min(Math.max(1.5, dBase * s), Math.max(1.5, spanV - 2 * wall));
-      var pu = anchorU(w), pv = anchorV(d);
+    // 요청 방향과 가장 가까운 모서리·벽면부터 시도한다(코어는 항상 외벽에 붙는다)
+    var isCorner = dirE !== 0 && dirN !== 0;
+    function attempt(w, d, onlyPreferred) {
+      var uc = (fr.minU + fr.maxU - w) / 2, vc = (fr.minV + fr.maxV - d) / 2;
       var uMin = fr.minU + wall, uMax = Math.max(uMin, fr.maxU - wall - w);
       var vMin = fr.minV + wall, vMax = Math.max(vMin, fr.maxV - wall - d);
-      var cu = clamp(pu, uMin, uMax), cv = clamp(pv, vMin, vMax);
-      var cands = [[cu, cv]], N = 16;
-      for (var i2 = 0; i2 <= N; i2++) {
-        for (var j2 = 0; j2 <= N; j2++) {
-          cands.push([uMin + (uMax - uMin) * (i2 / N), vMin + (vMax - vMin) * (j2 / N)]);
+      var corners = [
+        { corner: 1, du: 1, dv: -1, u: uMax, v: vMin }, { corner: 1, du: -1, dv: -1, u: uMin, v: vMin },
+        { corner: 1, du: 1, dv: 1, u: uMax, v: vMax }, { corner: 1, du: -1, dv: 1, u: uMin, v: vMax }
+      ];
+      var sides = [
+        { corner: 0, du: 0, dv: -1, u: uc, v: vMin }, { corner: 0, du: 0, dv: 1, u: uc, v: vMax },
+        { corner: 0, du: -1, dv: 0, u: uMin, v: vc }, { corner: 0, du: 1, dv: 0, u: uMax, v: vc }
+      ];
+      var cands = onlyPreferred ? (isCorner ? corners : sides) : corners.concat(sides);
+      cands.forEach(function (c) {
+        // 모서리는 중심에서 모서리까지의 실제 방향, 벽면은 그 벽의 법선 방향으로 따진다
+        var ox = c.du * ((c.corner ? (fr.maxU - fr.minU) / 2 - w / 2 : 1) * eu[0]) +
+                 c.dv * ((c.corner ? (fr.maxV - fr.minV) / 2 - d / 2 : 1) * ev[0]);
+        var oy = c.du * ((c.corner ? (fr.maxU - fr.minU) / 2 - w / 2 : 1) * eu[1]) +
+                 c.dv * ((c.corner ? (fr.maxV - fr.minV) / 2 - d / 2 : 1) * ev[1]);
+        var len = Math.hypot(ox, oy) || 1;
+        c.score = 1 - (ox * dirE + oy * dirN) / (len * wantLen);   // 0에 가까울수록 요청 방향
+      });
+      cands.sort(function (A, B) { return A.score - B.score; });
+      // 점수가 좋은 후보부터, 그 앵커에 가장 가까운 자리부터 탐색(앵커가 막힌 만큼만 안쪽으로 밀린다)
+      var N = 14, lim = onlyPreferred ? cands.length : Math.max(4, cands.length);
+      for (var c2 = 0; c2 < lim && c2 < cands.length; c2++) {
+        var it = cands[c2];
+        var pu2 = clamp(it.u, uMin, uMax), pv2 = clamp(it.v, vMin, vMax);
+        var pts = [[pu2, pv2]];
+        for (var i4 = 0; i4 <= N; i4++) {
+          for (var j4 = 0; j4 <= N; j4++) {
+            pts.push([uMin + (uMax - uMin) * (i4 / N), vMin + (vMax - vMin) * (j4 / N)]);
+          }
+        }
+        pts.sort(function (A, B) {
+          return Math.hypot(A[0] - pu2, A[1] - pv2) - Math.hypot(B[0] - pu2, B[1] - pv2);
+        });
+        for (var k = 0; k < pts.length; k++) {
+          if (insideRect(pts[k][0], pts[k][1], w, d)) return pts[k];
         }
       }
-      cands.sort(function (A, B) {
-        return Math.hypot(A[0] - pu, A[1] - pv) - Math.hypot(B[0] - pu, B[1] - pv);
-      });
-      for (var k = 0; k < cands.length; k++) {
-        if (insideRect(cands[k][0], cands[k][1], w, d)) {
-          var u0 = cands[k][0], v0 = cands[k][1];
-          return [toXY(u0, v0), toXY(u0 + w, v0), toXY(u0 + w, v0 + d), toXY(u0, v0 + d)];
+      return null;
+    }
+    var rectOf = function (u0, v0, w, d) {
+      return [toXY(u0, v0), toXY(u0 + w, v0), toXY(u0 + w, v0 + d), toXY(u0, v0 + d)];
+    };
+    // 1) 벽면·모서리 밀착 배치 (요청 방향 우선) — 안 들어가면 조금씩 줄여 재시도
+    for (var s = 1; s >= 0.3; s *= 0.9) {
+      var w1 = Math.min(Math.max(1.5, wBase * s), Math.max(1.5, spanU - 2 * wall));
+      var d1 = Math.min(Math.max(1.5, dBase * s), Math.max(1.5, spanV - 2 * wall));
+      var hit = attempt(w1, d1, true) || attempt(w1, d1, false);
+      if (hit) return rectOf(hit[0], hit[1], w1, d1);    }
+    // 2) 마지막 수단: 바닥 안에서 요청 위치에 가장 가까운 자리
+    var pu = dirE >= 0 ? fr.maxU - wall - wBase : fr.minU + wall;
+    var pv = dirN >= 0 ? fr.maxV - wall - dBase : fr.minV + wall;
+    var puC = clamp(pu, fr.minU + wall, Math.max(fr.minU + wall, fr.maxU - wall - wBase));
+    var pvC = clamp(pv, fr.minV + wall, Math.max(fr.minV + wall, fr.maxV - wall - dBase));
+    for (var s2 = 1; s2 >= 0.3; s2 *= 0.9) {
+      var w2 = Math.min(Math.max(1.5, wBase * s2), Math.max(1.5, spanU - 2 * wall));
+      var d2 = Math.min(Math.max(1.5, dBase * s2), Math.max(1.5, spanV - 2 * wall));
+      var uMin2 = fr.minU + wall, uMax2 = Math.max(uMin2, fr.maxU - wall - w2);
+      var vMin2 = fr.minV + wall, vMax2 = Math.max(vMin2, fr.maxV - wall - d2);
+      var cands2 = [[clamp(puC, uMin2, uMax2), clamp(pvC, vMin2, vMax2)]], N = 14;
+      for (var i3 = 0; i3 <= N; i3++) {
+        for (var j3 = 0; j3 <= N; j3++) {
+          cands2.push([uMin2 + (uMax2 - uMin2) * (i3 / N), vMin2 + (vMax2 - vMin2) * (j3 / N)]);
         }
+      }
+      cands2.sort(function (A, B) {
+        return Math.hypot(A[0] - puC, A[1] - pvC) - Math.hypot(B[0] - puC, B[1] - pvC);
+      });
+      for (var k2 = 0; k2 < cands2.length; k2++) {
+        if (insideRect(cands2[k2][0], cands2[k2][1], w2, d2)) return rectOf(cands2[k2][0], cands2[k2][1], w2, d2);
       }
     }
     return null;
