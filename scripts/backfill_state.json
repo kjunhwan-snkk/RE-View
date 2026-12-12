@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-12 12:49:23",
+ "updated": "2026-12-13 04:05:30",
  "bulk": {
   "F_11_2006": {
    "at": "2026-12-12 12:00",
@@ -451,8 +451,39 @@
    "error": "{\"error\":\"�씪�씪 �떎�슫濡쒕뱶 �슏�닔�뒗 理쒕�� 100嫄� �엯�땲�떎.\"}"
   },
   "G_28_2021": {
-   "at": "2026-12-12 12:49",
-   "error": "{\"error\":\"�씪�씪 �떎�슫濡쒕뱶 �슏�닔�뒗 理쒕�� 100嫄� �엯�땲�떎.\"}"
+   "at": "2026-12-13 04:04",
+   "rows": 23032,
+   "bytes": 2825515
+  },
+  "G_28_2014": {
+   "at": "2026-12-13 04:04",
+   "rows": 9770,
+   "bytes": 1162400
+  },
+  "G_28_2015": {
+   "at": "2026-12-13 04:04",
+   "rows": 13983,
+   "bytes": 1667590
+  },
+  "G_28_2016": {
+   "at": "2026-12-13 04:04",
+   "rows": 14192,
+   "bytes": 1697357
+  },
+  "G_28_2017": {
+   "at": "2026-12-13 04:04",
+   "rows": 15284,
+   "bytes": 1829501
+  },
+  "G_28_2019": {
+   "at": "2026-12-13 04:04",
+   "rows": 14503,
+   "bytes": 1734983
+  },
+  "G_28_2020": {
+   "at": "2026-12-13 04:05",
+   "rows": 17617,
+   "bytes": 2118206
   }
  },
  "api": {
@@ -676,66 +707,66 @@
    }
   },
   "2014": {
-   "raw": 154615,
-   "kept": 4147,
-   "masked_jibun": 4147,
+   "raw": 164369,
+   "kept": 4396,
+   "masked_jibun": 4396,
    "skip": {
-    "amount": 147623,
+    "amount": 156853,
     "jip": 1148,
-    "jip_share": 384,
+    "jip_share": 423,
     "jip_cancel": 0,
     "addr": 28,
     "no_date": 0,
-    "dup": 25,
-    "jimok": 1414,
+    "dup": 187,
+    "jimok": 1488,
     "api_filter": 6984
    }
   },
   "2015": {
-   "raw": 192775,
-   "kept": 6276,
-   "masked_jibun": 6276,
+   "raw": 206742,
+   "kept": 6694,
+   "masked_jibun": 6694,
    "skip": {
-    "amount": 182536,
+    "amount": 195722,
     "jip": 1338,
-    "jip_share": 632,
+    "jip_share": 684,
     "jip_cancel": 0,
-    "addr": 37,
+    "addr": 38,
     "no_date": 0,
-    "dup": 48,
-    "jimok": 2104,
+    "dup": 252,
+    "jimok": 2210,
     "api_filter": 8917
    }
   },
   "2016": {
-   "raw": 205708,
-   "kept": 6625,
-   "masked_jibun": 6625,
+   "raw": 219884,
+   "kept": 7062,
+   "masked_jibun": 7062,
    "skip": {
-    "amount": 194814,
+    "amount": 208229,
     "jip": 1579,
-    "jip_share": 582,
+    "jip_share": 630,
     "jip_cancel": 0,
-    "addr": 42,
+    "addr": 43,
     "no_date": 0,
-    "dup": 72,
-    "jimok": 2144,
+    "dup": 236,
+    "jimok": 2255,
     "api_filter": 9214
    }
   },
   "2017": {
-   "raw": 217259,
-   "kept": 6144,
-   "masked_jibun": 6144,
+   "raw": 232527,
+   "kept": 6487,
+   "masked_jibun": 6487,
    "skip": {
-    "amount": 206344,
+    "amount": 220839,
     "jip": 1665,
-    "jip_share": 688,
+    "jip_share": 778,
     "jip_cancel": 0,
     "addr": 43,
     "no_date": 0,
-    "dup": 106,
-    "jimok": 2413,
+    "dup": 253,
+    "jimok": 2606,
     "api_filter": 10887
    }
   },
@@ -756,50 +787,50 @@
    }
   },
   "2019": {
-   "raw": 197460,
-   "kept": 5404,
-   "masked_jibun": 5404,
+   "raw": 211947,
+   "kept": 5631,
+   "masked_jibun": 5631,
    "skip": {
-    "amount": 187322,
+    "amount": 201244,
     "jip": 1801,
-    "jip_share": 659,
+    "jip_share": 719,
     "jip_cancel": 0,
-    "addr": 31,
+    "addr": 33,
     "no_date": 0,
-    "dup": 103,
-    "jimok": 2267,
+    "dup": 230,
+    "jimok": 2416,
     "api_filter": 10982
    }
   },
   "2020": {
-   "raw": 238410,
-   "kept": 6992,
-   "masked_jibun": 6992,
+   "raw": 256011,
+   "kept": 7211,
+   "masked_jibun": 7211,
    "skip": {
-    "amount": 222950,
+    "amount": 239800,
     "jip": 2099,
-    "jip_share": 1176,
-    "jip_cancel": 1884,
+    "jip_share": 1293,
+    "jip_cancel": 1974,
     "addr": 48,
     "no_date": 0,
-    "dup": 60,
-    "jimok": 3341,
+    "dup": 206,
+    "jimok": 3520,
     "api_filter": 13212
    }
   },
   "2021": {
-   "raw": 294708,
-   "kept": 9065,
-   "masked_jibun": 9065,
+   "raw": 317724,
+   "kept": 9467,
+   "masked_jibun": 9467,
    "skip": {
-    "amount": 271997,
+    "amount": 294007,
     "jip": 3002,
-    "jip_share": 1996,
-    "jip_cancel": 3805,
+    "jip_share": 2110,
+    "jip_cancel": 3971,
     "addr": 33,
     "no_date": 0,
-    "dup": 85,
-    "jimok": 4807,
+    "dup": 183,
+    "jimok": 5033,
     "api_filter": 9703
    }
   }
