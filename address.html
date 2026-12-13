@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612140010" />
+<link rel="stylesheet" href="styles.css?v=202612140020" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -260,7 +260,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612140010"></script>
+<script src="common.js?v=202612140020"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -1142,17 +1142,20 @@
     } else if (S.tab === "report") {
       DC.$("#ad-map-hint").textContent = "리포트 · 인쇄하거나 PDF로 저장하세요";
       var listDcR = nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40);
-      listDcR.forEach(function (x, i) {
-        if (S.selectedPicks[dealKey(x.deal)]) addNumberedPin(x, i + 1, true);
+      var pinNoR = 0;
+      listDcR.forEach(function (x) {
+        if (S.selectedPicks[dealKey(x.deal)]) { pinNoR++; addNumberedPin(x, pinNoR, true); }
       });
     } else if (S.tab === "dealcheck") {
       var listDc = S.dcCalculated ? nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40) : (S.dcShownList || nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 30));
       var cntPick = selectedPickCount();
       DC.$("#ad-map-hint").textContent = "사례 " + cntPick + "/7개 선택 · 반경 " + S.dcRadiusM + "m";
+      var pinNo = 0;
       listDc.forEach(function (x, i) {
         var isPicked = !!S.selectedPicks[dealKey(x.deal)];
         if (S.dcCalculated && !isPicked) return;
-        addNumberedPin(x, i + 1, isPicked);
+        pinNo++;
+        addNumberedPin(x, S.dcCalculated ? pinNo : i + 1, isPicked);
       });
     }
   }
