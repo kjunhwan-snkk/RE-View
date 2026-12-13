@@ -1094,7 +1094,7 @@
       renderControls();
       $("#vs-title").textContent = S.addr || "필지를 선택하세요";
       $("#vs-sub").textContent = (S.districts.map(function (d) { return d.name; }).join(" · ") || "용도지역 미확인") +
-        " · 대지 " + m2p(S.la) + (S.jimok ? " · " + S.jimok : "");
+        " · 대지 " + m2p(S.la) + (S.jimok ? " · 지목 " + S.jimok : "");
       var floorSlider = $("#vs-floor");
       floorSlider.max = S.params.floors;
       S.floor = Math.min(S.floor, S.params.floors) || 1;
