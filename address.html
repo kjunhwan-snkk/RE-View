@@ -1833,6 +1833,9 @@
     }
   }
 
+  // QA용 진단 훅 (개발 확인용 · 화면에는 영향 없음)
+  window.__ADDR_DEBUG = { S: S, autoPick: autoPick, nearbyForDc: nearbyForDc, dealKey: dealKey, selectedCount: selectedPickCount };
+
   DC.$$(".ad-tab").forEach(function (btn) {
     btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
   });
