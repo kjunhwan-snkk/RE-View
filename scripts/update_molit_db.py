@@ -2,6 +2,8 @@
 """
 Daily MOLIT (국토교통부 실거래가 OpenAPI) updater for 수도권 10억+ 비집합·비지분 상업업무용/토지 매매 DB.
 Reads DATA_GO_KR_API_KEY from environment (via Pickle vault).
+
+중복 판정: PNU | 계약일 | 금액 | 대지면적 (연면적은 키에서 제외, 들어온 값 중 최댓값으로 합침)
 """
 import argparse
 import datetime
@@ -407,9 +409,15 @@ def main():
             # Also handle spaces in 읍면리
             dong_lookup[(sg, d_name.replace(" ", ""))] = d_code
 
+    # 동일 거래 판정 키: PNU | 계약일 | 금액 | 대지면적
+    # (연면적은 키에서 뺀다 — 같은 거래가 연면적만 다르게 두 번 들어오는 것을 막고, 연면적은 최댓값으로 합친다)
+    def dedupe_key(pnu: str, dong_code: str, jibun: str, deal_date: str, amt: int, la: float) -> tuple:
+        pid = pnu or f"{dong_code}|{jibun or ''}"
+        return (pid, deal_date, int(amt or 0), round(float(la or 0), 1))
+
     # Load existing deals by year
     deals_by_year: dict[int, list] = {}
-    seen_keys = set()
+    seen_index: dict[tuple, tuple[int, int]] = {}
     for yr in meta["years"]:
         p_file = os.path.join(DATA_DIR, f"deals_{yr}.json")
         if os.path.exists(p_file):
@@ -418,8 +426,8 @@ def main():
         else:
             arr = []
         deals_by_year[yr] = arr
-        for r in arr:
-            seen_keys.add((r[0], r[2], r[3], r[7]))
+        for idx, r in enumerate(arr):
+            seen_index[dedupe_key(r[1], r[0], r[2], r[3], r[7], r[8])] = (yr, idx)
 
     added = []
     errors = 0
@@ -459,11 +467,7 @@ def main():
                     dy = int(it.get("dealDay") or 1)
                     deal_date = f"{yr:04d}-{mo:02d}-{dy:02d}"
 
-                    dedup_key = (dong_code, jibun, deal_date, amt)
-                    if dedup_key in seen_keys:
-                        continue
-                    seen_keys.add(dedup_key)
-
+                    # 면적을 먼저 확정한 뒤 중복 판정 (키에 대지면적이 들어간다)
                     if kind == "nrg":
                         k = "일반건물"
                         u = it.get("buildingUse", "")
@@ -481,8 +485,20 @@ def main():
 
                     dt = it.get("dealingGbn", "")
                     bg = it.get("buyerGbn", "")
+
+                    dk = dedupe_key(pnu, dong_code, jibun, deal_date, amt, la)
+                    prev = seen_index.get(dk)
+                    if prev is not None:
+                        # 이미 있는 거래: 연면적만 더 크면 합치고, 새 행은 넣지 않는다
+                        pyr, pidx = prev
+                        prev_rec = deals_by_year[pyr][pidx]
+                        if ba and (not prev_rec[9] or ba > prev_rec[9]):
+                            prev_rec[9] = ba
+                        continue
+
                     rec = [dong_code, pnu, jibun, deal_date, k, u, yb, amt, la, ba, dt, bg]
                     deals_by_year.setdefault(yr, []).append(rec)
+                    seen_index[dk] = (yr, len(deals_by_year[yr]) - 1)
                     added.append(rec)
 
     resolve_stats = None
@@ -507,6 +523,7 @@ def main():
 
         meta["years"] = sorted(meta["years"])
         meta["totalDeals"] = sum(len(v) for v in deals_by_year.values())
+        meta["meta"]["n"] = meta["totalDeals"]
         all_dates = [r[3] for arr in deals_by_year.values() for r in arr]
         max_date = max(all_dates) if all_dates else "2026-11-30"
         meta["meta"]["period"] = f"2022-01 ~ {max_date[:7]}"

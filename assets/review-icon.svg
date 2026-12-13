@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="알이뷰 REview 심볼">
+  <defs>
+    <mask id="review-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
+      <rect x="0" y="0" width="240" height="240" fill="#000"/>
+      <path d="M48 44 L104 18 L104 222 L48 222 Z" fill="#fff"/>
+      <path d="M124 74 L182 104 L182 222 L124 222 Z" fill="#fff"/>
+      <path d="M10 200 C 90 196 160 150 219 58" fill="none" stroke="#000" stroke-width="22" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <!-- 트윈 사선 타워 (커브 자리를 비워 낸다) -->
+  <g mask="url(#review-gap)">
+    <path d="M48 44 L104 18 L104 222 L48 222 Z" fill="#0f271e"/>
+    <path d="M124 74 L182 104 L182 222 L124 222 Z" fill="#0f271e"/>
+  </g>
+  <!-- 상승 커브 -->
+  <path d="M10 200 C 90 196 160 150 219 58" fill="none" stroke="#b8652a" stroke-width="12.5" stroke-linecap="round"/>
+</svg>

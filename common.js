@@ -390,13 +390,20 @@
         yearArrays.forEach(function (arr) {
           for (var i = 0; i < arr.length; i++) {
             var r = arr[i];
-            // 동일 거래 중복 행 제거 (PNU·계약일·금액·면적 기준) — 색인 전에 걸러 통계 이중집계 방지
-            var dk = r[1] + "|" + r[3] + "|" + r[7] + "|" + r[8] + "|" + r[9];
-            if (seenR[dk]) continue;
-            seenR[dk] = 1;
+            // 동일 거래 중복 행 제거 (PNU·계약일·금액·대지면적 기준)
+            // 연면적은 키에서 빼고, 같은 거래가 면적만 다르게 두 번 있으면 큰 연면적으로 합친다.
+            var dk = (r[1] || (r[0] + "|" + r[2])) + "|" + r[3] + "|" + r[7] + "|" + (r[8] || 0);
+            var prev = seenR[dk];
+            if (prev) {
+              if (r[9] && (!prev.ba || r[9] > prev.ba)) {
+                prev.ba = r[9];
+                prev.bppp = prev.la > 0 ? prev.p / (prev.ba / PY) : 0;
+              }
+              continue;
+            }
             // index=true → bySgg / byDong / byPnu 색인 생성 (통계 탭·상세 모달 이력에 필요)
             var deal = toDeal(r, true);
-            if (deal) all.push(deal);
+            if (deal) { all.push(deal); seenR[dk] = deal; }
           }
         });
         all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
@@ -476,7 +483,7 @@
     return { lat: d.lat + dx, lng: d.lng + dy, exact: false };
   };
 
-  // Global Nav Render (실거래 분석 브랜드 · 한글 메뉴)
+  // Global Nav Render (알이뷰 REview 브랜드 · 한글 메뉴)
   DC.renderNav = function (active, extraAddr) {
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
@@ -491,16 +498,11 @@
     nav.className = "dc-nav";
     nav.innerHTML =
       '<div class="dc-nav-left">' +
-        '<a class="dc-logo" href="index.html" style="flex-direction:row;align-items:center;gap:8px">' +
-          '<svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-            '<rect width="32" height="32" rx="9" fill="#112b23"/>' +
-            '<path d="M8 23V14.5L13 11V23H8Z" fill="#7ec9a2"/>' +
-            '<path d="M14.5 23V8.5L20.5 6.5V23H14.5Z" fill="#006839"/>' +
-            '<path d="M22 23V13L25.5 14.5V23H22Z" fill="#cce3d6"/>' +
-            '<path d="M7 24.5H26" stroke="#cce3d6" stroke-width="1.6" stroke-linecap="round"/>' +
-          '</svg>' +
-          '<span style="display:flex;flex-direction:column;justify-content:center;line-height:1">' +
-            '<span class="dc-logo-title">실거래 분석</span>' +
+        '<a class="dc-logo" href="index.html" aria-label="알이뷰 REview 홈">' +
+          '<img class="dc-logo-ico" src="assets/review-icon.svg" alt="" width="30" height="30" />' +
+          '<span class="dc-logo-text">' +
+            '<span class="dc-logo-title">RE<span class="dc-logo-light">view</span></span>' +
+            '<span class="dc-logo-sub">알이뷰</span>' +
           '</span>' +
         '</a>' +
         '<div class="dc-menu">' +
@@ -575,8 +577,9 @@
   DC.renderDealCard = function (d, opts) {
     opts = opts || {};
     var b = kindBadge(d.k);
-    var distHtml = opts.dist != null ? '<span class="dc-chip gray">' + Math.round(opts.dist) + 'm</span>' : '';
+    var distHtml = opts.dist != null ? '<span class="dc-chip gray">' + (opts.approx ? '약 ' : '') + Math.round(opts.dist) + 'm</span>' : '';
     var numBadge = opts.num != null ? '<span class="deal-num-badge">' + opts.num + '</span>' : '';
+    var maskedJibun = String(d.j || "").indexOf("*") >= 0;
     return '<article class="deal-card ' + (opts.active ? 'active' : '') + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '">' +
       '<div class="deal-card-top">' +
         '<div class="deal-card-title-wrap">' +
@@ -591,6 +594,7 @@
       '</div>' +
       '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">' +
         '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
+        (maskedJibun ? '<span class="dc-chip" style="background:#fdf7ea;color:#7a5a17">지번 비공개</span>' : '') +
         (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
         (d.u ? '<span class="dc-chip gray">' + esc(d.u) + '</span>' : '') +
       '</div>' +
@@ -664,10 +668,12 @@
     return set;
   };
 
-  DC.formatYearLabel = function (set) {
-    var ys = DC.ALL_YEARS.filter(function (y) { return !!set[y]; });
+  DC.formatYearLabel = function (set, minYear) {
+    var floor = minYear || 2006;
+    var ys = DC.ALL_YEARS.filter(function (y) { return y >= floor && !!set[y]; });
     if (!ys.length) return "연도 선택";
-    if (ys.length === DC.ALL_YEARS.length) return "전체 (2006~" + DC.ALL_YEARS[0] + ")";
+    var allCount = DC.ALL_YEARS.filter(function (y) { return y >= floor; }).length;
+    if (ys.length === allCount) return floor > 2006 ? (floor + "~" + DC.ALL_YEARS[0]) : ("전체 (2006~" + DC.ALL_YEARS[0] + ")");
     if (ys.length === 1) return ys[0] + "년";
     var minY = ys[ys.length - 1], maxY = ys[0];
     var contiguous = (maxY - minY + 1) === ys.length;
@@ -678,11 +684,17 @@
 
   DC.mountYearFilter = function (btnEl, opts) {
     if (!btnEl) return null;
-    var selected = Object.assign({}, opts.selected || DC.makeYearSet(1));
+    var minYear = opts.minYear || 2006;
+    var years = DC.ALL_YEARS.filter(function (y) { return y >= minYear; });
+    var selected = {};
+    Object.keys(opts.selected || {}).forEach(function (k) {
+      if (Number(k) >= minYear && opts.selected[k]) selected[Number(k)] = true;
+    });
+    if (!Object.keys(selected).length) selected[DC.ALL_YEARS[0]] = true;
     var popEl = null;
 
     function updateBtn() {
-      btnEl.textContent = (opts.prefix || "") + DC.formatYearLabel(selected);
+      btnEl.textContent = (opts.prefix || "") + DC.formatYearLabel(selected, minYear);
     }
     updateBtn();
 
@@ -703,15 +715,15 @@
       popEl.className = "dc-yr-pop";
 
       function renderPop() {
-        var cnt = DC.ALL_YEARS.filter(function (y) { return !!draft[y]; }).length;
+        var cnt = years.filter(function (y) { return !!draft[y]; }).length;
         popEl.innerHTML =
           '<div class="dc-yr-pop-head">' +
-            '<strong>거래연도 선택 (2006~' + DC.ALL_YEARS[0] + ')</strong>' +
+            '<strong>거래연도 선택 (' + years[years.length - 1] + '~' + years[0] + ')</strong>' +
             '<button type="button" class="dc-modal-close" id="dc-yr-x" style="width:26px;height:26px;font-size:15px">×</button>' +
           '</div>' +
           '<div class="dc-yr-pop-hint">연도를 클릭해 선택·해제하거나, 더블클릭으로 해당 연도만 바로 봅니다.</div>' +
           '<div class="dc-yr-presets">' +
-            '<button type="button" class="dc-yr-preset" data-p="all">전체(2006~)</button>' +
+            '<button type="button" class="dc-yr-preset" data-p="all">전체(' + years[years.length - 1] + '~)</button>' +
             '<button type="button" class="dc-yr-preset" data-p="1">최근 1년</button>' +
             '<button type="button" class="dc-yr-preset" data-p="2">2년</button>' +
             '<button type="button" class="dc-yr-preset" data-p="3">3년</button>' +
@@ -719,10 +731,13 @@
             '<button type="button" class="dc-yr-preset" data-p="none">해제</button>' +
           '</div>' +
           '<div class="dc-yr-grid">' +
-            DC.ALL_YEARS.map(function (y) {
+            years.map(function (y) {
               return '<button type="button" class="dc-yr-chip' + (draft[y] ? ' on' : '') + '" data-y="' + y + '">' + y + '</button>';
             }).join("") +
           '</div>' +
+          (opts.moreLink
+            ? '<a class="dc-yr-more" href="' + opts.moreLink.href + '" style="display:block;margin:8px 0 2px;padding:7px 9px;border-radius:8px;background:#f2f8f4;border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--brand-blue);text-decoration:none">' + opts.moreLink.label + '</a>'
+            : '') +
           '<div class="dc-yr-foot">' +
             '<span class="dc-yr-foot-cnt num">' + cnt + '개 연도 선택됨</span>' +
             '<div style="display:flex;gap:6px">' +
@@ -734,9 +749,10 @@
         $("#dc-yr-x", popEl).onclick = closePop;
         $("#dc-yr-cancel", popEl).onclick = closePop;
         $("#dc-yr-apply", popEl).onclick = function () {
-          var any = DC.ALL_YEARS.some(function (y) { return !!draft[y]; });
+          var any = years.some(function (y) { return !!draft[y]; });
           if (!any) { draft[DC.ALL_YEARS[0]] = true; }
-          selected = Object.assign({}, draft);
+          selected = {};
+          years.forEach(function (y) { if (draft[y]) selected[y] = true; });
           updateBtn();
           closePop();
           if (opts.onApply) opts.onApply(Object.assign({}, selected));
@@ -744,7 +760,11 @@
         $$(".dc-yr-preset", popEl).forEach(function (b) {
           b.onclick = function () {
             var p = b.getAttribute("data-p");
-            draft = p === "none" ? {} : DC.makeYearSet(p);
+            draft = {};
+            if (p !== "none") {
+              var n = p === "all" ? years.length : (parseInt(p, 10) || 1);
+              years.slice(0, n).forEach(function (y) { draft[y] = true; });
+            }
             renderPop();
           };
         });
@@ -786,6 +806,102 @@
       setSelected: function (newSet) { selected = Object.assign({}, newSet); updateBtn(); },
       getSelected: function () { return Object.assign({}, selected); }
     };
+  };
+
+  // VWorld 필지 검색 — 결과 상태를 구분해 돌려준다 (ok | notfound | error)
+  // 주소 검색이 진짜 필지인지 확인하는 관문으로 쓰인다.
+  DC.vworldParcelLookup = function (addr, cb) {
+    var a = String(addr || "").trim();
+    if (!a || !/\d/.test(a)) { cb({ status: "notfound" }); return; }
+    var url = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326" +
+      "&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" +
+      encodeURIComponent(VW_KEY) + "&query=" + encodeURIComponent(a);
+    var cbName = "_dcvl_" + Math.random().toString(36).slice(2);
+    var sc = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return; done = true; cleanup(); cb({ status: "error", reason: "timeout" });
+    }, 5000);
+    function cleanup() {
+      clearTimeout(timer);
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+    window[cbName] = function (r) {
+      if (done) return; done = true; cleanup();
+      var resp = r && r.response;
+      if (!resp) { cb({ status: "error", reason: "empty" }); return; }
+      var it = resp.status === "OK" && resp.result && resp.result.items && resp.result.items[0];
+      if (!it || !it.point) { cb({ status: "notfound" }); return; }
+      cb({
+        status: "ok",
+        lat: parseFloat(it.point.y),
+        lng: parseFloat(it.point.x),
+        pnu: it.id || "",
+        parcel: (it.address && it.address.parcel) || ""
+      });
+    };
+    sc.onerror = function () {
+      if (done) return; done = true; cleanup(); cb({ status: "error", reason: "network" });
+    };
+    sc.src = url + "&callback=" + cbName;
+    (document.head || document.body).appendChild(sc);
+  };
+
+  // 도로명 주소 → 좌표 (지번 검색이 안 될 때 보조)
+  DC.vworldRoadLookup = function (addr, cb) {
+    var a = String(addr || "").trim();
+    var url = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326" +
+      "&size=1&page=1&type=address&category=road&format=json&errorFormat=json&key=" +
+      encodeURIComponent(VW_KEY) + "&query=" + encodeURIComponent(a);
+    var cbName = "_dcvr_" + Math.random().toString(36).slice(2);
+    var sc = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; cleanup(); cb({ status: "error" }); } }, 5000);
+    function cleanup() {
+      clearTimeout(timer);
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+    window[cbName] = function (r) {
+      if (done) return; done = true; cleanup();
+      var resp = r && r.response;
+      if (!resp) { cb({ status: "error" }); return; }
+      var it = resp.status === "OK" && resp.result && resp.result.items && resp.result.items[0];
+      if (!it || !it.point) { cb({ status: "notfound" }); return; }
+      cb({ status: "ok", lat: parseFloat(it.point.y), lng: parseFloat(it.point.x) });
+    };
+    sc.onerror = function () { if (!done) { done = true; cleanup(); cb({ status: "error" }); } };
+    sc.src = url + "&callback=" + cbName;
+    (document.head || document.body).appendChild(sc);
+  };
+
+  // 좌표가 놓인 필지(PNU·지번 주소) 조회
+  DC.vworldPointParcel = function (lat, lng, cb) {
+    var domain = location.hostname || "kjunhwan-snkk.github.io";
+    var url = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&key=" +
+      encodeURIComponent(VW_KEY) + "&domain=" + encodeURIComponent(domain) +
+      "&geomFilter=POINT(" + encodeURIComponent(lng + " " + lat) + ")&format=json&size=1&page=1";
+    var cbName = "_dcpp_" + Math.random().toString(36).slice(2);
+    var sc = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; cleanup(); cb(null); } }, 5000);
+    function cleanup() {
+      clearTimeout(timer);
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+    window[cbName] = function (r) {
+      if (done) return; done = true; cleanup();
+      var feat = r && r.response && r.response.result && r.response.result.featureCollection &&
+        r.response.result.featureCollection.features && r.response.result.featureCollection.features[0];
+      var props = feat && feat.properties;
+      if (!props) { cb(null); return; }
+      cb({ pnu: props.pnu || "", addr: props.addr || "" });
+    };
+    sc.onerror = function () { if (!done) { done = true; cleanup(); cb(null); } };
+    sc.src = url + "&callback=" + cbName;
+    (document.head || document.body).appendChild(sc);
   };
 
   // VWorld 필지 좌표 단일 조회 — 주소페이지와 규모검토가 같은 필지 좌표를 쓰도록 통일

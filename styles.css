@@ -84,15 +84,19 @@ button, input, select { font-family: inherit; }
 }
 .dc-nav-left { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1; }
 .dc-logo {
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: row; align-items: center; gap: 7px;
   line-height: 1; flex-shrink: 0;
 }
+.dc-logo-ico { width: 30px; height: 30px; flex-shrink: 0; display: block; }
+.dc-logo-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .dc-logo-title {
-  font-size: 15.5px; font-weight: 800; letter-spacing: -0.04em; color: var(--brand-navy);
-  display: flex; align-items: center; gap: 5px;
+  font-size: 17px; font-weight: 800; letter-spacing: -0.035em; color: #0f271e;
+  display: flex; align-items: baseline; white-space: nowrap; line-height: 1;
 }
+.dc-logo-light { font-weight: 300; letter-spacing: -0.02em; }
 .dc-logo-sub {
-  font-size: 9.5px; font-weight: 300; color: var(--muted); margin-top: 2px; letter-spacing: -0.01em;
+  font-size: 9.5px; font-weight: 500; color: var(--muted); margin-top: 3px; letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 .dc-menu { display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .dc-menu::-webkit-scrollbar { display: none; }
@@ -126,7 +130,8 @@ button, input, select { font-family: inherit; }
 @media (max-width: 640px) {
   .dc-nav { padding: 0 8px; }
   .dc-nav-left { gap: 4px; }
-  .dc-logo-title { font-size: 12.5px; }
+  .dc-logo-ico { width: 24px; height: 24px; }
+  .dc-logo-title { font-size: 14px; }
   .dc-logo-sub { display: none; }
   .dc-menu { gap: 1px; }
   .dc-menu a { padding: 0 5px; font-size: 11px; height: 28px; }
@@ -280,6 +285,7 @@ button, input, select { font-family: inherit; }
 .dc-sgg-bubble span { font-size: 10.5px; font-weight: 800; color: #cce3d6; margin-top: 1px; }
 
 .dc-pill-pin {
+  position: relative;
   display: inline-flex; align-items: center; gap: 5px;
   background: #ffffff;
   border: 1.5px solid var(--brand-navy);
@@ -303,6 +309,12 @@ button, input, select { font-family: inherit; }
 .dc-pill-badge.land { background: #92400e; }
 .dc-pill-badge.wh { background: #1e5c45; }
 .dc-pill-badge.num { background: var(--brand-blue); }
+.dc-pin-approx {
+  position: absolute; top: -7px; right: -6px;
+  background: #fdf7ea; color: #7a5a17; border: 1px solid #e6cf9d;
+  font-size: 8.5px; font-weight: 800; line-height: 1; padding: 2px 3px; border-radius: 5px;
+  pointer-events: none;
+}
 
 .dc-target-pin {
   width: 28px; height: 28px; border-radius: 50% 50% 50% 0;
@@ -431,6 +443,10 @@ button, input, select { font-family: inherit; }
   display: flex; align-items: center; justify-content: space-between;
 }
 .rep-page-break { margin-top: 16px; }
+.rep-brand { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 800; color: #0f271e; letter-spacing: -0.02em; }
+.rep-brand img { display: block; }
+.rep-brand b { font-weight: 300; letter-spacing: -0.01em; }
+.rep-brand .rep-brand-ko { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0; padding-left: 3px; }
 
 @media print {
   @page { size: A4 portrait; margin: 12mm; }
@@ -440,9 +456,19 @@ button, input, select { font-family: inherit; }
   .ad-shell { display: block !important; height: auto !important; }
   .ad-panel { width: 100% !important; height: auto !important; border: none !important; overflow: visible !important; }
   .ad-body { padding: 0 !important; overflow: visible !important; }
-  .rep-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; }
+  .rep-sheet { border: none !important; box-shadow: none !important; padding: 0 !important; font-size: 10.5px !important; }
   .rep-page-break { break-before: page; page-break-before: always; margin-top: 0 !important; }
   .rep-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  /* 2장에 담기게 인쇄 여백·표 높이를 줄인다 (3장짜리 빈 페이지 방지) */
+  .rep-hero { padding: 10px 12px !important; margin-bottom: 8px !important; }
+  .rep-kpi-4 { margin: 8px 0 !important; gap: 6px !important; }
+  .rep-sec-title { margin: 9px 0 5px !important; padding-bottom: 4px !important; }
+  .rep-tbl { width: 100% !important; table-layout: fixed; }
+  .rep-tbl td, .rep-tbl th { padding: 3px 4px !important; font-size: 9.6px !important; line-height: 1.35 !important; }
+  .rep-tbl-scroll { overflow: visible !important; }
+  .rep-callout { margin: 6px 0 !important; padding: 6px 9px !important; font-size: 10px !important; }
+  .rep-loc-grid { margin-bottom: 4px !important; }
+  .rep-mini-map { height: 130px !important; }
 }
 
 /* ========== ValueMap-style Year Filter Popover ========== */
@@ -491,3 +517,11 @@ button, input, select { font-family: inherit; }
 }
 .dc-yr-foot-cnt { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 
+
+/* 실거래 목록 더 보기 안내 */
+.tx-more-box {
+  margin: 6px 0 14px; padding: 12px; border: 1px dashed var(--line);
+  border-radius: 11px; background: var(--paper); text-align: center;
+  font-size: 11.5px; color: var(--muted); line-height: 1.5;
+}
+.tx-more-box .dc-btn { margin-top: 8px; height: 32px; padding: 0 14px; font-size: 12px; }

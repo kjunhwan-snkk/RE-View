@@ -550,6 +550,9 @@
       S.ready = true;
       setStatus("");
       S.applied = JSON.parse(JSON.stringify(S.params));
+      S.hrefAddr = S.addr;
+      updatePriceLink();
+      DC.renderNav("volume", S.addr);
       renderAll(true);
     }).catch(function (e) {
       // 주소 미검색 / 필지 미확인 / 네트워크·API 일시 오류를 구분해 안내
@@ -564,6 +567,18 @@
         try { console.warn("[volume] VWorld 오류:", e); } catch (err) {}
       }
     });
+  }
+
+  function updatePriceLink() {
+    var a = $("#vs-price-link");
+    if (!a) return;
+    if (S.addr) {
+      a.href = "address.html?address=" + encodeURIComponent(S.addr) + "&tab=dealcheck";
+      a.textContent = "이 필지 가격검토 →";
+    } else {
+      a.href = "address.html?tab=dealcheck";
+      a.textContent = "가격검토 →";
+    }
   }
 
   function loadDistricts() {
@@ -656,7 +671,7 @@
       if (!S.params || S.paramsAddr !== S.addr) { S.params = defaultParams(); S.paramsAddr = S.addr; }
       S.ready = true;
       renderAll(true);
-      setStatus("필지 구성을 반영했습니다. 구성 필지 " + checkedParcels().length + "개 · 공부 대지 " + m2p(S.la), "ok");
+      setStatus("필지 구성을 반영했습니다. 구성 필지 " + checkedParcels().length + "개 · 대장상 대지 " + m2p(S.la), "ok");
     });
   }
   function addParcel(addr) {
@@ -1197,8 +1212,8 @@
     var cs = checkedParcels();
     var rows = [
       ["지번", esc(S.addr || "-")],
-      ["PNU", esc(S.pnu)],
-      ["공부 대지면적", m2p(S.la)],
+      ["PNU (필지 고유번호)", esc(S.pnu)],
+      ["공부 대지면적 (대장상 면적)", m2p(S.la)],
       ["지목", esc(S.jimok || "-")],
       ["개별공시지가", S.jiga ? n0(S.jiga) + "원/㎡" + (S.jigaYear ? " (" + S.jigaYear + ")" : "") : "-"],
       ["공시지가 기준 평가액", S.jiga ? eok(S.jiga * S.la / 10000) : "-"],
@@ -1219,7 +1234,7 @@
 
     box.innerHTML =
       '<div class="vs-parcel-box">' +
-        '<div class="vs-parcel-head"><b>선택한 토지</b><span>' + cs.length + '필지 · 공부 ' + m2p(S.la) + '</span></div>' +
+        '<div class="vs-parcel-head"><b>선택한 토지</b><span>' + cs.length + '필지 · 대장상 ' + m2p(S.la) + '</span></div>' +
         '<div class="vs-row" style="margin-bottom:7px">' +
           '<button type="button" class="dc-btn" id="vs-parcel-add" style="height:30px;font-size:11px;padding:0 6px">＋ 필지 추가</button>' +
           '<button type="button" class="dc-btn" id="vs-parcel-auto" style="height:30px;font-size:11px;padding:0 6px">자동 구성 복원</button>' +
@@ -1240,9 +1255,9 @@
         return '<div class="vs-def"><dt>' + r[0] + '</dt><dd class="' + (i === 1 ? "sm" : "") + '">' + r[1] + '</dd></div>';
       }).join("") +
       '<div class="vs-def"><dt>지구단위계획</dt><dd>' + (dguInside().length ? '포함 · ' + esc(dguInside().map(function (d) { return d.name; }).join(", ")) : (dguNear() ? '접함(경계 인접)' : '해당 없음')) + '</dd></div>' +
-      '<div class="vs-def"><dt>지단 기준 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
-      '<div class="vs-def"><dt>지단 허용 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
-      '<div class="vs-def"><dt>지단 상한 용적률</dt><dd>' + (S.dgu.length ? "법정용적률의 2배 이하" : ' 해당 없음') + '</dd></div>' +
+      '<div class="vs-def"><dt>지구단위계획(지단) 기준 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
+      '<div class="vs-def"><dt>지구단위계획(지단) 허용 용적률</dt><dd>' + (S.dgu.length ? "확인 필요(직접입력)" : ' 해당 없음') + '</dd></div>' +
+      '<div class="vs-def"><dt>지구단위계획(지단) 상한 용적률</dt><dd>' + (S.dgu.length ? "법정용적률의 2배 이하" : ' 해당 없음') + '</dd></div>' +
       (S.dgu.length ? '<div class="vs-dgu-line"><b>지구단위계획 적용 범위 확인</b><span>' + esc(dguInside().map(function (d) { return d.name; }).join(", ")) + ' 포함/접함 여부에 따라 건폐율·용적률·높이 기준이 달라집니다. [법규] 탭의 ‘지구단위 직접입력’에서 기준·허용·상한을 넣어 비교하세요.</span></div>' : '') +
       '<div class="vs-sec-title">용도지역 · 편입 면적</div>' + zoneHtml +
       (S.districtApprox ? '<p class="vs-note">용도지역별 면적 배분을 확인하지 못해 전체 대지를 대표 용도지역으로 계산했습니다.</p>' :
@@ -1543,18 +1558,13 @@
         '</select></div>' +
       '<button type="button" class="dc-btn dc-btn-navy" id="vs-ext-gen" style="width:100%;height:42px;font-size:13.5px;font-weight:800;margin-top:2px">AI 외관 생성 · 1장</button>' +
       '<div class="vs-ctl-hint" id="vs-ext-hint" style="margin-top:6px">버튼을 누르면 현재 매스에 맞춘 AI 외관 참고 이미지를 만들어 3D 매스와 함께 보여줍니다. 별도 키 입력 없이 바로 생성됩니다.</div>' +
-      '<details class="vs-detail vs-noprint" style="margin-top:10px"><summary>고급 · 3D 재질 미리보기 · 프롬프트 · API 키</summary>' +
-        '<div class="vs-ctl-hint" style="margin:6px 0">기본은 무료 AI(Pollinations)로 생성하며 45초에 1장입니다. OpenAI 키를 저장하면 키가 우선 사용됩니다.</div>' +
-        '<input id="in-openai-key" type="password" class="vs-bigsel" placeholder="' + (hasKey ? '저장된 키 있음 (변경 시 입력)' : 'OpenAI 키 sk-... (선택)') + '" autocomplete="off" />' +
-        '<div class="vs-row" style="margin-top:6px">' +
-          '<button type="button" class="dc-btn" id="vs-ext-savekey" style="height:30px;font-size:11px">키 저장</button>' +
-          '<button type="button" class="dc-btn" id="vs-ext-delkey" style="height:30px;font-size:11px">키 삭제</button>' +
-        '</div>' +
+      '<details class="vs-detail vs-noprint" style="margin-top:10px"><summary>고급 · 3D 재질 미리보기 · 프롬프트</summary>' +
+        '<div class="vs-ctl-hint" style="margin:6px 0">외관 이미지는 현재 매스·재료·색감 조건으로 만들어집니다. 1장에 45초 안팎이 걸립니다.</div>' +
         '<div class="vs-row" style="margin-top:8px">' +
           '<button type="button" class="dc-btn" id="vs-ext-preview" style="height:32px;font-size:11.5px">3D 재질 미리보기</button>' +
           '<button type="button" class="dc-btn" id="vs-ext-copy" style="height:32px;font-size:11.5px">프롬프트 복사</button>' +
         '</div>' +
-        '<div class="vs-ctl-hint" style="margin-top:6px">키는 이 브라우저(localStorage)에만 저장되며 서버로 전송되지 않습니다. gpt-image-1 · 1024×1024 1장 약 $0.03.</div>' +
+        '<div class="vs-ctl-hint" style="margin-top:6px">이미지는 참고용이며 실제 설계·인허가 결과와 다를 수 있습니다.</div>' +
       '</details>';
     bindExtControls();
     bindControls();
@@ -2553,19 +2563,51 @@
     var box = $("#vs-print-summary");
     if (!M || !box) return;
     var B = bizCalc();
+    var areaTbl = $("#vs-area-table") ? $("#vs-area-table").querySelector("table") : null;
+    var bizTbl = $("#vs-biz-table") ? $("#vs-biz-table").querySelector("table") : null;
+    var svgEl = $("#vs-svg");
+    var planHtml = "";
+    if (svgEl) {
+      var clone = svgEl.cloneNode(true);
+      clone.removeAttribute("style");
+      clone.setAttribute("width", "100%");
+      clone.setAttribute("height", "auto");
+      clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
+      clone.style.maxHeight = "88mm";
+      planHtml = '<div class="vs-print-plan">' + clone.outerHTML + '</div>';
+    }
+    var bizKpis = B ? [[ "총사업비", eok(B.total) ], [ "필요 자기자금", eok(B.self) ], [ "예상 사업이익", B.profit == null ? "미산정" : eok(B.profit) ]] : [];
     box.innerHTML =
-      '<h2 style="font-size:18px;margin-bottom:4px">규모검토 요약</h2>' +
-      '<p style="font-size:11px;color:#555;margin-bottom:10px">' + esc(S.addr) + ' · ' + new Date().toLocaleDateString("ko-KR") + '</p>' +
-      '<table class="vs-table"><tbody>' +
-      [["대지면적", m2p(M.A)], ["용도지역", S.districts.map(function (d) { return d.name + " " + n0(pyeong(d.area)) + "평"; }).join(" / ")],
-       ["계획 용도", profileOf().label + " (" + esc(basisLabel()) + " 기준)"],
-       ["건축면적", m2p(M.foot)], ["연면적", m2p(M.total)], ["용적률", n2(M.far) + "% (상한 " + n2(M.farLimit) + "%)"],
-       ["건폐율", n2(M.bcr) + "% (상한 " + n2(M.bcrLimit) + "%)"], ["규모", "지상 " + S.params.floors + "층 / 지하 " + S.params.basement + "층"],
-       ["높이", n1(M.hTop) + "m"], ["주차", "계획 " + M.planTotal + "대 / 필요 " + M.need + "대"],
-       ["총사업비", eok(B.total)], ["예상 사업이익", B.profit == null ? "미산정" : eok(B.profit)]]
+      '<div class="vs-print-head">' +
+        '<div class="vs-print-brand"><img src="assets/review-icon.svg" alt="" /> <b>RE<span>view</span></b> <em>알이뷰</em></div>' +
+        '<h2>규모검토 요약</h2>' +
+        '<p class="vs-print-sub">' + esc(S.addr) + ' · ' + new Date().toLocaleDateString("ko-KR") + '</p>' +
+      '</div>' +
+      '<table class="vs-table vs-print-tbl"><tbody>' +
+      [[ "대지면적", m2p(M.A)], [ "용도지역", S.districts.map(function (d) { return d.name + " " + n0(pyeong(d.area)) + "평"; }).join(" / ")],
+       [ "계획 용도", profileOf().label + " (" + esc(basisLabel()) + " 기준)"],
+       [ "건축면적", m2p(M.foot)], [ "연면적", m2p(M.total)], [ "용적률", n2(M.far) + "% (상한 " + n2(M.farLimit) + "%)"],
+       [ "건폐율", n2(M.bcr) + "% (상한 " + n2(M.bcrLimit) + "%)"], [ "규모", "지상 " + S.params.floors + "층 / 지하 " + S.params.basement + "층"],
+       [ "높이", n1(M.hTop) + "m"], [ "주차", "계획 " + M.planTotal + "대 / 필요 " + M.need + "대"],
+       [ "총사업비", eok(B.total)], [ "예상 사업이익", B.profit == null ? "미산정" : eok(B.profit)]]
       .map(function (r) { return '<tr><th style="text-align:left;width:120px">' + r[0] + '</th><td style="text-align:left">' + r[1] + '</td></tr>'; }).join("") +
       '</tbody></table>' +
-      '<p style="font-size:10px;color:#666;margin-top:8px">본 검토는 공개 데이터와 입력 조건에 따른 개략 검토이며, 인허가 가능성·설계 적정성을 확정하지 않습니다.</p>';
+      (planHtml
+        ? '<div class="vs-print-sec vs-print-break"><h3>2D 배치도</h3>' + planHtml +
+          '<p class="vs-print-note">대지 경계·건축 바닥·코어 위치를 1층 기준으로 표시했습니다.</p></div>'
+        : '') +
+      (areaTbl
+        ? '<div class="vs-print-sec"><h3>층별 면적표</h3><div class="vs-print-tbl-wrap">' + areaTbl.outerHTML +
+          '<p class="vs-print-note">면적은 ㎡ 기준입니다. 전용 + 층공용 + 주차·설비 = 층전체.</p></div></div>'
+        : '') +
+      (bizTbl
+        ? '<div class="vs-print-sec vs-print-break"><h3>간단 사업수지</h3>' +
+          '<div class="vs-print-kpis">' + bizKpis.map(function (k) { return '<div><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join("") + '</div>' +
+          '<div class="vs-print-tbl-wrap">' + bizTbl.outerHTML + '</div>' +
+          (B ? '<p class="vs-print-note">손익분기 매각가 ' + eok(B.bep) + ' · 총투자 대비 수익률 ' + (B.roi == null ? "미산정" : n1(B.roi) + "%") + ' · 자기자본 수익률 ' + (B.roe == null ? "미산정" : n1(B.roe) + "%") + '</p>' : '') +
+          '</div>'
+        : '') +
+      '<p class="vs-print-note" style="margin-top:8px">본 검토는 공개 데이터와 입력 조건에 따른 개략 검토이며, 인허가 가능성·설계 적정성을 확정하지 않습니다. · 알이뷰 REview</p>';
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -2650,6 +2692,8 @@
       setStatus("조건을 적용했습니다. 지상 " + S.params.floors + "층 · 용적률 " + n2(S.M.far) + "%", "ok");
     });
     bindBiz();
+    var loadTop = $("#vs-load-top");
+    if (loadTop) loadTop.addEventListener("click", function () { openLoadModal(); });
 
     // 하단 도구 바 (저장·불러오기·PDF·브리핑 영상·토지·3D·조건·면적표·수지표)
     $$("#vs-bottombar button").forEach(function (b) {
@@ -2981,7 +3025,7 @@
     var mode = opts.mode || "free";
     var mat = (S.ext && S.ext.mat) || "석재";
     var tone = (S.ext && S.ext.color) || "짙은 색감";
-    var srcLabel = mode === "openai" ? "OpenAI gpt-image-1" : (mode === "preview" ? "3D 재질 프리뷰" : "무료 AI · Pollinations");
+    var srcLabel = mode === "preview" ? "3D 재질 프리뷰" : "AI 외관 이미지(참고)";
     var body =
       '<div class="vs-modal-head"><h3>AI 외관 이미지</h3><button type="button" class="vs-modal-x" data-close>닫기 ✕</button></div>' +
       '<div class="vs-modal-sub">' + esc(S.addr || "선택 필지") + ' · 지상 ' + p.floors + '층 · 높이 ' + n1(M.hTop) + 'm · ' + esc(mat) + ' · ' + esc(tone) + ' · ' + esc(srcLabel) + '</div>' +
@@ -3045,8 +3089,8 @@
     api.note.innerHTML =
       '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D 매스·면적표와 대조해 주세요. 계산의 기준은 3D 매스와 면적표입니다.</p>' +
       '<p class="vs-note">' + esc(o.mode === "openai"
-        ? "OpenAI gpt-image-1 · 약 " + secs + "초 · 1장 약 $0.03"
-        : "무료 AI(Pollinations) 생성 · 약 " + secs + "초 · 45초에 1장") + '</p>';
+        ? "AI 외관 이미지 생성 · 약 " + secs + "초"
+        : "AI 외관 이미지 생성 · 약 " + secs + "초 · 45초에 1장") + '</p>';
     api.save.hidden = false;
     api.save.href = url;
     api.save.setAttribute("download", "AI외관_" + safeFileName(S.addr) + (o.mode === "openai" ? ".png" : ".jpg"));
@@ -3264,7 +3308,7 @@
       var ext = mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
       var now2 = new Date();
       var ymd = now2.getFullYear() + "-" + String(now2.getMonth() + 1).padStart(2, "0") + "-" + String(now2.getDate()).padStart(2, "0");
-      var fname = "딜체커_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + ymd + "." + ext;
+      var fname = "RE-View_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + ymd + "." + ext;
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = fname;
       document.body.appendChild(a); a.click();
@@ -3332,7 +3376,7 @@
       g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.026) + "px sans-serif";
       var sub = (D.zones || "용도지역 미확인") + " · " + n0(D.laPy) + "평 대지에 " + D.floors + "층 신축 빌딩을 올린다면?";
       wrapText(g, sub, x, y + H * 0.165, cw, W * 0.026 * 1.5);
-      var rows = [["계획 규모", "지상 " + D.floors + "층 · 지하 " + D.basement + "층"], ["전체 연면적", n0(D.totalPy) + "평 (" + n0(D.totalM2) + "㎡)"], ["용적률", n2(D.far) + "% / 상한 " + n2(D.farLimit) + "%"], ["공부 대지면적", n0(D.laPy) + "평 (" + n0(D.la) + "㎡)"]];
+      var rows = [["계획 규모", "지상 " + D.floors + "층 · 지하 " + D.basement + "층"], ["전체 연면적", n0(D.totalPy) + "평 (" + n0(D.totalM2) + "㎡)"], ["용적률", n2(D.far) + "% / 상한 " + n2(D.farLimit) + "%"], ["대장상 대지면적", n0(D.laPy) + "평 (" + n0(D.la) + "㎡)"]];
       var ry = y + H * 0.235;
       rows.forEach(function (r) {
         g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ry); g.lineTo(x + cw, ry); g.stroke();
@@ -3449,7 +3493,7 @@
     g.fillStyle = th.line; g.fillRect(pad, fy, W - pad * 2, 3);
     g.fillStyle = th.accent; g.fillRect(pad, fy, (W - pad * 2) * prog, 3);
     g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.017) + "px sans-serif"; g.textAlign = "left";
-    g.fillText("딜체커 신축 볼륨스터디 검토 모형 · 인허가/시공 확정 안내 아님", pad, fy + H * 0.028);
+    g.fillText("알이뷰 REview 규모검토 모형 · 인허가/시공 확정 안내 아님", pad, fy + H * 0.028);
     g.textAlign = "right";
     g.fillText(String(Math.round(prog * DUR)).padStart(2, "0") + " / " + DUR + "s", W - pad, fy + H * 0.028);
     // slide fade-in
@@ -3509,7 +3553,7 @@
       $("#vs-search-input").value = addr;
       loadParcel(addr, lat, lng);
     } else {
-      $("#vs-panel-land").innerHTML = '<div class="vs-note">주소를 검색하거나 지도에서 필지를 선택하세요. 예: 서울특별시 서초구 잠원동 28-6</div>';
+      $("#vs-panel-land").innerHTML = '<div class="vs-note">주소를 검색하거나 지도에서 필지를 선택하세요. 예: 서울특별시 강남구 신사동 548-5</div>';
       $("#vs-panel-building").innerHTML = '<div class="vs-note">필지를 선택하면 건축 개요를 계산합니다.</div>';
       $("#vs-panel-reason").innerHTML = '<div class="vs-note">필지를 선택하면 산정 근거를 보여줍니다.</div>';
       $("#vs-panel-scale").innerHTML = '<div class="vs-note">필지를 선택하면 규모 조건을 조정할 수 있습니다.</div>';

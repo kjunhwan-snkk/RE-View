@@ -3,17 +3,29 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>실거래 분석</title>
-<meta property="og:site_name" content="실거래 분석" />
-<meta property="og:title" content="실거래 분석" />
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-180.png" />
+<meta name="theme-color" content="#0f271e" />
+
+<title>알이뷰 REview · 수도권 상업용 부동산 실거래·가격검토</title>
+<meta property="og:site_name" content="알이뷰 REview" />
+<meta property="og:title" content="알이뷰 REview" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202612130825" />
+<link rel="stylesheet" href="styles.css?v=202612132350" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
     background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
     padding: 26px 22px; box-shadow: var(--shadow); margin-bottom: 14px;
   }
+  .home-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+  .home-brand img { display: block; width: 38px; height: 38px; flex-shrink: 0; }
+  .home-brand-word { font-size: 21px; font-weight: 800; letter-spacing: -0.035em; color: #0f271e; line-height: 1; white-space: nowrap; }
+  .home-brand-word span { font-weight: 300; letter-spacing: -0.02em; }
+  .home-brand-sub { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 4px; letter-spacing: .01em; white-space: nowrap; }
+  .home-foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.6; color: var(--muted); }
+  .home-foot b { color: var(--brand-navy); font-weight: 700; }
   .home-hero-kicker {
     font-size: 12px; font-weight: 700; color: var(--brand-blue); margin-bottom: 8px;
     display: inline-flex; align-items: center; gap: 6px;
@@ -159,22 +171,70 @@
 
 <main class="home-wrap">
   <section class="home-hero">
-    <div class="home-hero-kicker">수도권 상업용 부동산 10억+ 실거래 분석</div>
+    <div class="home-brand">
+      <img src="assets/review-icon.svg" width="38" height="38" alt="알이뷰 REview 심볼" />
+      <div>
+        <div class="home-brand-word">RE<span>view</span></div>
+        <div class="home-brand-sub">알이뷰 · 빌딩·토지 매매 검토</div>
+      </div>
+    </div>
+    <div class="home-hero-kicker">수도권 상업용 부동산 · 10억 원 이상 실거래</div>
     <h1>실거래·적정가격을 바로 확인하세요</h1>
-    <p>국토교통부 실거래 공개자료(서울·경기·인천, 10억 원 이상)를 기반으로 주변 반경 500m 거래와 비준가격을 즉시 검토합니다.</p>
+    <p>국토교통부 실거래 공개자료(서울·경기·인천, 10억 원 이상)를 바탕으로 주변 500m 거래와 사례로 보정한 적정가(비준가격)를 바로 검토합니다.</p>
     <p class="home-db-note" id="home-db-note">실거래·가격검토 DB: 2022.01~2026.12 · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</p>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
-        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 잠원동 28-6)" autocomplete="off" />
-        <button type="submit" class="home-search-btn">확인</button>
+        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 신사동 548-5)" autocomplete="off" />
+        <button type="submit" class="home-search-btn">가격검토</button>
       </form>
       <div class="dc-suggest" id="home-suggest" hidden></div>
     </div>
-    <div class="home-msg" id="home-msg" hidden>주소를 입력하세요. 예: 서울특별시 서초구 잠원동 28-6</div>
+    <div class="home-msg" id="home-msg" hidden>주소를 입력하세요. 예: 서울특별시 강남구 신사동 548-5</div>
     <div class="home-examples">
       <span>예시 주소</span>
-      <button type="button" class="home-ex-chip" data-addr="서울특별시 서초구 잠원동 28-6">서초구 잠원동 28-6</button>
+      <button type="button" class="home-ex-chip" data-addr="서울특별시 강남구 신사동 548-5">강남구 신사동 548-5</button>
     </div>
+  </section>
+
+  <section class="feat-grid-3">
+    <a class="feat-card" href="transactions.html">
+      <div>
+        <div class="feat-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
+        </div>
+        <h3>실거래 지도</h3>
+        <p>서울·경기·인천 시군구 버블과 개별 필지 핀, 지적도, 반경 원을 지도에서 확인합니다.</p>
+      </div>
+      <span class="feat-go">지도 열기 →</span>
+    </a>
+    <a class="feat-card" href="address.html?address=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%EC%8B%A0%EC%82%AC%EB%8F%99%20548-5&tab=dealcheck">
+      <div>
+        <div class="feat-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        </div>
+        <h3>주변 가격검토</h3>
+        <p>대상지 주변 유사 거래 사례를 비교·보정해 적정가(비준가격)와 리포트를 산출합니다.</p>
+      </div>
+      <span class="feat-go">가격검토 →</span>
+    </a>
+    <a class="feat-card" href="stats.html">
+      <div>
+        <div class="feat-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        </div>
+        <h3>시장 흐름 분석</h3>
+        <p>최근 1~5년 수도권·시군구별 거래량, 거래금액, 중위 평당가 추이를 비교합니다.</p>
+      </div>
+      <span class="feat-go">시장분석 →</span>
+    </a>
+  </section>
+
+  <div class="sec-head">
+    <h2>서울 최근 실거래</h2>
+    <a href="transactions.html">실거래 전체 보기 →</a>
+  </div>
+  <section class="grid-3" id="recent-deals">
+    <div class="dc-card" style="padding:20px;color:var(--muted)">실거래 데이터를 불러오는 중입니다...</div>
   </section>
 
   <a class="vol-band" href="volume.html">
@@ -192,47 +252,6 @@
     <span class="vol-band-go">규모 검토하기 →</span>
   </a>
 
-  <section class="feat-grid-3">
-    <a class="feat-card" href="transactions.html">
-      <div>
-        <div class="feat-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
-        </div>
-        <h3>실거래 지도</h3>
-        <p>서울·경기·인천 시군구 버블과 개별 필지 핀, 지적도, 반경 원을 지도에서 확인합니다.</p>
-      </div>
-      <span class="feat-go">지도 열기 →</span>
-    </a>
-    <a class="feat-card" href="address.html?address=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EC%84%9C%EC%B4%88%EA%B5%AC%20%EC%9E%A0%EC%9B%90%EB%8F%99%2028-6&tab=dealcheck">
-      <div>
-        <div class="feat-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
-        </div>
-        <h3>주변 가격검토</h3>
-        <p>대상지 주변 유사 거래 사례를 비교·보정해 비준가격과 리포트를 산출합니다.</p>
-      </div>
-      <span class="feat-go">가격검토 →</span>
-    </a>
-    <a class="feat-card" href="stats.html">
-      <div>
-        <div class="feat-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-        </div>
-        <h3>시장 흐름 분석</h3>
-        <p>최근 1~5년 수도권·시군구별 거래량, 거래금액, 중위 평당가 추이를 비교합니다.</p>
-      </div>
-      <span class="feat-go">시장분석 →</span>
-    </a>
-  </section>
-
-  <div class="sec-head">
-    <h2>최근 주요 실거래</h2>
-    <a href="transactions.html">실거래 전체 보기 →</a>
-  </div>
-  <section class="grid-3" id="recent-deals">
-    <div class="dc-card" style="padding:20px;color:var(--muted)">실거래 데이터를 불러오는 중입니다...</div>
-  </section>
-
   <div class="sec-head">
     <h2>최근 시장 현황</h2>
     <a href="stats.html">시장분석 자세히 보기 →</a>
@@ -247,9 +266,13 @@
     </div>
     <div class="market-kpis" id="mkt-kpis"></div>
   </section>
+  <footer class="home-foot">
+    <b>알이뷰 REview</b> · 국토교통부 상업·업무용 부동산 매매 실거래가 공개자료(10억 원 이상) 기준 · <span id="home-foot-date">기준일 확인 중</span><br/>
+    본 화면은 참고자료이며 법적 감정평가서가 아닙니다. · 작성 신한투자증권 김준환
+  </footer>
 </main>
 
-<script src="common.js?v=202612130825"></script>
+<script src="common.js?v=202612132350"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -261,12 +284,12 @@
     addr = (addr || "").trim();
     var msg = DC.$("#home-msg");
     if (!addr) {
-      if (msg) { msg.hidden = false; msg.textContent = "주소를 입력하세요. 예: 서울특별시 서초구 잠원동 28-6"; }
+      if (msg) { msg.hidden = false; msg.textContent = "주소를 입력하세요. 예: 서울특별시 강남구 신사동 548-5"; }
       input.focus();
       return;
     }
     if (msg) msg.hidden = true;
-    window.location.href = "address.html?address=" + encodeURIComponent(addr);
+    window.location.href = "address.html?address=" + encodeURIComponent(addr) + "&tab=dealcheck";
   }
 
   DC.$("#home-search-form").addEventListener("submit", function (e) {
@@ -286,6 +309,12 @@
 
   DC.loadData().then(function () {
     DC.attachAutocomplete(input, suggest, goAddress);
+
+    var footDate = DC.$("#home-foot-date");
+    if (footDate && DC.meta && DC.meta.meta) {
+      var latest = DC.deals.length ? DC.deals[0].d : (DC.meta.meta.period || "").split("~").pop().trim();
+      footDate.textContent = "기준일 " + latest + " · 데이터 " + DC.num(DC.deals.length) + "건";
+    }
 
     var dbNote = DC.$("#home-db-note");
     if (dbNote) {
