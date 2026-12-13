@@ -1,16 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="알이뷰 REview">
   <rect x="0" y="0" width="240" height="240" rx="52" fill="#0f271e"/>
   <defs>
-    <mask id="review-fav-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="240" height="240">
-      <rect x="0" y="0" width="240" height="240" fill="#000"/>
-      <path d="M48 44 L104 18 L104 222 L48 222 Z" fill="#fff"/>
-      <path d="M124 74 L182 104 L182 222 L124 222 Z" fill="#fff"/>
-      <path d="M10 200 C 90 196 160 150 219 58" fill="none" stroke="#000" stroke-width="22" stroke-linecap="round"/>
+    <mask id="review-fav-gap" maskUnits="userSpaceOnUse" x="-8" y="-8" width="256" height="256">
+      <rect x="-8" y="-8" width="256" height="256" fill="#000"/>
+      <path d="M45 38 L99 2 L99 232 L45 232 Z" fill="#fff"/>
+      <path d="M128 47 L193 84 L193 232 L128 232 Z" fill="#fff"/>
+      <rect x="25" y="226" width="186" height="7" rx="2" fill="#fff"/>
+      <path d="M5 214 C 95 215 190 170 232 82" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
     </mask>
   </defs>
-  <g mask="url(#review-fav-gap)">
-    <path d="M48 44 L104 18 L104 222 L48 222 Z" fill="#dcebe3"/>
-    <path d="M124 74 L182 104 L182 222 L124 222 Z" fill="#dcebe3"/>
+  <g mask="url(#review-fav-gap)" fill="#dcebe3">
+    <path d="M45 38 L99 2 L99 232 L45 232 Z"/>
+    <path d="M128 47 L193 84 L193 232 L128 232 Z"/>
+    <rect x="25" y="226" width="186" height="7" rx="2"/>
   </g>
-  <path d="M10 200 C 90 196 160 150 219 58" fill="none" stroke="#b8652a" stroke-width="13" stroke-linecap="round"/>
+  <path d="M5 214 C 95 215 190 170 232 82" fill="none" stroke="#b8652a" stroke-width="10" stroke-linecap="round"/>
 </svg>
