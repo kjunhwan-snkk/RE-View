@@ -705,6 +705,7 @@
       S.lookupDong = mdm
         ? { sg: mdm.sgCode, dn: mdm.name, addr: (DC.SIDO_FULL[mdm.sido] || mdm.sido) + " " + mdm.sgName + " " + mdm.name }
         : (matched ? { sg: matched.sg, dn: matched.dn, addr: matched.addr } : null);
+      if (mdm && mdm.lat && mdm.lng) { S.targetLat = mdm.lat; S.targetLng = mdm.lng; }
       DC.$("#ad-h1").textContent = q;
       DC.$("#ad-search-input").value = q;
       DC.renderNav("dealcheck", "");

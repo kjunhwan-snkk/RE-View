@@ -2593,15 +2593,15 @@
       .map(function (r) { return '<tr><th style="text-align:left;width:120px">' + r[0] + '</th><td style="text-align:left">' + r[1] + '</td></tr>'; }).join("") +
       '</tbody></table>' +
       (planHtml
-        ? '<div class="vs-print-sec vs-print-break"><h3>2D 배치도</h3>' + planHtml +
+        ? '<div class="vs-print-sec"><h3>2D 배치도</h3>' + planHtml +
           '<p class="vs-print-note">대지 경계·건축 바닥·코어 위치를 1층 기준으로 표시했습니다.</p></div>'
         : '') +
       (areaTbl
-        ? '<div class="vs-print-sec"><h3>층별 면적표</h3><div class="vs-print-tbl-wrap">' + areaTbl.outerHTML +
+        ? '<div class="vs-print-sec vs-print-break"><h3>층별 면적표</h3><div class="vs-print-tbl-wrap">' + areaTbl.outerHTML +
           '<p class="vs-print-note">면적은 ㎡ 기준입니다. 전용 + 층공용 + 주차·설비 = 층전체.</p></div></div>'
         : '') +
       (bizTbl
-        ? '<div class="vs-print-sec vs-print-break"><h3>간단 사업수지</h3>' +
+        ? '<div class="vs-print-sec"><h3>간단 사업수지</h3>' +
           '<div class="vs-print-kpis">' + bizKpis.map(function (k) { return '<div><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join("") + '</div>' +
           '<div class="vs-print-tbl-wrap">' + bizTbl.outerHTML + '</div>' +
           (B ? '<p class="vs-print-note">손익분기 매각가 ' + eok(B.bep) + ' · 총투자 대비 수익률 ' + (B.roi == null ? "미산정" : n1(B.roi) + "%") + ' · 자기자본 수익률 ' + (B.roe == null ? "미산정" : n1(B.roe) + "%") + '</p>' : '') +
