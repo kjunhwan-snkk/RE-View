@@ -684,6 +684,7 @@
     S.nearbyAll = [];
     S.maskedDeal = null;
     S.dcShownList = null;
+    S.picksTouched = false;
     S.lookupState = "idle";
     S.lookupMsg = "";
     if (!q || !S.hasTarget) {
@@ -839,7 +840,12 @@
       if (!cands.length) { resolve(); return; }
       var idx = 0;
       function next() {
-        if (idx >= Math.min(12, cands.length)) { computeNearby(); resolve(); return; }
+        if (idx >= Math.min(12, cands.length)) {
+          computeNearby();
+          if (!S.picksTouched) { S.selectedPicks = {}; autoPick(); }
+          resolve();
+          return;
+        }
         var item = cands[idx++];
         DC.geocode(item.deal.addr, function () { setTimeout(next, 60); });
       }
@@ -1570,6 +1576,7 @@
           renderPanel(); renderMap();
         };
         DC.$("#dc-auto-pick").onclick = function () {
+          S.picksTouched = false;
           autoPick();
           renderPanel(); renderMap();
         };
@@ -1581,6 +1588,7 @@
               alert("비교사례는 최대 7건까지 선택할 수 있습니다.");
               return;
             }
+            S.picksTouched = true;
             S.selectedPicks[k] = e.target.checked;
             renderPanel(); renderMap();
           };
