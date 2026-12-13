@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612132358" />
+<link rel="stylesheet" href="styles.css?v=202612140005" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -260,7 +260,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612132358"></script>
+<script src="common.js?v=202612140005"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -1519,7 +1519,13 @@
         S.dcShownList = listDc;
         var stDc = pickOutlierStat(poolDc);
         var pkgDc = packageFlags(poolDc);
-        prunePicks();
+        // 사용자가 직접 고른 적이 없으면 화면을 그릴 때마다 확정 좌표 기준으로 추천을 다시 구성한다
+        if (S.picksTouched) {
+          prunePicks();
+        } else {
+          S.selectedPicks = {};
+          autoPick();
+        }
         var pickedCnt = selectedPickCount();
         var outlierCnt = poolDc.filter(function (x) { return isOutlierPick(x.deal, stDc); }).length;
         var targetHist = (d.pn && DC.byPnu[d.pn]) ? DC.byPnu[d.pn].slice() : (d.p ? [d] : []);
