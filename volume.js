@@ -1194,7 +1194,7 @@
     box.innerHTML =
       '<div class="vs-notice-line">' + dguHtml + '<span class="vs-flag soft">' + esc(prof.label) + '</span><span class="vs-flag soft">' + esc(basisLabel()) + ' ' + n2(S.params.farLimit) + '%</span></div>' +
       (list.length ? '<ul class="vs-notice-list">' + list.map(function (t) {
-        return '<li><b>확인</b>' + esc(t) + '</li>';
+        return '<li><b>확인</b> ' + esc(t) + '</li>';
       }).join("") + '</ul>' : '');
   }
 
