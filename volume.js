@@ -1841,7 +1841,16 @@
       var cp = coreRect.map(tx);
       out.push('<path d="' + cp.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ") + ' Z" fill="#2f7fd0" stroke="#9fd0ff" stroke-width="1.1"/>');
       var cc = tx(centroid(coreRect));
-      out.push('<text x="' + cc[0].toFixed(1) + '" y="' + cc[1].toFixed(1) + '" fill="#eaf4ff" font-size="10" font-weight="700" text-anchor="middle">코어 ' + n0(M.core) + '㎡</text>');
+      var cxs = cp.map(function (q) { return q[0]; }), cys = cp.map(function (q) { return q[1]; });
+      var cw = Math.max.apply(null, cxs) - Math.min.apply(null, cxs);
+      var ch = Math.max.apply(null, cys) - Math.min.apply(null, cys);
+      var coreLbl = "코어 " + n0(M.core) + "㎡";
+      // 코어 사각형 크기에 맞춰 글자 크기를 줄여 라벨이 사각형 밖으로 삐져나오지 않게 한다
+      var fpx = clamp(cw / 5.2, 5.5, 10);
+      if (ch < fpx + 1.5) fpx = clamp(ch - 1.5, 4.5, 10);
+      out.push('<text x="' + cc[0].toFixed(1) + '" y="' + (cc[1] + fpx * 0.36).toFixed(1) + '" fill="#eaf4ff"' +
+        ' font-size="' + fpx.toFixed(1) + '" font-weight="700" text-anchor="middle" paint-order="stroke"' +
+        ' stroke="rgba(6,22,17,.8)" stroke-width="' + (fpx * 0.26).toFixed(1) + '" stroke-linejoin="round">' + coreLbl + '</text>');
     }
 
     if (parking) {
@@ -2054,7 +2063,7 @@
         MAP.map = new naver.maps.Map("vs-map", {
           center: center, zoom: 17, scrollWheel: false, disableDoubleTapZoom: false,
           mapTypeControl: false, scaleControl: true, logoControl: true,
-          zoomControl: true, zoomControlOptions: { position: naver.maps.Position.TOP_RIGHT }
+          zoomControl: false
         });
         try { MAP.cad = new naver.maps.CadastralLayer(); MAP.cad.setMap(MAP.map); } catch (e) {}
       } else {
@@ -2078,6 +2087,34 @@
       var bd = $("#vs-stage-badge");
       if (bd) bd.textContent = "지적도 · " + (checkedParcels().length > 1 ? checkedParcels().length + "필지 " : "") + (S.addr || "필지 경계");
     });
+  }
+
+  /* 우측 줌 도구가 지적도 탭에서는 네이버 지도를 직접 확대·축소·맞춤한다 */
+  function mapZoom(delta) {
+    if (!MAP.map || !window.naver || !naver.maps) return;
+    try { MAP.map.setZoom(clamp(MAP.map.getZoom() + delta, 6, 21)); } catch (e) {}
+  }
+  function mapFit() {
+    if (!MAP.map || !window.naver || !naver.maps) return;
+    try {
+      var rings = (S.mapRings && S.mapRings.length) ? S.mapRings : [S.ring];
+      var bounds = null;
+      rings.forEach(function (rg) {
+        rg.forEach(function (p) {
+          var ll = new naver.maps.LatLng(p[1], p[0]);
+          if (!bounds) bounds = new naver.maps.LatLngBounds(ll, ll);
+          else bounds.extend(ll);
+        });
+      });
+      if (bounds) {
+        MAP.map.fitBounds(bounds, { top: 46, right: 58, bottom: 46, left: 46 });
+        if (MAP.map.getZoom() > 19) MAP.map.setZoom(19);
+      } else if (S.lat && S.lng) {
+        MAP.map.morph(new naver.maps.LatLng(S.lat, S.lng), 18);
+      }
+    } catch (e) {
+      try { if (S.lat && S.lng) MAP.map.morph(new naver.maps.LatLng(S.lat, S.lng), 18); } catch (e2) {}
+    }
   }
 
   /* ---- 3D ---- */
@@ -2569,6 +2606,9 @@
     var planHtml = "";
     if (svgEl) {
       var clone = svgEl.cloneNode(true);
+      // 복제본이 id를 그대로 가지면 #vs-svg 조회가 인쇄용 복제본을 먼저 잡아
+      // 탭 전환(숨김)·도면 갱신이 엉뚱한 요소에 적용된다.
+      clone.removeAttribute("id");
       clone.removeAttribute("style");
       clone.setAttribute("width", "100%");
       clone.setAttribute("height", "auto");
@@ -2661,12 +2701,15 @@
       } else renderSvg();
     });
     $("#vs-zoom-in").addEventListener("click", function () {
+      if (S.view === "map") { mapZoom(1); return; }
       if (S.view === "3d") zoom3D(1 / 1.2); else { S.zoom = clamp(S.zoom * 1.25, 0.3, 6); renderSvg(); }
     });
     $("#vs-zoom-out").addEventListener("click", function () {
+      if (S.view === "map") { mapZoom(-1); return; }
       if (S.view === "3d") zoom3D(1.2); else { S.zoom = clamp(S.zoom / 1.25, 0.3, 6); renderSvg(); }
     });
     $("#vs-zoom-fit").addEventListener("click", function () {
+      if (S.view === "map") { mapFit(); return; }
       if (S.view === "3d") reset3D(); else { S.zoom = 1; S.panX = 0; S.panY = 0; renderSvg(); }
     });
     $("#vs-print").addEventListener("click", function () { window.print(); });
@@ -3566,7 +3609,10 @@
       setView("map");
       DC.loadNaverMaps(function () {
         if (!window.naver || !naver.maps) return;
-        MAP.map = new naver.maps.Map("vs-map", { center: new naver.maps.LatLng(37.5205, 127.0205), zoom: 16, scrollWheel: false });
+        MAP.map = new naver.maps.Map("vs-map", {
+          center: new naver.maps.LatLng(37.5205, 127.0205), zoom: 16, scrollWheel: false,
+          mapTypeControl: false, scaleControl: true, logoControl: true, zoomControl: false
+        });
         try { MAP.cad = new naver.maps.CadastralLayer(); MAP.cad.setMap(MAP.map); } catch (e) {}
         naver.maps.Event.addListener(MAP.map, "click", function (e) {
           var latlng = e.coord;

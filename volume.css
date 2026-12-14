@@ -181,21 +181,24 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 .vs-vtabs button.on { background: #e8f2ec; color: #112b23; }
 .vs-canvas-wrap { position: relative; height: 520px; }
 .vs-canvas-wrap > #vs-map, .vs-canvas-wrap > #vs-svg, .vs-canvas-wrap > #vs-3d { position: absolute; inset: 0; }
+/* 탭 전환 시 숨긴 레이어(지적도·2D·3D)가 위에 겹쳐 보이지 않도록 hidden을 우선 적용 */
+.vs-canvas-wrap > [hidden] { display: none !important; }
 .vs-canvas-wrap svg { width: 100%; height: 100%; display: block; touch-action: none; }
 .vs-canvas-wrap canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; overscroll-behavior: contain; -webkit-user-select: none; user-select: none; }
 .vs-canvas-wrap > #vs-3d { touch-action: none; overscroll-behavior: contain; }
 #vs-map { position: absolute !important; inset: 0 !important; width: 100%; height: 100%; background: #dfe8e2; }
 .vs-viewer-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  padding: 8px 12px; background: rgba(255,255,255,.05); border-top: 1px solid rgba(255,255,255,.09);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
+  padding: 9px 12px; background: rgba(255,255,255,.05); border-top: 1px solid rgba(255,255,255,.09);
 }
-.vs-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs-legend { display: flex; flex-wrap: wrap; gap: 7px 11px; }
 .vs-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: #a9c4b7; font-weight: 600; }
 .vs-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .vs-badge-roof {
   position: absolute; top: 10px; left: 10px; z-index: 5; pointer-events: none;
   background: rgba(9, 26, 21, .74); border: 1px solid rgba(126, 201, 162, .4); border-radius: 8px;
   padding: 5px 9px; color: #dff0e7; font-size: 11px; font-weight: 700; backdrop-filter: blur(3px);
+  max-width: calc(100% - 66px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .vs-north {
   position: absolute; top: 10px; right: 10px; z-index: 5; pointer-events: none; color: #cfe6da; font-size: 10px; font-weight: 700;
@@ -203,10 +206,16 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
   background: rgba(9, 26, 21, .6); border: 1px solid rgba(126,201,162,.32); border-radius: 8px; padding: 4px 7px;
 }
 .vs-north svg { width: 16px; height: 16px; }
-.vs-zoomtools { position: absolute; right: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; gap: 4px; }
+/* 줌 도구: 오른쪽 세로 중앙 — 나침반(상단)·네이버 축척·로고(하단)와 겹치지 않게 */
+.vs-zoomtools {
+  position: absolute; right: 10px; top: 50%; bottom: auto; transform: translateY(-50%);
+  z-index: 6; display: flex; flex-direction: column; gap: 5px;
+}
 .vs-zoomtools button {
-  width: 28px; height: 28px; border-radius: 7px; border: 1px solid rgba(126,201,162,.35);
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(126,201,162,.35);
   background: rgba(9,26,21,.74); color: #dff0e7; font-size: 14px; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 0;
+  box-shadow: 0 1px 4px rgba(4, 16, 12, .35); backdrop-filter: blur(3px);
 }
 .vs-zoomtools button:hover { background: rgba(20,60,46,.9); }
 .vs-3d-hint {
@@ -316,8 +325,13 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-bottombar button:active { background: #dcebe3; }
 .vs-bottombar button.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); box-shadow: 0 2px 8px rgba(15, 39, 30, .28); }
 @media (max-width: 640px) {
-  .vs-bottombar { gap: 4px; padding: 6px 7px calc(6px + env(safe-area-inset-bottom)); background: #f4f7f5; }
-  .vs-bottombar button { height: 40px; padding: 0 12px; font-size: 12.5px; font-weight: 700; }
+  /* 7개 버튼이 화면 폭에 딱 맞게 — 잘림·가로스크롤 없이 한 줄 */
+  .vs-bottombar {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px; padding: 6px 7px calc(6px + env(safe-area-inset-bottom));
+    background: #f4f7f5; overflow-x: visible;
+  }
+  .vs-bottombar button { height: 40px; padding: 0 2px; font-size: clamp(10.5px, 3.1vw, 12px); font-weight: 700; letter-spacing: -.02em; }
 }
 .vs-wrap { padding-bottom: 92px; }
 
@@ -472,6 +486,11 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
   .vs-usebar-meta span { font-size: 10px; padding: 2px 7px; }
 }
 @media (max-width: 520px) {
+  /* 모바일 뷰어: 주소 배지·범례·줌 도구를 작은 화면에 맞춤 */
+  .vs-badge-roof { font-size: 10.5px; padding: 4px 8px; max-width: calc(100% - 60px); }
+  .vs-viewer-foot { padding: 8px 10px; }
+  .vs-legend { gap: 6px 10px; }
+  .vs-legend span { font-size: 9.5px; }
   table.vs-table { min-width: 0; font-size: 10.5px; }
   table.vs-table th, table.vs-table td { padding: 5px 4px; }
   #vs-area-table table th:nth-child(5), #vs-area-table table td:nth-child(5),
