@@ -3508,9 +3508,11 @@
         basisEl.innerHTML = '<b>직접 입력</b> 중입니다. 입력을 지우면 자동값 ' + (rr ? eok(rr.sell * 1e4) : "-") + '으로 돌아갑니다.';
       } else {
         var rv = S.sellInfo && S.sellInfo.review;
+        var dt = sellDetailText();
+        if (rv) dt = dt.replace("[괴리 30%↑ 자동 재검토] ", "");   // 배지로 대신 표시
         basisEl.innerHTML = '<b>자동 산출 ' + eok(B.sell) + '</b> · ' +
           (rv ? '<span class="vs-gap-tag">괴리 ' + n0(rv.gap * 100) + '% 자동 재검토</span> ' : '') +
-          esc(sellDetailText());
+          esc(dt);
       }
     }
   }
