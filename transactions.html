@@ -18,6 +18,11 @@
   .tx-shell {
     display: flex; height: calc(100vh - var(--nav-h)); width: 100%;
   }
+  .tx-shell.table-mode .tx-side { width: 680px; }
+  .tx-shell.table-mode .tx-table { min-width: 664px; }
+  @media (max-width: 1100px) { .tx-shell.table-mode .tx-side { width: 52%; } }
+  @media (max-width: 860px) { .tx-shell.table-mode .tx-side { width: 100%; } }
+  #btn-back-sgg { flex-shrink: 0; white-space: nowrap; }
   .tx-side {
     width: 400px; flex-shrink: 0; background: var(--bg);
     border-right: 1px solid var(--line);
@@ -89,7 +94,7 @@
   .sum-basis { color: var(--muted); font-weight: 500; }
   .tx-empty { padding: 24px; text-align: center; color: var(--muted); font-size: var(--fs-body); }
   .tx-table-wrap { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: auto; }
-  .tx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); }
+  .tx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); min-width: 560px; }
   .tx-table th {
     position: sticky; top: 0; z-index: 2; background: #eef3ef; color: var(--brand-navy);
     font-weight: 800; text-align: left; padding: 8px 8px; white-space: nowrap;
@@ -98,7 +103,8 @@
   .tx-table th.on { color: var(--brand-blue); }
   .tx-table th .ar { color: var(--brand-blue); }
   .tx-table td { padding: 8px 8px; border-bottom: 1px solid #eef3ef; white-space: nowrap; }
-  .tx-table td.addr { white-space: normal; min-width: 120px; font-weight: 700; color: var(--brand-navy); }
+  .tx-table td.num { white-space: nowrap; }
+  .tx-table td.addr { min-width: 118px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--brand-navy); }
   .tx-table td.b { font-weight: 800; color: var(--brand-navy); }
   .tx-table tr.tx-row { cursor: pointer; }
   .tx-table tr.tx-row:hover td { background: #f6faf7; }
@@ -490,6 +496,8 @@
     backBtn.hidden = (S.sg === "all" && !S.dong);
     backBtn.textContent = S.dong ? "동 전체" : "전체 지역";
 
+    var shell = document.querySelector(".tx-shell");
+    if (shell) shell.classList.toggle("table-mode", S.view === "table");
     var toggle = DC.$("#tx-view-toggle");
     if (toggle) toggle.style.display = (S.sg === "all" && !S.dong) ? "none" : "";
     DC.$$("#tx-view-toggle button").forEach(function (b) {

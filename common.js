@@ -49,6 +49,7 @@
     if (man == null || isNaN(man) || man <= 0) return "-";
     var eok = man / 10000;
     if (eok >= 10000) return trimZero((Math.round(eok / 100) / 100).toFixed(2)) + "조";
+    if (eok >= 100) return Math.round(eok).toLocaleString("ko-KR") + "억";
     if (eok >= 1) {
       var s = trimZero(eok.toFixed(2));
       return Number(s).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "억";

@@ -332,7 +332,7 @@
     var footDate = DC.$("#home-foot-date");
     if (footDate && DC.meta && DC.meta.meta) {
       var latest = DC.deals.length ? DC.deals[0].d : (DC.meta.meta.period || "").split("~").pop().trim();
-      footDate.textContent = "기준일 " + latest + " · 데이터 " + DC.num(DC.deals.length) + "건";
+      footDate.textContent = "기준일 " + DC.fmtDate(latest) + " · 데이터 " + DC.num(DC.deals.length) + "건";
     }
 
     var dbText = DC.$("#home-db-text");

@@ -381,7 +381,7 @@
     var partialYm = latestYm;
     DC.$("#st-chart-sub").textContent = (isCustomYrs ? DC.formatYearLabel(S.selectedYears) : (S.years >= 19 ? "전체" : "최근 " + S.years + "년")) + " (" + months.length + "개월" + (months.length >= 13 ? " · 양끝 부분월" : "") + ")" +
       (partialYm && months.indexOf(partialYm) >= 0 ? " · " + partialYm.slice(2).replace("-", ".") + " 집계중(잠정)" : "");
-    DC.$("#st-chart-title").textContent = S.chartMetric === "cnt" ? "월별 거래량" : (S.chartMetric === "sum" ? "월별 거래금액 (억)" : "월별 중위 평당가 (만원/평)");
+    DC.$("#st-chart-title").textContent = S.chartMetric === "cnt" ? "월별 거래량" : (S.chartMetric === "sum" ? "월별 거래금액 (억)" : "월별 중위 평당가 (만/평)");
     var chartEl = DC.$("#st-chart");
     chartEl.style.minWidth = months.length > 15 ? (months.length * 32 + 16) + "px" : "100%";
     chartEl.innerHTML = months.map(function (ym, i) {
