@@ -3469,6 +3469,9 @@
         renderBiz();
       });
     });
+    // 매각가: 비운 뒤 입력칸을 떠나면 자동값을 칸에 다시 채운다
+    var sellEl = $("#biz-sell");
+    if (sellEl) sellEl.addEventListener("blur", function () { syncBizInputs(); });
     var map = { "biz-tax-buy": "taxBuy", "biz-rate-broker": "broker", "biz-tax-new": "taxNew", "biz-reserve": "reserve", "biz-sellcost": "sellCost", "biz-lift": "lift" };
     Object.keys(map).forEach(function (id) {
       var el = $("#" + id);
