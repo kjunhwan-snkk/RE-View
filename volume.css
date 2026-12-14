@@ -836,8 +836,10 @@ body.rp-preview .rp-page {
 
 .rp-fig-park .rp-plan-svg { max-height: 96mm; }
 
-.rp-page .rp-tbl-detail th:nth-child(1) { width: 22mm; }
-.rp-page .rp-tbl-detail th:nth-child(3) { width: 20mm; }
+.rp-page .rp-tbl-detail th:nth-child(1) { width: 20mm; }
+.rp-page .rp-tbl-detail th:nth-child(2) { width: 44mm; }
+.rp-page .rp-tbl-detail th:nth-child(3) { width: 14mm; }
+.rp-page .rp-tbl-detail td, .rp-page .rp-tbl-detail th { white-space: nowrap; }
 
 .rp-page .rp-tbl-audit th:nth-child(1) { width: 58mm; }
 .rp-page .rp-tbl-audit th:nth-child(2) { width: 22mm; }
