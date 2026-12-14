@@ -1006,9 +1006,20 @@
     return out;
   }
 
+  function zoneShare(re) {
+    var arr = S.districts || [], tot = 0, hit = 0;
+    arr.forEach(function (d) {
+      var a = d.area || 0;
+      tot += a;
+      if (re.test(d.name)) hit += a;
+    });
+    return tot > 0 ? hit / tot : 0;
+  }
   function defaultUseKey() {
     var pz = primaryZone(), g = zoneGroupOf(pz);
     if (!pz) return "mixed";
+    // 상업·준주거가 30% 이상이면 복합(근생+업무)을 기본으로
+    if (zoneShare(/상업지역|준주거지역/) >= 0.3) return "mixed";
     var pref = {
       J1E: ["detached"], J2E: ["detached"],
       J1G: ["retail", "detached"], J2G: ["retail", "housing", "detached"],
@@ -1036,6 +1047,9 @@
   function daylightContext(p) {
     var pz = primaryZone();
     if (!p || p.daylight === false || !isDaylightZone(pz)) return { applies: false };
+    // 필지 일부만 주거지역이면 그 부분 배치로 일조권을 피할 수 있으므로 자동 적용하지 않는다
+    var resShare = zoneShare(/전용주거지역|일반주거지역/);
+    if (resShare < 0.6) return { applies: false, skipped: "mixed", resShare: resShare };
     var poly = S.localPoly;
     if (!poly || poly.length < 3) return { applies: false };
     var b = bbox(poly);
@@ -1962,7 +1976,9 @@
           (dl2.applies ? (p.daylight === false ? "해제" : "적용 중") : "미적용") + '</b></div>' +
           '<label class="vs-check"><input type="checkbox" id="in-daylight" ' + (p.daylight === false ? "" : "checked") + ' /> 정북 인접대지가 주거지역인 경우 적용</label>' +
           '<div class="vs-ctl-hint">건축법 제61조(2026. 11. 12. 시행): 높이 10m 이하 1.5m, 10~17m 5m, 17m 초과는 높이의 1/2 이상 정북방향 이격.<br>' + body + '</div>' +
-          '<div class="vs-ctl-hint">정북에 도로·공원·하천 등 건축이 급지된 공지가 있거나 인접대지 소유자와 합의한 경우에는 적용되지 않습니다.</div></div>';
+          '<div class="vs-ctl-hint">정북에 도로·공원·하천 등 건축이 급지된 공지가 있거나 인접대지 소유자와 합의한 경우에는 적용되지 않습니다.' +
+          (dl2.skipped === "mixed" ? '<br>이 필지는 주거지역 비율이 ' + Math.round((dl2.resShare || 0) * 100) + '%로 낮아 일조권을 자동 적용하지 않았습니다. 주거지역 부분에 건축할 때는 직접 확인하세요.' : '') +
+          '</div></div>';
       })() +
       '<div class="vs-sec-title">용도지역별 상한</div>' +
       '<div class="vs-table-wrap"><table class="vs-table vs-table-sm" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>서울조례<br>건폐/용적</th><th>법정<br>건폐/용적</th></tr></thead><tbody>' +
