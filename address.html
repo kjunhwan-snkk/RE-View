@@ -343,6 +343,62 @@
     return newbuildCost(u) * ba * residualRatio(yb, u) / 10000;
   }
 
+  // 국토계획법상 용도지역(주거·상업·공업·녹지·관리 지역) — 리포트에서 도시지역·구역·지구보다 앞에 둔다
+  var USE_ZONE_RE = /^(제[123]종)?(전용|일반|준|중심|근린|유통|자연|보전|생산)?(주거|상업|공업|녹지)지역$|^(보전|생산|계획)?관리지역$|^농림지역$|^자연환경보전지역$/;
+  function orderLandUse(names) {
+    var zone = [], city = [], etc = [];
+    (names || []).forEach(function (raw) {
+      var nm = String(raw || "").trim();
+      if (!nm) return;
+      if (zone.indexOf(nm) >= 0 || city.indexOf(nm) >= 0 || etc.indexOf(nm) >= 0) return;
+      if (USE_ZONE_RE.test(nm)) zone.push(nm);
+      else if (nm === "도시지역") city.push(nm);
+      else etc.push(nm);
+    });
+    var all = zone.concat(city, etc);
+    return all.slice(0, 8).join(", ") + (all.length > 8 ? " 외 " + (all.length - 8) + "건" : "");
+  }
+
+  // 건축물대장 주용도(표제부 mainPurpsCd) 대분류 — VWorld 건축물 정보는 코드만 주므로 이름으로 바꾼다
+  var PURPS_MAIN = {
+    "01": "단독주택", "02": "공동주택", "03": "제1종근린생활시설", "04": "제2종근린생활시설",
+    "05": "문화및집회시설", "06": "종교시설", "07": "판매시설", "08": "운수시설",
+    "09": "의료시설", "10": "교육연구시설", "11": "노유자시설", "12": "수련시설",
+    "13": "운동시설", "14": "업무시설", "15": "숙박시설", "16": "위락시설",
+    "17": "공장", "18": "창고시설", "19": "위험물저장및처리시설", "20": "자동차관련시설",
+    "21": "동물및식물관련시설", "22": "공공용시설", "23": "국방군사시설", "24": "방송통신시설",
+    "25": "발전시설", "26": "묘지관련시설", "27": "관광휴게시설", "28": "야영장시설"
+  };
+  // 실거래 DB 주용도 축약형 → 건축물대장 정식 명칭
+  var PURPS_SHORT = {
+    "제1종근린생활": "제1종근린생활시설", "제2종근린생활": "제2종근린생활시설",
+    "숙박": "숙박시설", "업무": "업무시설", "교육연구": "교육연구시설",
+    "판매": "판매시설", "공장": "공장", "창고": "창고시설"
+  };
+  function purpsLabel(d) {
+    var u = String((d && d.u) || "").trim();
+    if (!u || u.indexOf("미등록") >= 0) return "";
+    return PURPS_SHORT[u] || u;
+  }
+  // 유형: 실거래 DB 구분(일반건물·토지) → 건축물대장 표제부 기준 명칭, 건물 정보가 없으면 확인 필요
+  function typeLabel(d) {
+    var k = String((d && d.k) || "").trim();
+    var hasBldg = !!(d && (d.ba > 0 || d.yb > 0 || d.fl));
+    if (k === "토지") return hasBldg ? "토지 (지상 건물 있음)" : "토지";
+    if (!k || k === "상업업무용") return hasBldg ? "일반건축물" : "확인 필요";
+    if (k === "일반건물") return "일반건축물";
+    if (k === "집합건물") return "집합건축물";
+    return k;
+  }
+  // 준공연도: '2004년 (23년차)' — 연차는 사용승인 연도를 1년차로 본다
+  function complYearLabel(yb) {
+    var y = Number(yb) || 0;
+    if (!y) return "";
+    var age = new Date().getFullYear() - y + 1;
+    if (age < 1) age = 1;
+    return y + "년 (" + age + "년차)";
+  }
+
   // 용도지역별 건축 가능 용도 · 건폐율/용적률 (국토계획법 시행령 법정 상한, 조례로 조정)
   var ZONE_GUIDE = [
     { key: "제1종전용주거", use: "단독주택, 제1종근린생활시설(일부)", bc: "50%", far: "50~100%" },
@@ -453,10 +509,10 @@
     return { name: best.n, dist: bestD, inside: bestD <= best.r, r: best.r };
   }
 
-  // 주변 토지가격 흐름: 500m·3년(지도표시)과 1km·5년(확장 범위) 두 층으로 요약
+  // 주변 토지가격 흐름: 500m·3년(지도표시)과 500m·5년(장기 표본) 두 층으로 요약 — 반경은 250m·500m 두 가지만 쓴다
   function landFlow() {
     var near = nearbyWithin(500, 3).filter(function (x) { return x.deal.lppp > 0; });
-    var wide = nearbyWithin(1000, 5).filter(function (x) { return x.deal.lppp > 0; });
+    var wide = nearbyWithin(500, 5).filter(function (x) { return x.deal.lppp > 0; });
     var ppps = near.map(function (x) { return x.deal.lppp; });
     var lat = DC.deals.length ? DC.deals[0].d : "2026-12-01";
     var cut1 = (function () { var d2 = new Date(lat + "T00:00:00"); d2.setFullYear(d2.getFullYear() - 1); return d2.toISOString().slice(0, 10); })();
@@ -577,10 +633,6 @@
       var bldgUrl = (out.lng && out.lat)
         ? ("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&geomFilter=POINT(" + out.lng + "%20" + out.lat + ")&format=json&size=5&page=1")
         : "";
-      var USABILITY_MAP = {
-        "03000": "제1종근린생활시설", "04000": "제2종근린생활시설", "07000": "판매시설",
-        "10000": "교육연구시설", "14000": "업무시설", "15000": "숙박시설", "17000": "공장"
-      };
       var tasks = [
         jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
           var f = r && r.ladfrlVOList && r.ladfrlVOList.ladfrlVOList && r.ladfrlVOList.ladfrlVOList[0];
@@ -607,7 +659,8 @@
               if (nm && names.indexOf(nm) < 0) names.push(nm);
               if (nm === "도로" && x.cnflcAtNm) out.roadFlag = x.cnflcAtNm;
             });
-            out.landUse = names.slice(0, 4).join(", ");
+            // 응답 순서 그대로 4개만 자르면 국계법상 용도지역이 잘려 나간다 → 정렬 후 전체 반영
+            out.landUse = orderLandUse(names);
           }
         }).catch(function () {}),
         bldgUrl ? jsonp(bldgUrl).then(function (r) {
@@ -620,8 +673,7 @@
             if (pr.totalarea && parseFloat(pr.totalarea) > 0) out.ba = parseFloat(pr.totalarea);
             if (pr.useapr_day) out.yb = parseInt(String(pr.useapr_day).slice(0, 4), 10) || 0;
             var uCode = String(pr.usability || "");
-            if (USABILITY_MAP[uCode]) out.u = USABILITY_MAP[uCode];
-            else if (pr.bld_nm) out.u = pr.bld_nm;
+            if (uCode) out.u = PURPS_MAIN[uCode.slice(0, 2)] || "";
             var gFlr = parseInt(pr.grnd_flr, 10) || 0;
             var uFlr = parseInt(pr.ugrnd_flr, 10) || 0;
             if (gFlr > 0 || uFlr > 0) {
@@ -801,16 +853,17 @@
       if (vw.gongsiYear) td.gongsiYear = vw.gongsiYear;
       if (vw.u && (!td.u || td.u.indexOf("미등록") >= 0)) td.u = vw.u;
       if (vw.jimok) td.jimok = vw.jimok;
-      if (vw.landUse) td.landUse = vw.landUse;
+      if (vw.landUse) { td.landUse = vw.landUse; td.landUseV2 = 1; }
       if (vw.fl) td.fl = vw.fl;
       if (vw.roadFlag) td.roadFlag = vw.roadFlag;
       saveCustomParcel(td.addr || q, {
         la: td.la, ba: td.ba, yb: td.yb,
         gongsiPpp: td.gongsiPpp, gongsiYear: td.gongsiYear,
-        u: td.u, k: td.k, jimok: td.jimok, landUse: td.landUse, fl: td.fl, roadFlag: td.roadFlag
+        u: td.u, k: td.k, jimok: td.jimok, landUse: td.landUse, landUseV2: td.landUseV2 || 0, fl: td.fl, roadFlag: td.roadFlag
       });
     }
-    if (getVworldKey() && (!td.landUse || !td.gongsiPpp || (td.gongsiYear && Number(td.gongsiYear) < 2024) || !td.ba || !td.la)) {
+    // landUseV2: 예전 캐시는 용도지역·지구를 응답 순서대로 4개만 잘라 저장했다(국계법상 용도지역 누락) → 다시 받는다
+    if (getVworldKey() && (!td.landUse || !td.landUseV2 || !td.gongsiPpp || (td.gongsiYear && Number(td.gongsiYear) < 2024) || !td.ba || !td.la)) {
       var vwRes = await withTimeout(fetchVworldForTarget(td.addr || q), 9000);
       applyVworld(vwRes);
     }
@@ -1102,13 +1155,18 @@
     MAP.markers.push(tMk);
 
     if (S.radiusOn) {
-      var rShow = (S.tab === "dealcheck" || S.tab === "report") ? S.dcRadiusM : 500;
-      var c = new naver.maps.Circle({
-        map: MAP.map, center: tLL, radius: rShow,
-        strokeColor: "#006839", strokeOpacity: 0.9, strokeWeight: 2, strokeStyle: "shortdash",
-        fillColor: "#2e7d5b", fillOpacity: 0.05, zIndex: 10
+      // 반경은 250m·500m 두 개를 함께 그린다(바깥 500m 성긴 점선 · 안쪽 250m 촘촘한 점선)
+      [500, 250].forEach(function (r) {
+        var c = new naver.maps.Circle({
+          map: MAP.map, center: tLL, radius: r,
+          strokeColor: r === 500 ? "#006839" : "#0a8f5a",
+          strokeOpacity: r === 500 ? 0.85 : 0.95,
+          strokeWeight: r === 500 ? 2 : 1.5,
+          strokeStyle: r === 500 ? "shortdash" : "dash",
+          fillColor: "#2e7d5b", fillOpacity: r === 500 ? 0.05 : 0.04, zIndex: 10
+        });
+        MAP.circles.push(c);
       });
-      MAP.circles.push(c);
     }
 
     if (S.tab === "overview") {
@@ -1324,7 +1382,7 @@
           '</div>' +
           '<ul style="margin:10px 0 0;padding-left:15px;font-size:11.5px;line-height:1.6;color:var(--fc-label)">' +
             '<li>비교사례를 보정하기 위해 주변 <b>반경 500m·최근 3년</b> 범위로 넓혀 반영했습니다.</li>' +
-            '<li>확장 범위(1km·5년)는 대상지 바로 주변과 토지가격이 다를 수 있어 참고값으로 보아야 합니다.' + (flow.wideQ25 ? ' (확장 중위 범위 ' + DC.fmtPppShort(flow.wideQ25) + '~' + DC.fmtPppShort(flow.wideQ75) + ')' : '') + '</li>' +
+            '<li>장기 표본(반경 500m·최근 5년)은 거래 시점이 달라 참고값으로 보아야 합니다.' + (flow.wideQ25 ? ' (장기 중위 범위 ' + DC.fmtPppShort(flow.wideQ25) + '~' + DC.fmtPppShort(flow.wideQ75) + ')' : '') + '</li>' +
             (flow.n ? '<li>반경 500m 유효거래 <b>' + flow.n + '건</b> 중 최근 1년은 ' + flow.recentN + '건이며, 최근 거래는 ' + DC.fmtPppShort(flow.q25) + '~' + DC.fmtPppShort(flow.q75) + '에 주로 형성되어 있습니다.</li>' : '<li>반경 500m에 비교할 토지 거래가 없습니다. 반경을 넓혀 확인해 주세요.</li>') +
             (yrsTxt ? '<li>연도별 중위는 ' + yrsTxt + '이며, 참고 흐름은 <b>' + trendLbl + '</b>입니다.</li>' : '') +
             (gapTxt ? '<li>' + gapTxt + '</li>' : '') +
@@ -1537,7 +1595,7 @@
             '<h2 style="font-size:16px;font-weight:800;color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
             '<p style="font-size:12px;color:var(--muted);margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다.</p>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:12px">' +
-              '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option><option value="1000">반경 1km</option></select>' +
+              '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option></select>' +
               '<select id="dc-yr-sel" class="tx-sel"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' +
               '<button type="button" class="dc-btn dc-btn-navy" id="dc-requery" style="height:34px;padding:0 12px">조회</button>' +
             '</div>' +
@@ -1578,7 +1636,8 @@
         DC.$("#dc-rad-sel").value = String(S.dcRadiusM);
         DC.$("#dc-yr-sel").value = String(S.dcYears);
         DC.$("#dc-requery").onclick = function () {
-          S.dcRadiusM = Number(DC.$("#dc-rad-sel").value);
+          var rSel = Number(DC.$("#dc-rad-sel").value);
+          S.dcRadiusM = (rSel === 250 || rSel === 500) ? rSel : 500;
           S.dcYears = Number(DC.$("#dc-yr-sel").value);
           prunePicks();
           if (selectedPickCount() < 1) autoPick();
@@ -1710,7 +1769,6 @@
                 '<div>시점수정: ' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률 (기준 ' + valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) + ')' : '미적용') + '</div>' +
                 '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(d.la) : ' (대지면적 입력 전)') + '</div>' +
                 '<div>+ 건물 잔존가치: ' + (valR.hasBldgInfo && valR.estBldgTotal > 0 ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</div>' +
-                '<div style="text-align:right;font-size:10.5px;color:#a8bdb3;margin-top:6px">by 신한투자증권 김준환</div>' +
               '</div>' +
             '</div>' +
             '<div class="rep-kpi-4 rep-avoid-break">' +
@@ -1726,30 +1784,30 @@
               '대상지 실거래 이력 — 본 필지는 <b>' + d.d + ' ' + DC.fmtEokFull(d.p) + '</b>(' + DC.fmtPpp(d.lppp) + ')에 거래된 이력이 있습니다.' +
             '</div>' : '') +
 
-          '<div class="rep-sec-title"><span>대상 부동산 개요</span><span style="font-size:11px;font-weight:500;color:var(--muted)">실거래 및 공부 기준</span></div>' +
+          '<div class="rep-sec-title"><span>대상 부동산 개요</span></div>' +
           '<table class="rep-tbl rep-avoid-break">' +
-            '<tr><th style="width:20%">유형 · 주용도</th><td style="width:30%">' + (d.k === "토지" ? ((d.fl || d.ba) ? "토지 (지상 건물 있음)" : "토지") : DC.esc(d.k) + ' · ' + DC.esc(d.u || '-')) + '</td><th style="width:20%">대지면적</th><td style="width:30%" class="num">' + DC.fmtArea(d.la) + '</td></tr>' +
-            '<tr><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : (d.fl ? '확인 필요 (' + DC.esc(d.fl) + ')' : '확인 필요')) + '</td><th>준공연도</th><td>' + (d.yb ? d.yb + '년 준공' : '확인 필요') + '</td></tr>' +
-            '<tr><th>규모</th><td>' + (d.fl ? DC.esc(d.fl) : '-') + '</td><th>지역 · 관할</th><td>' + DC.esc(DC.SIDO_FULL[d.sido] || d.sido) + ' ' + DC.esc(d.sgName) + ' ' + DC.esc(d.dn) + '</td></tr>' +
+            '<tr><th style="width:17%">유형</th><td style="width:33%">' + DC.esc(typeLabel(d)) + '</td><th style="width:17%">주용도</th><td style="width:33%">' + (purpsLabel(d) ? DC.esc(purpsLabel(d)) : '<span style="color:var(--muted)">확인 필요</span>') + '</td></tr>' +
+            '<tr><th>대지면적</th><td class="num">' + DC.fmtArea(d.la) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : '<span style="color:var(--muted)">확인 필요</span>') + '</td></tr>' +
+            '<tr><th>준공연도</th><td>' + (complYearLabel(d.yb) ? '<span class="num">' + complYearLabel(d.yb) + '</span>' : '<span style="color:var(--muted)">확인 필요</span>') + '</td><th>규모</th><td>' + (d.fl ? DC.esc(d.fl) : '<span style="color:var(--muted)">확인 필요</span>') + '</td></tr>' +
           '</table>' +
 
-          '<div class="rep-sec-title" style="margin-top:14px"><span>입지도 및 토지이용계획</span><span style="font-size:11px;font-weight:500;color:var(--muted)">네이버 지도 · 토지이음 기준</span></div>' +
+          '<div class="rep-sec-title" style="margin-top:14px"><span>입지도 및 토지이용계획</span></div>' +
           '<div class="rep-loc-grid rep-avoid-break">' +
             '<div class="rep-loc-card">' +
-              '<div class="rep-loc-card-t">대상지 입지도 (반경 500m)</div>' +
+              '<div class="rep-loc-card-t">대상지 입지도 (반경 250m, 500m)</div>' +
               '<div class="rep-loc-card-s">' + DC.esc(d.shortAddr) + ' 중심</div>' +
               '<div id="rep-mini-map" class="rep-mini-map"></div>' +
-              '<div style="font-size:10.5px;color:var(--muted);margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 500m</div>' +
+              '<div style="font-size:10.5px;color:var(--muted);margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 250m, 500m</div>' +
             '</div>' +
             '<div class="rep-loc-card">' +
-              '<div class="rep-loc-card-t">토지이용계획 (브이월드 · 토지이음)</div>' +
+              '<div class="rep-loc-card-t">토지이용계획</div>' +
               '<div class="rep-loc-card-s">' + DC.esc(d.addr) + '</div>' +
               '<div class="rep-land-row"><span>개별공시지가' + (d.gongsiYear ? ' (' + DC.esc(d.gongsiYear) + ')' : '') + '</span><strong class="num">' +
                 ((d.gongsiPpp || (valR && valR.gongsiPpp > 0))
                   ? DC.fmtPpp(d.gongsiPpp || valR.gongsiPpp) + (d.la > 0 ? ' (계 ' + DC.fmtEokFull((d.gongsiPpp || valR.gongsiPpp) * (d.la / DC.PY)) + ')' : '')
                   : '조회 중 또는 확인 필요') +
               '</strong></div>' +
-              '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + DC.esc(d.landUse || '조회 중 또는 확인 필요') + '</strong></div>' +
+              '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + DC.esc(d.landUse ? orderLandUse(String(d.landUse).split(/\s*,\s*/)) : '조회 중 또는 확인 필요') + '</strong></div>' +
               '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(d.la) + '</strong></div>' +
               '<div class="rep-land-row"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
               (function () {
@@ -1822,15 +1880,28 @@
       var miniEl = document.getElementById("rep-mini-map");
       if (miniEl && typeof naver !== "undefined" && naver.maps) {
         var rLL = new naver.maps.LatLng(S.targetLat, S.targetLng);
-        var rm = new naver.maps.Map(miniEl, { center: rLL, zoom: 15, mapDataControl: false, scaleControl: false });
+        // 두 반경(250m·500m)이 모두 들어오도록 고정 줌 대신 경계 맞춤(중심에서 560m 여유)
+        var rm = new naver.maps.Map(miniEl, { center: rLL, zoom: 14, mapDataControl: false, scaleControl: false });
         new naver.maps.Marker({
           position: rLL, map: rm,
           icon: { content: '<div class="dc-target-pin"></div>', anchor: new naver.maps.Point(14, 28) }
         });
+        var cosLat = Math.cos(S.targetLat * Math.PI / 180);
+        var dLat = 560 / 111320, dLng = 560 / (111320 * (cosLat || 1));
+        rm.fitBounds(new naver.maps.LatLngBounds(
+          new naver.maps.LatLng(S.targetLat - dLat, S.targetLng - dLng),
+          new naver.maps.LatLng(S.targetLat + dLat, S.targetLng + dLng)
+        ));
+        // 500m 바깥 점선(열은 회색·성긴 점선) · 250m 안쪽 점선(진한 초록·촘촘한 점선)으로 구분
         new naver.maps.Circle({
           map: rm, center: rLL, radius: 500,
-          strokeColor: "#112b23", strokeOpacity: 0.7, strokeWeight: 1.5, strokeStyle: "shortdash",
-          fillColor: "#006839", fillOpacity: 0.08
+          strokeColor: "#5d746a", strokeOpacity: 0.75, strokeWeight: 1.3, strokeStyle: "shortdash",
+          fillColor: "#006839", fillOpacity: 0.05, zIndex: 10
+        });
+        new naver.maps.Circle({
+          map: rm, center: rLL, radius: 250,
+          strokeColor: "#006839", strokeOpacity: 0.95, strokeWeight: 1.8, strokeStyle: "dash",
+          fillColor: "#006839", fillOpacity: 0.07, zIndex: 11
         });
       }
     }
