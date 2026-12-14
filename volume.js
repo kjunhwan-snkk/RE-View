@@ -3539,7 +3539,8 @@
       });
       M.park.rows.forEach(function (r) {
         var a = tx(r.aisleA), bb = tx(r.aisleB);
-        out.push('<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + bb[0].toFixed(1) + '" y2="' + bb[1].toFixed(1) + '" stroke="#8fb9a4" stroke-width="10" stroke-opacity="0.28" stroke-linecap="round"/>');
+        out.push('<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + bb[0].toFixed(1) + '" y2="' + bb[1].toFixed(1) + '" stroke="#a8c6b6" stroke-width="16" stroke-opacity="0.30" stroke-linecap="round"/>');
+        out.push('<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + bb[0].toFixed(1) + '" y2="' + bb[1].toFixed(1) + '" stroke="#7fa392" stroke-width="1.6" stroke-dasharray="10 8" stroke-opacity="0.75"/>');
       });
     }
     // 경계 치수 — 같은 길이가 반복되면 한 번만 표기
@@ -3562,7 +3563,7 @@
       var dY = b[3] - (M.daylightNeed || M.daylight.need);
       var a1 = tx([b[0], dY]), a2 = tx([b[2], dY]);
       out.push('<line x1="' + a1[0].toFixed(1) + '" y1="' + a1[1].toFixed(1) + '" x2="' + a2[0].toFixed(1) + '" y2="' + a2[1].toFixed(1) + '" stroke="#b8862a" stroke-width="1.6" stroke-dasharray="9 6"/>');
-      out.push('<text x="' + ((a1[0] + a2[0]) / 2).toFixed(1) + '" y="' + (a1[1] - 8).toFixed(1) + '" fill="#8a6418" font-size="20" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">일조권 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm</text>');
+      out.push('<text x="' + ((a1[0] + a2[0]) / 2).toFixed(1) + '" y="' + (a1[1] + 24).toFixed(1) + '" fill="#8a6418" font-size="20" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">일조권 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm</text>');
     }
     // 스케일바·북쪽
     var barM = (b[2] - b[0] > 60) ? 20 : 10, barPx = barM * scale;
