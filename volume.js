@@ -7,6 +7,7 @@
   "use strict";
 
   var PY = 3.305785;
+  var FONT_STACK = '"OneShinhan", "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif';
   var VW_KEY = "7F2C87C8-D328-45AB-8FEE-5F46E457C8F9";
   var LS_HIST = "dc_volume_history_v1";
   var LS_PARAM = "dc_volume_params_v1";
@@ -3201,60 +3202,842 @@
     }
   }
 
-  /* ---------------- 인쇄 요약 ---------------- */
-  function renderPrintSummary() {
-    var M = S.M;
-    var box = $("#vs-print-summary");
-    if (!M || !box) return;
-    var B = bizCalc();
-    var areaTbl = $("#vs-area-table") ? $("#vs-area-table").querySelector("table") : null;
-    var bizTbl = $("#vs-biz-table") ? $("#vs-biz-table").querySelector("table") : null;
-    var svgEl = $("#vs-svg");
-    var planHtml = "";
-    if (svgEl) {
-      var clone = svgEl.cloneNode(true);
-      // 복제본이 id를 그대로 가지면 #vs-svg 조회가 인쇄용 복제본을 먼저 잡아
-      // 탭 전환(숨김)·도면 갱신이 엉뚱한 요소에 적용된다.
-      clone.removeAttribute("id");
-      clone.removeAttribute("style");
-      clone.setAttribute("width", "100%");
-      clone.removeAttribute("height");
-      clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
-      clone.style.maxHeight = "88mm";
-      planHtml = '<div class="vs-print-plan">' + clone.outerHTML + '</div>';
+  /* ---------------- 인쇄 리포트 (A4 · 7장) ----------------
+     상업용 부동산 규모검토 리포트의 표준 구성을 따르되, 알이뷰의 딥 포레스트 그린·아로마티카 그린·
+     민트 포인트로 다시 그렸습니다. 표지는 3D 매스, 본문은 라이트 톤 도면을 사용해 인쇄에서 읽히게 했습니다. */
+
+  var RP_MASS = {
+    dark: {
+      bg1: "#0e251d", bg2: "#1d4a39", ground: "rgba(126,201,162,.07)", groundLine: "rgba(126,201,162,.5)",
+      top: "#6dbd9b", wallA: "#3a8567", wallB: "#27614c", wallC: "#2b6a53",
+      core: "#7ec9a2", coreTop: "#b7e6cd", edge: "rgba(8,28,21,.48)",
+      label: "#eaf5ef", sub: "#a9cdba", accent: "#7ec9a2", shadow: "rgba(0,0,0,.35)"
+    },
+    light: {
+      bg1: "#ffffff", bg2: "#f2f8f4", ground: "#e8f2ec", groundLine: "rgba(17,43,35,.28)",
+      top: "#cbe4d7", wallA: "#a6cbb9", wallB: "#8bb8a3", wallC: "#9cc3b0",
+      core: "#112b23", coreTop: "#2e7d5b", edge: "rgba(17,43,35,.42)",
+      label: "#112b23", sub: "#4c6b5e", accent: "#006839", shadow: "rgba(17,43,35,.20)"
     }
-    var bizKpis = B ? [[ "총사업비", eok(B.total) ], [ "필요 자기자금", eok(B.self) ], [ "예상 사업이익", B.profit == null ? "미산정" : eok(B.profit) ]] : [];
-    box.innerHTML =
-      '<div class="vs-print-head">' +
-        '<div class="vs-print-brand"><img src="assets/review-icon.svg" alt="" /> <b>RE<span>view</span></b> <em>알이뷰</em></div>' +
-        '<h2>규모검토 요약</h2>' +
-        '<p class="vs-print-sub">' + esc(S.addr) + ' · ' + new Date().toLocaleDateString("ko-KR") + '</p>' +
-      '</div>' +
-      '<table class="vs-table vs-print-tbl"><tbody>' +
-      [[ "대지면적", m2p(M.A)], [ "용도지역", S.districts.map(function (d) { return d.name + " " + n0(pyeong(d.area)) + "평"; }).join(" / ")],
-       [ "계획 용도", profileOf().label + " (" + esc(basisLabel()) + " 기준)"],
-       [ "건축면적", m2p(M.foot)], [ "연면적", m2p(M.total)], [ "용적률", n2(M.far) + "% (상한 " + n2(M.farLimit) + "%)"],
-       [ "건폐율", n2(M.bcr) + "% (상한 " + n2(M.bcrLimit) + "%)"], [ "규모", "지상 " + S.params.floors + "층 / 지하 " + S.params.basement + "층"],
-       [ "높이", n1(M.hTop) + "m"], [ "주차", "계획 " + M.planTotal + "대 / 필요 " + M.need + "대"],
-       [ "총사업비", eok(B.total)], [ "예상 사업이익", B.profit == null ? "미산정" : eok(B.profit)]]
-      .map(function (r) { return '<tr><th style="text-align:left;width:120px">' + r[0] + '</th><td style="text-align:left">' + r[1] + '</td></tr>'; }).join("") +
-      '</tbody></table>' +
-      (planHtml
-        ? '<div class="vs-print-sec"><h3>2D 배치도</h3>' + planHtml +
-          '<p class="vs-print-note">대지 경계·건축 바닥·코어 위치를 1층 기준으로 표시했습니다.</p></div>'
-        : '') +
-      (areaTbl
-        ? '<div class="vs-print-sec vs-print-break"><h3>층별 면적표</h3><div class="vs-print-tbl-wrap">' + areaTbl.outerHTML +
-          '<p class="vs-print-note">면적은 ㎡ 기준입니다. 전용 + 층공용 + 주차·설비 = 층전체.</p></div></div>'
-        : '') +
-      (bizTbl
-        ? '<div class="vs-print-sec"><h3>간단 사업수지</h3>' +
-          '<div class="vs-print-kpis">' + bizKpis.map(function (k) { return '<div><span>' + k[0] + '</span><b>' + k[1] + '</b></div>'; }).join("") + '</div>' +
-          '<div class="vs-print-tbl-wrap">' + bizTbl.outerHTML + '</div>' +
-          (B ? '<p class="vs-print-note">손익분기 매각가 ' + eok(B.bep) + ' · 총투자 대비 수익률 ' + (B.roi == null ? "미산정" : n1(B.roi) + "%") + ' · 자기자본 수익률 ' + (B.roe == null ? "미산정" : n1(B.roe) + "%") + '</p>' : '') +
-          '</div>'
-        : '') +
-      '<p class="vs-print-note" style="margin-top:8px">본 검토는 공개 데이터와 입력 조건에 따른 개략 검토이며, 인허가 가능성·설계 적정성을 확정하지 않습니다. · 알이뷰 REview</p>';
+  };
+
+  /* 대지·층 폴리곤을 회전 투영해 매스를 그립니다 (영상·표지 공용)
+     면 단위로 깊이를 계산해 먼 것부터 그리는 화가 알고리즘입니다. */
+  function drawMassScene(g, W, H, o) {
+    var M = S.M;
+    if (!M || !S.localPoly || !S.localPoly.length) return null;
+    var pal = RP_MASS[o.pal || "dark"];
+    var yaw = o.yaw == null ? -0.62 : o.yaw;
+    var tilt = (o.tilt == null ? 56 : o.tilt) * Math.PI / 180;
+    var explode = o.explode || 0;
+    var gap = explode * (S.params.floorHeight * 0.36);
+    var floors = S.params.floors, f1 = S.params.f1Height, fh = S.params.floorHeight;
+    var polys = (M.floorPolys && M.floorPolys.length) ? M.floorPolys : [S.localPoly];
+    var c = centroid(S.localPoly);
+    var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    var sinT = Math.sin(tilt), cosT = Math.cos(tilt);
+
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (var i = 0; i < polys.length; i++) {
+      for (var j = 0; j < polys[i].length; j++) {
+        var px = polys[i][j][0] - c[0], py = polys[i][j][1] - c[1];
+        var rx = px * cosY - py * sinY, ry = px * sinY + py * cosY;
+        if (rx < minX) minX = rx; if (rx > maxX) maxX = rx;
+        if (ry < minY) minY = ry; if (ry > maxY) maxY = ry;
+      }
+    }
+    var zTop = f1 + (floors - 1) * fh + gap * floors + 2.6;
+    var zBot = -((S.params.basement >= 1 ? S.params.b1Height : 0) + (S.params.basement > 1 ? (S.params.basement - 1) * S.params.b2Height : 0));
+    var spanW = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+    var spanH = spanY * sinT + (zTop - zBot) * cosT;
+    var scale = Math.min((W * (o.fillX || 0.74)) / spanW, (H * (o.fillY || 0.66)) / spanH);
+    var cx = W * (o.cx == null ? 0.5 : o.cx);
+    var cy = H * (o.cy == null ? 0.56 : o.cy) + ((zTop + zBot) / 2) * scale * cosT;
+
+    function pr(p, z) {
+      var qx = p[0] - c[0], qy = p[1] - c[1];
+      var rx = qx * cosY - qy * sinY, ry = qx * sinY + qy * cosY;
+      return [cx + rx * scale, cy + ry * scale * sinT - z * scale * cosT, ry];
+    }
+    function path(pts) {
+      g.beginPath();
+      g.moveTo(pts[0][0], pts[0][1]);
+      for (var k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
+      g.closePath();
+    }
+    function area2(pl) {
+      var s = 0;
+      for (var k = 0; k < pl.length; k++) {
+        var a = pl[k], b = pl[(k + 1) % pl.length];
+        s += a[0] * b[1] - b[0] * a[1];
+      }
+      return s;
+    }
+    var lightDir = [-0.6, -0.8];
+
+    /* 지면 */
+    if (o.ground !== false) {
+      var sitePts = S.localPoly.map(function (p) { return pr(p, 0); });
+      if (o.shadow) {
+        g.save();
+        g.globalAlpha = 0.35;
+        g.translate(W * 0.012, H * 0.016);
+        g.fillStyle = pal.shadow;
+        path(sitePts); g.fill();
+        g.restore();
+      }
+      g.fillStyle = pal.ground; path(sitePts); g.fill();
+      g.strokeStyle = pal.groundLine; g.lineWidth = Math.max(1.2, scale * 0.05);
+      g.setLineDash([Math.max(6, scale * 0.6), Math.max(4, scale * 0.35)]); g.stroke(); g.setLineDash([]);
+      if (o.grid !== false) {
+        g.save(); g.beginPath(); path(sitePts); g.clip();
+        var bb = bbox(S.localPoly);
+        g.strokeStyle = pal.groundLine; g.globalAlpha = 0.28; g.lineWidth = 1;
+        for (var gx = Math.ceil(bb[0] / 10) * 10; gx < bb[2]; gx += 10) {
+          var p1 = pr([gx, bb[1]], 0), p2 = pr([gx, bb[3]], 0);
+          g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+        }
+        for (var gy = Math.ceil(bb[1] / 10) * 10; gy < bb[3]; gy += 10) {
+          var q1 = pr([bb[0], gy], 0), q2 = pr([bb[2], gy], 0);
+          g.beginPath(); g.moveTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); g.stroke();
+        }
+        g.restore();
+      }
+    }
+
+    var faces = [];
+    function box(pl, z0, z1, topCol, wallA, wallB, isCore) {
+      var sign = area2(pl) > 0 ? 1 : -1;
+      var depthAcc = 0;
+      for (var k = 0; k < pl.length; k++) {
+        var a = pl[k], b2 = pl[(k + 1) % pl.length];
+        var q0 = pr(a, z0), q1 = pr(b2, z0), q2 = pr(b2, z1), q3 = pr(a, z1);
+        depthAcc += (q0[2] + q1[2]) / 2;
+        var dx = q1[0] - q0[0], dy = q1[1] - q0[1];
+        var len = Math.hypot(dx, dy) || 1;
+        var nx = (dy / len) * sign, ny = (-dx / len) * sign;
+        var lam = Math.max(0, nx * lightDir[0] + ny * lightDir[1]);
+        var shade = 0.68 + 0.34 * lam;
+        faces.push({
+          depth: (q0[2] + q1[2]) / 2,
+          pts: [q0, q1, q2, q3],
+          col: mixHex(lam > 0.5 ? wallA : wallB, shade),
+          top: false, core: !!isCore
+        });
+      }
+      var top = pl.map(function (p) { return pr(p, z1); });
+      faces.push({ depth: depthAcc / Math.max(1, pl.length) + 0.02, pts: top, col: topCol, top: true, core: !!isCore });
+    }
+
+    // 지하 매스 — 지상 매스 뒤에 가려지므로 기본은 그리지 않는다(단면 표현 opt.under 일 때만)
+    if (o.under && S.params.basement >= 1) {
+      var bPoly = scalePoly(S.localPoly, Math.sqrt(Math.min(1, S.params.basementRatio / 100)) * 0.995);
+      box(bPoly, zBot, 0, mixHex(pal.wallB, 0.86), mixHex(pal.wallA, 0.72), mixHex(pal.wallB, 0.66), false);
+    }
+    // 지상 층
+    for (var f = 1; f <= floors; f++) {
+      var z0 = (f === 1 ? 0 : f1 + (f - 2) * fh) + (f - 1) * gap;
+      var thick = (f === 1 ? f1 : fh) * (explode ? 0.8 : 0.985);
+      var pl = polys[f - 1] || polys[polys.length - 1];
+      var hi = o.highlight === f;
+      box(pl, z0, z0 + thick,
+        mixHex(pal.top, hi ? 1.14 : 1),
+        mixHex(pal.wallA, hi ? 1.18 : 1),
+        mixHex(pal.wallB, hi ? 1.14 : 1), false);
+    }
+    // 옥탑 코어 (계단·EV 실)
+    var corePoly = o.core ? M.corePoly : null;
+    var roofZ = (f1 + (floors - 1) * fh) + (floors - 1) * gap + (floors === 1 ? f1 : fh) * (explode ? 0.8 : 0.985);
+    if (corePoly && corePoly.length > 2) {
+      box(corePoly, roofZ, roofZ + Math.max(2.0, f1 * 0.5), mixHex(pal.coreTop, 1), pal.core, mixHex(pal.core, 0.86), true);
+    }
+
+    faces.sort(function (a, b2) { return a.depth - b2.depth; });
+    faces.forEach(function (fc) {
+      g.fillStyle = fc.col;
+      path(fc.pts); g.fill();
+      g.strokeStyle = pal.edge; g.lineWidth = Math.max(1, scale * 0.03); g.stroke();
+      if (fc.top && !fc.core) {
+        g.strokeStyle = mixHex(pal.top, 1.2); g.lineWidth = Math.max(1.4, scale * 0.05);
+        path(fc.pts); g.stroke();
+      }
+    });
+
+    /* 창호 띠 — 벽면에 얇은 밝은 선을 넣어 스케일을 읽게 한다 */
+    g.save();
+    g.globalAlpha = o.pal === "light" ? 0.5 : 0.3;
+    g.strokeStyle = o.pal === "light" ? "#ffffff" : "#d6f0e2";
+    g.lineWidth = Math.max(1, scale * 0.018);
+    for (var ff = 1; ff <= floors; ff++) {
+      var zz0 = (ff === 1 ? 0 : f1 + (ff - 2) * fh) + (ff - 1) * gap;
+      var zz1 = zz0 + (ff === 1 ? f1 : fh) * (explode ? 0.8 : 0.985);
+      var plf = polys[ff - 1] || polys[polys.length - 1];
+      var zz = zz0 + (zz1 - zz0) * 0.58;
+      g.beginPath();
+      for (var q = 0; q < plf.length; q++) {
+        var r0 = pr(plf[q], zz), r1 = pr(plf[(q + 1) % plf.length], zz);
+        g.moveTo(r0[0], r0[1]); g.lineTo(r1[0], r1[1]);
+      }
+      g.stroke();
+    }
+    g.restore();
+
+    /* 층 라벨 (분해도) */
+    if (o.labels && explode) {
+      g.font = "700 " + Math.round(W * (o.labelSize || 0.019)) + "px " + FONT_STACK;
+      g.textAlign = "left"; g.textBaseline = "middle";
+      var shown = 0;
+      for (var lf = floors; lf >= 1 && shown < (o.maxLabels || 6); lf--, shown++) {
+        var lz0 = (lf === 1 ? 0 : f1 + (lf - 2) * fh) + (lf - 1) * gap;
+        var lz1 = lz0 + (lf === 1 ? f1 : fh) * 0.8;
+        var pll = polys[lf - 1] || polys[polys.length - 1];
+        var mid = (lz0 + lz1) / 2;
+        var best = null, maxRx = -1e9;
+        for (var m = 0; m < pll.length; m++) {
+          var rrr = pr(pll[m], mid);
+          if (rrr[0] > maxRx) { maxRx = rrr[0]; best = rrr; }
+        }
+        var lx = maxRx + W * 0.022, ly = best[1];
+        var txt = (lf === 1 ? "1F" : lf + "F") + "  " + (S.params.uses[lf - 1] || "") + " · " + n0(pyeong(M.floorAreas[lf - 1] || 0)) + "평";
+        g.strokeStyle = pal.accent; g.globalAlpha = 0.5; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(maxRx + 2, ly); g.lineTo(lx - 7, ly); g.stroke();
+        g.globalAlpha = 1;
+        var tw = g.measureText(txt).width;
+        if (lx + tw > W - W * 0.02) lx = W - W * 0.02 - tw;
+        g.fillStyle = pal.bg1; g.globalAlpha = 0.55;
+        g.fillRect(lx - 5, ly - W * 0.014, tw + 10, W * 0.028);
+        g.globalAlpha = 1;
+        g.fillStyle = pal.label;
+        g.fillText(txt, lx, ly);
+      }
+    }
+
+    /* 높이 치수선 */
+    if (o.dims) {
+      var dimX = cx + minX * scale - W * 0.055;
+      var edge = (minY + maxY) / 2 * scale * sinT * 0.25;
+      var pTop = [dimX, cy + edge - zTop * scale * cosT];
+      var pBot = [dimX, cy + edge];
+      g.strokeStyle = pal.sub; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(pTop[0], pTop[1]); g.lineTo(pBot[0], pBot[1]); g.stroke();
+      [pTop, pBot].forEach(function (p) {
+        g.beginPath(); g.moveTo(p[0] - 4, p[1] + 4); g.lineTo(p[0] + 4, p[1] - 4); g.stroke();
+      });
+      g.save();
+      g.translate(dimX - W * 0.012, (pTop[1] + pBot[1]) / 2);
+      g.rotate(-Math.PI / 2);
+      g.fillStyle = pal.sub; g.font = "700 " + Math.round(W * 0.017) + "px " + FONT_STACK;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("지상 " + n1(M.hTop) + "m", 0, 0);
+      g.restore();
+      var siteLeft = pr(S.localPoly[0], 0);
+      for (var si = 1; si < S.localPoly.length; si++) {
+        var sp = pr(S.localPoly[si], 0);
+        if (sp[0] < siteLeft[0]) siteLeft = sp;
+      }
+      g.strokeStyle = pal.accent; g.globalAlpha = 0.45; g.setLineDash([6, 5]);
+      g.beginPath(); g.moveTo(dimX - 4, pBot[1]); g.lineTo(siteLeft[0] - 2, pBot[1]); g.stroke();
+      g.setLineDash([]); g.globalAlpha = 1;
+      g.fillStyle = pal.accent; g.font = "700 " + Math.round(W * 0.015) + "px " + FONT_STACK;
+      g.textAlign = "left"; g.textBaseline = "alphabetic";
+      g.fillText("GL ±0.0", dimX + 5, pBot[1] + W * 0.026);
+    }
+    return { scale: scale, cx: cx, cy: cy };
+  }
+
+  function hexToRgb(h) {
+    h = String(h).replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function mixHex(hex, k) {
+    var c = hexToRgb(hex);
+    return "rgb(" + c.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }).join(",") + ")";
+  }
+
+  function massImage(W, H, pal, opt) {
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var g = cv.getContext("2d");
+    var o = opt || {};
+    var grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, RP_MASS[pal].bg1); grad.addColorStop(1, RP_MASS[pal].bg2);
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    drawMassScene(g, W, H, {
+      pal: pal, yaw: o.yaw, tilt: o.tilt, explode: o.explode, dims: o.dims,
+      labels: o.labels, highlight: o.highlight, fillX: o.fillX, fillY: o.fillY, cy: o.cy, grid: o.grid
+    });
+    return cv.toDataURL("image/png");
+  }
+
+  /* 라이트 톤 인쇄 도면 (배치/주차) */
+  function printPlanSvg(kind) {
+    var M = S.M;
+    if (!M || !S.localPoly.length) return "";
+    var parking = kind === "parking";
+    var W = 1160, H = 720, pad = 74;
+    var poly = S.localPoly, b = bbox(poly);
+    var w = Math.max(1, b[2] - b[0]), h = Math.max(1, b[3] - b[1]);
+    var scale = Math.min((W - pad * 2) / w, (H - pad * 2) / h);
+    var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    function tx(p) { return [(p[0] - cx) * scale + W / 2, -(p[1] - cy) * scale + H / 2]; }
+    function d(pl) {
+      return pl.map(function (p, i) { var q = tx(p); return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ") + " Z";
+    }
+    function polyline(pl) {
+      return pl.map(function (p, i) { var q = tx(p); return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join(" ");
+    }
+    var out = [];
+    out.push('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" class="rp-plan-svg">');
+    out.push('<rect width="' + W + '" height="' + H + '" fill="#ffffff"/>');
+    // 10m 그리드
+    out.push('<g stroke="#dbe9e1" stroke-width="1">');
+    for (var gx = Math.floor(b[0] / 10) * 10; gx <= b[2]; gx += 10) {
+      var p1 = tx([gx, b[1] - 4]), p2 = tx([gx, b[3] + 4]);
+      out.push('<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '"/>');
+    }
+    for (var gy = Math.floor(b[1] / 10) * 10; gy <= b[3]; gy += 10) {
+      var q1 = tx([b[0] - 4, gy]), q2 = tx([b[2] + 4, gy]);
+      out.push('<line x1="' + q1[0].toFixed(1) + '" y1="' + q1[1].toFixed(1) + '" x2="' + q2[0].toFixed(1) + '" y2="' + q2[1].toFixed(1) + '"/>');
+    }
+    out.push('</g>');
+    // 대지
+    out.push('<path d="' + d(poly) + '" fill="#eef7f1" stroke="#112b23" stroke-width="2.4"/>');
+    // 건축 바닥(1층 기준) — 대각 해치로 대지와 구분
+    var footPoly = (M.floorPolys && M.floorPolys[0]) || M.footPoly || scalePoly(poly, 0.7);
+    out.push('<defs><pattern id="rp-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
+      '<rect width="9" height="9" fill="#ffffff" fill-opacity="0"/><rect width="9" height="9" fill="#2e7d5b" fill-opacity=".10"/>' +
+      '<line x1="0" y1="0" x2="0" y2="9" stroke="#2e7d5b" stroke-width="1.1" stroke-opacity=".35"/></pattern></defs>');
+    out.push('<path d="' + d(footPoly) + '" fill="#e8f4ed"/>');
+    out.push('<path d="' + d(footPoly) + '" fill="url(#rp-hatch)" stroke="#1f6a4c" stroke-width="2.6"/>');
+    if (!parking) {
+      var fxs = footPoly.map(tx);
+      var fw = Math.max.apply(null, fxs.map(function (p) { return p[0]; })) - Math.min.apply(null, fxs.map(function (p) { return p[0]; }));
+      var fh2 = Math.max.apply(null, fxs.map(function (p) { return p[1]; })) - Math.min.apply(null, fxs.map(function (p) { return p[1]; }));
+      var fsz = clamp(Math.min(fw / 9, fh2 / 7), 12, 21);
+      var fcx = (Math.max.apply(null, fxs.map(function (p) { return p[0]; })) + Math.min.apply(null, fxs.map(function (p) { return p[0]; }))) / 2;
+      var fcy = Math.min.apply(null, fxs.map(function (p) { return p[1]; })) + fsz * 1.35;
+      out.push('<text x="' + fcx.toFixed(1) + '" y="' + fcy.toFixed(1) + '" fill="#134a35" font-size="' + fsz.toFixed(1) + '" font-weight="800" text-anchor="middle">건축면적 ' + n0(M.foot) + '㎡</text>');
+      out.push('<text x="' + fcx.toFixed(1) + '" y="' + (fcy + fsz * 1.05).toFixed(1) + '" fill="#3d5a4e" font-size="' + (fsz * 0.78).toFixed(1) + '" font-weight="700" text-anchor="middle">' + n1(pyeong(M.foot)) + '평 · 건폐율 ' + n2(M.bcr) + '%</text>');
+    }
+    // 코어
+    if (M.corePoly) {
+      out.push('<path d="' + d(M.corePoly) + '" fill="#112b23" stroke="#0b1d17" stroke-width="1.2"/>');
+      var cc = tx(centroid(M.corePoly));
+      var xs = M.corePoly.map(tx);
+      var cw = Math.max.apply(null, xs.map(function (p) { return p[0]; })) - Math.min.apply(null, xs.map(function (p) { return p[0]; }));
+      var fs = clamp(cw / 5.6, 15, 26);
+      out.push('<text x="' + cc[0].toFixed(1) + '" y="' + (cc[1] + fs * 0.36).toFixed(1) + '" fill=\"#ffffff\" font-size="' + fs.toFixed(1) + '" font-weight="700" text-anchor="middle">코어 ' + n0(M.core) + '㎡</text>');
+    }
+    // 주차
+    if (parking) {
+      M.park.stalls.forEach(function (st) {
+        var q = rectCorners(st).map(tx);
+        out.push('<path d="' + q.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ") + ' Z" fill="' + (st.dis ? "#f6e3bd" : "#f2e2c0") + '" stroke="#b9903f" stroke-width="1.1"/>');
+        var c0 = tx([st.x, st.y]);
+        out.push('<text x="' + c0[0].toFixed(1) + '" y="' + (c0[1] + 5).toFixed(1) + '" fill="#5c4413" font-size="15" font-weight="700" text-anchor="middle">' + (st.dis ? "♿" : st.n) + '</text>');
+      });
+      M.park.rows.forEach(function (r) {
+        var a = tx(r.aisleA), bb = tx(r.aisleB);
+        out.push('<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + bb[0].toFixed(1) + '" y2="' + bb[1].toFixed(1) + '" stroke="#8fb9a4" stroke-width="10" stroke-opacity="0.28" stroke-linecap="round"/>');
+      });
+    }
+    // 경계 치수 — 같은 길이가 반복되면 한 번만 표기
+    var seenLen = {};
+    for (var i = 0; i < poly.length; i++) {
+      var e1 = poly[i], e2 = poly[(i + 1) % poly.length];
+      var len = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
+      if (len < 6) continue;
+      var key = len.toFixed(1);
+      if (seenLen[key]) continue;
+      seenLen[key] = true;
+      var mid = tx([(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2]);
+      var ox = mid[0] - W / 2, oy = mid[1] - H / 2;
+      var on = Math.hypot(ox, oy) || 1;
+      var lx2 = mid[0] + ox / on * 44, ly2 = mid[1] + oy / on * 44;
+      out.push('<text x="' + lx2.toFixed(1) + '" y="' + (ly2 + 5).toFixed(1) + '" fill="#3d5a4e" font-size="19" font-weight="700" text-anchor="middle">' + n1(len) + 'm</text>');
+    }
+    // 일조권 이격선 (건축 바닥 위에 표기)
+    if (M.daylight && M.daylight.applies) {
+      var dY = b[3] - (M.daylightNeed || M.daylight.need);
+      var a1 = tx([b[0], dY]), a2 = tx([b[2], dY]);
+      out.push('<line x1="' + a1[0].toFixed(1) + '" y1="' + a1[1].toFixed(1) + '" x2="' + a2[0].toFixed(1) + '" y2="' + a2[1].toFixed(1) + '" stroke="#b8862a" stroke-width="1.6" stroke-dasharray="9 6"/>');
+      out.push('<text x="' + ((a1[0] + a2[0]) / 2).toFixed(1) + '" y="' + (a1[1] - 8).toFixed(1) + '" fill="#8a6418" font-size="20" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">일조권 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm</text>');
+    }
+    // 스케일바·북쪽
+    var barM = (b[2] - b[0] > 60) ? 20 : 10, barPx = barM * scale;
+    var bx = 34, by = H - 34;
+    out.push('<g><line x1="' + bx + '" y1="' + by + '" x2="' + (bx + barPx).toFixed(1) + '" y2="' + by + '" stroke="#112b23" stroke-width="2.4"/>' +
+      '<line x1="' + bx + '" y1="' + (by - 5) + '" x2="' + bx + '" y2="' + (by + 5) + '" stroke="#112b23" stroke-width="2.4"/>' +
+      '<line x1="' + (bx + barPx).toFixed(1) + '" y1="' + (by - 5) + '" x2="' + (bx + barPx).toFixed(1) + '" y2="' + (by + 5) + '" stroke="#112b23" stroke-width="2.4"/>' +
+      '<text x="' + (bx + barPx / 2).toFixed(1) + '" y="' + (by - 9) + '" fill="#112b23" font-size="17" font-weight="700" text-anchor="middle">' + barM + 'm</text></g>');
+    out.push('<g transform="translate(' + (W - 52) + ',44)"><path d="M0 26 L10 0 L20 26 L10 19 Z" fill="#112b23"/><text x="10" y="44" fill="#112b23" font-size="18" font-weight="700" text-anchor="middle">N</text></g>');
+    out.push('</svg>');
+    return out.join("");
+  }
+
+  function rpDef(label, val) {
+    return '<div class="rp-def"><dt>' + label + '</dt><dd>' + val + '</dd></div>';
+  }
+  function rpTd(v, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>'; }
+  function rpPageHead(no, title, addr) {
+    return '<div class="rp-head">' +
+      '<div class="rp-brand"><img src="assets/review-icon.svg" alt="" /><b>RE<span>view</span></b><em>알이뷰</em>' +
+      '<span class="rp-brand-line">' + esc(addr) + '</span></div>' +
+      '<div class="rp-num"><b>' + no + '</b><span>' + esc(title) + '</span></div>' +
+      '</div>';
+  }
+  function rpPageFoot(n, total) {
+    return '<div class="rp-foot"><span>알이뷰 REview · 건축규모 검토서</span>' +
+      '<span>' + esc(S.addr) + '</span><span>' + n + ' / ' + total + '</span></div>';
+  }
+
+  function buildReport() {
+    var M = S.M;
+    if (!M || !S.ready) return "";
+    var p = S.params, B = bizCalc(), prof = profileOf();
+    var today = new Date();
+    var dateStr = today.getFullYear() + ". " + (today.getMonth() + 1) + ". " + today.getDate() + ".";
+    var total = 8;
+    var zones = zoneLimits();
+    var massUrl = massImage(900, 1240, "dark", { yaw: -0.62, tilt: 56, fillX: 0.82, fillY: 0.74, cy: 0.54, dims: true });
+    var pages = [];
+
+    /* ---- 1. 표지 ---- */
+    pages.push(
+      '<section class="rp-page rp-cover">' +
+        '<div class="rp-cover-top">' +
+          '<div class="rp-brand rp-brand-lg"><img src="assets/review-icon-dark.svg" alt="" /><b>RE<span>view</span></b><em>알이뷰</em></div>' +
+          '<div class="rp-cover-kicker">건축 규모 사전검토 · VOLUME STUDY</div>' +
+          '<h1>건축규모 검토서</h1>' +
+          '<p class="rp-cover-addr">' + esc(S.addr) + '</p>' +
+          '<p class="rp-cover-meta">' + esc(zones.map(function (z) { return z.name; }).join(" · ") || "용도지역 미확인") + ' · ' + esc(prof.label) + '</p>' +
+          '<div class="rp-cover-facts">' +
+            '<div><span>대지면적</span><b>' + n1(pyeong(M.A)) + '평</b><em>' + n0(M.A) + '㎡</em></div>' +
+            '<div><span>계획 규모</span><b>지상 ' + p.floors + '층</b><em>지하 ' + p.basement + '층</em></div>' +
+            '<div><span>연면적</span><b>' + n1(pyeong(M.total)) + '평</b><em>' + n0(M.total) + '㎡</em></div>' +
+            '<div><span>용적률</span><b>' + n2(M.far) + '%</b><em>상한 ' + n2(M.farLimit) + '%</em></div>' +
+            '<div><span>건폐율</span><b>' + n2(M.bcr) + '%</b><em>상한 ' + n2(M.bcrLimit) + '%</em></div>' +
+            '<div><span>계획 주차</span><b>' + M.planTotal + '대</b><em>필요 ' + M.need + '대</em></div>' +
+          '</div>' +
+          '<p class="rp-cover-sum">' + esc(prof.label) + ' 기준 지상 ' + p.floors + '층·지하 ' + p.basement + '층, 연면적 ' + n1(pyeong(M.total)) + '평 규모가 가능합니다. ' +
+            '용적률 ' + n2(M.far) + '%로 ' + (M.farGap > 0 ? '상한 ' + n2(M.farLimit) + '% 대비 ' + n2(M.farGap) + '%p 여유' : '상한 ' + n2(M.farLimit) + '% 초과') + '가 있고, 법정 주차 ' + M.need + '대에 대해 ' + M.planTotal + '대를 계획했습니다.</p>' +
+        '</div>' +
+        '<div class="rp-cover-band">' +
+          '<img src="' + massImage(1500, 860, "dark", { yaw: -0.58, tilt: 50, fillX: 0.46, fillY: 0.82, cy: 0.6, dims: true, grid: false }) + '" alt="" />' +
+          '<div class="rp-cover-band-fade"></div>' +
+          '<div class="rp-cover-foot">' +
+            '<div><span>작성</span><b>신한투자증권 부동산팀 수석 김준환</b></div>' +
+            '<div><span>작성일</span><b>' + dateStr + '</b></div>' +
+            '<p>본 검토서는 공개 데이터(VWorld·국토교통부)와 입력 조건에 따른 개략 검토이며, 인허가 가능성·설계 적정성을 확정하지 않습니다.</p>' +
+          '</div>' +
+        '</div>' +
+      '</section>');
+
+    /* ---- 2. 대상지 개요 ---- */
+    var desigHtml = (S.designations || []).filter(function (d) { return d.name && !/^도시지역$/.test(d.name); })
+      .map(function (d) {
+        return '<span class="rp-chip' + (d.flag === "저촉" ? " touch" : "") + '">' + esc(d.name) + '<i>' + esc(d.flag || "") + '</i></span>';
+      }).join("");
+    var zoneRows = zones.map(function (z) {
+      return '<tr>' + rpTd(esc(z.name), "l") + rpTd(n0(z.area) + ' (' + n1(pyeong(z.area)) + ')') + rpTd(z.bcr + '%') + rpTd(z.far + '%') + '</tr>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("01", "대상지 개요", S.addr) +
+        '<div class="rp-fig rp-fig-wide">' + printPlanSvg("plan") +
+          '<p class="rp-cap">1층 기준 배치도 · 대지 경계(진한 선) · 건축 바닥(해치) · 코어(검정) · 일조권 이격(점선)</p></div>' +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">토지 기본정보</h3>' +
+            '<div class="rp-defs">' +
+              rpDef("지번", esc(S.addr)) +
+              rpDef("PNU", esc(S.pnu || "-")) +
+              rpDef("지목", esc(S.jimok || "-")) +
+              rpDef("대장상 대지면적", m2p(S.la)) +
+              rpDef("개별공시지가", S.jiga ? n0(S.jiga) + "원/㎡" + (S.jigaYear ? " (" + S.jigaYear + ")" : "") : "-") +
+              rpDef("공시지가 기준 평가액", S.jiga ? eok(S.jiga * S.la / 10000) : "-") +
+              rpDef("기존 건물", S.bldg ? ([S.bldg.ba ? m2p(S.bldg.ba) : null, S.bldg.yb ? S.bldg.yb + "년" : null].filter(Boolean).join(" · ") || "-") : "-") +
+              rpDef("지구단위계획", dguInside().length ? "포함 · " + esc(dguInside().map(function (d) { return d.name; }).join(", ")) : (dguNear() ? "접함(경계 인접)" : "해당 없음")) +
+            '</div>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">용도지역 편입 면적</h3>' +
+            '<table class="rp-tbl"><thead><tr><th>용도지역</th><th>면적(㎡ · 평)</th><th>건폐율</th><th>용적률</th></tr></thead><tbody>' + zoneRows + '</tbody>' +
+            '<tfoot><tr><td>합계</td><td>' + n0(M.A) + ' (' + n1(pyeong(M.A)) + ')</td><td colspan="2">' + esc(basisLabel()) + ' 기준 가중평균</td></tr></tfoot></table>' +
+            '<p class="rp-note">용도지역별 면적은 VWorld 용도지역 도형과 필지 경계의 교차 면적입니다. 건폐율·용적률은 면적 가중평균이며, 지구단위계획·정비구역이 더 낮게 정하면 그 기준이 우선합니다.</p>' +
+            '<h3 class="rp-h3">용도지구 · 구역 · 기타 지정</h3>' +
+            '<div class="rp-chips">' + (desigHtml || '<span class="rp-note">지정 내역이 없습니다.</span>') + '</div>' +
+            '<p class="rp-note">출처: VWorld 토지이용계획 속성 · ‘포함/저촉’은 원문 표기 그대로입니다.</p>' +
+            (S.dgu && S.dgu.length ? '<div class="rp-callout"><b>지구단위계획 확인</b><span>' + esc(S.dgu.map(function (d) { return d.name; }).join(", ")) + ' 구역입니다. 건폐율·용적률·높이 기준이 조례와 다를 수 있어 원문 확인이 필요합니다.</span></div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<h3 class="rp-h3">이 대지에서 가능한 규모</h3>' +
+        '<div class="rp-kpis5">' +
+          '<div><span>건축면적</span><b>' + n1(pyeong(M.foot)) + '평</b><em>' + n0(M.foot) + '㎡ · 건폐율 ' + n2(M.bcr) + '%</em></div>' +
+          '<div><span>연면적</span><b>' + n1(pyeong(M.total)) + '평</b><em>' + n0(M.total) + '㎡ (지하 포함)</em></div>' +
+          '<div><span>규모</span><b>지상 ' + p.floors + '층</b><em>지하 ' + p.basement + '층</em></div>' +
+          '<div><span>높이</span><b>' + n1(M.hTop) + 'm</b><em>1층 ' + n1(p.f1Height) + 'm 기준</em></div>' +
+          '<div><span>주차</span><b>' + M.planTotal + '대</b><em>법정 필요 ' + M.need + '대</em></div>' +
+        '</div>' +
+        rpPageFoot(2, total) + '</section>');
+
+    /* ---- 3. 계획 개요 ---- */
+    var useList = Object.keys(M.useAreas).sort(function (a, b) { return M.useAreas[b] - M.useAreas[a]; });
+    var useMax = Math.max.apply(null, useList.map(function (u) { return M.useAreas[u]; }).concat([1]));
+    var useBars = useList.map(function (u) {
+      return '<div class="rp-bar"><span class="rp-bar-l">' + esc(u) + '</span>' +
+        '<span class="rp-bar-t"><i style="width:' + (M.useAreas[u] / useMax * 100).toFixed(1) + '%;background:#2e7d5b"></i></span>' +
+        '<b>' + n0(pyeong(M.useAreas[u])) + '평</b></div>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("02", "신축 계획 개요", S.addr) +
+        '<div class="rp-cols rp-cols-wide">' +
+          '<div class="rp-col">' +
+            '<div class="rp-fig rp-fig-mass"><img src="' + massImage(820, 980, "dark", { yaw: -0.58, tilt: 50, fillX: 0.9, fillY: 0.82, labels: false, dims: false, cy: 0.52, grid: false, ground: false }) + '" alt="" />' +
+            '<p class="rp-cap">검토안 3D 매스 · 지상 ' + p.floors + 'F / 지하 ' + p.basement + 'F · 높이 ' + n1(M.hTop) + 'm</p></div>' +
+            '<div class="rp-kpis4">' +
+              '<div><span>건축면적</span><b>' + n1(pyeong(M.foot)) + '평</b></div>' +
+              '<div><span>연면적</span><b>' + n1(pyeong(M.total)) + '평</b></div>' +
+              '<div><span>지상 높이</span><b>' + n1(M.hTop) + 'm</b></div>' +
+              '<div><span>지하 깊이</span><b>' + n1(M.hBot) + 'm</b></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">계획 규모와 상한 비교</h3>' +
+            '<table class="rp-tbl rp-tbl-kv"><tbody>' +
+              '<tr><th>계획 용도</th><td>' + esc(prof.label) + '</td></tr>' +
+              '<tr><th>층수</th><td>지상 ' + p.floors + '층 · 지하 ' + p.basement + '층</td></tr>' +
+              '<tr><th>건축면적</th><td>' + m2p(M.foot) + '</td></tr>' +
+              '<tr><th>용적률 산정면적</th><td>' + m2p(M.farArea) + '</td></tr>' +
+              '<tr><th>전체 연면적</th><td>' + m2p(M.total) + '</td></tr>' +
+              '<tr><th>건폐율</th><td><b>' + n2(M.bcr) + '%</b> / 상한 ' + n2(M.bcrLimit) + '% <em class="rp-em">' + (M.bcrLimit - M.bcr > 0.05 ? '여유 ' + n2(M.bcrLimit - M.bcr) + '%p' : (M.bcrLimit - M.bcr < -0.05 ? '초과 ' + n2(M.bcr - M.bcrLimit) + '%p' : '상한과 동일')) + '</em></td></tr>' +
+              '<tr><th>용적률</th><td><b>' + n2(M.far) + '%</b> / 상한 ' + n2(M.farLimit) + '% <em class="rp-em">' + (M.farGap > 0.5 ? '여유 ' + n2(M.farGap) + '%p' : M.farGap < -0.5 ? '초과 ' + n2(-M.farGap) + '%p' : '상한 근접') + '</em></td></tr>' +
+              '<tr><th>높이</th><td>지상 ' + n1(M.hTop) + 'm · 지하 ' + n1(M.hBot) + 'm <em class="rp-em">1층 ' + n1(p.f1Height) + 'm · 기준층 ' + n1(p.floorHeight) + 'm</em></td></tr>' +
+              '<tr><th>기준층 바닥</th><td>' + n0(M.foot) + '㎡ <em class="rp-em">상층부 ' + n0(M.upperF) + '㎡ (1층의 ' + p.upperRatio + '%)</em></td></tr>' +
+              '<tr><th>코어</th><td>' + n0(M.core) + '㎡/층 <em class="rp-em">바닥의 ' + Math.round((M.coreRatio || 0) * 100) + '% · ' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).name) + '</em></td></tr>' +
+              '<tr><th>전용(추정)</th><td>' + m2p(M.netGround) + ' <em class="rp-em">전용률 ' + Math.round(prof.eff * 100) + '%</em></td></tr>' +
+              '<tr><th>주차</th><td>계획 ' + M.planTotal + '대 <em class="rp-em">지상 ' + M.groundStalls + ' · 지하 ' + M.underCap + ' · 필요 ' + M.need + '대</em></td></tr>' +
+            '</tbody></table>' +
+          '</div>' +
+        '</div>' +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">계획 전제</h3>' +
+            '<table class="rp-tbl rp-tbl-kv"><tbody>' +
+              '<tr><th>기준층·상층부</th><td>기준층 ' + n0(M.foot) + '㎡ · 상층부 ' + n0(M.upperF) + '㎡ (' + p.upperRatio + '%)</td></tr>' +
+              '<tr><th>지하 규모</th><td>지하 ' + p.basement + '층 · 층당 ' + n0(M.bAreas[0] || 0) + '㎡ (대지의 ' + p.basementRatio + '%)</td></tr>' +
+              '<tr><th>층고</th><td>1층 ' + n1(p.f1Height) + 'm · 2층 이상 ' + n1(p.floorHeight) + 'm · 지하 ' + n1(p.b1Height) + 'm</td></tr>' +
+              '<tr><th>코어 구성</th><td>' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).label) + ' · ' + n0(M.core) + '㎡/층</td></tr>' +
+              '<tr><th>주차 방식</th><td>' + (p.parkMode === "machine" ? "기계식(2단)" : p.parkMode === "under" ? "지하 자주식" : "지상 + 지하 자주식") + '</td></tr>' +
+            '</tbody></table>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">계획 용도 구성</h3>' +
+            '<div class="rp-bars">' + useBars + '</div>' +
+            '<p class="rp-note">전용·공용 구분은 코어와 주차 배치를 반영한 개략값이며, 구조·설비 방식은 미정입니다.</p>' +
+          '</div>' +
+        '</div>' +
+        (function () {
+          var A2 = useAudit();
+          var rows = (A2.items && A2.items.length ? A2.items : [{ zone: (A2.primary || "-"), lv: "ok", why: "선택한 용도가 이 용도지역에서 허용됩니다." }]).map(function (it) {
+            var cls = it.lv === "no" ? "no" : it.lv === "cond" ? "cond" : "ok";
+            var lbl = it.lv === "no" ? "불가" : it.lv === "cond" ? "조건부" : "허용";
+            return '<tr><td class="l">' + esc(it.zone) + '</td><td class="c"><span class="rp-tag ' + cls + '">' + lbl + '</span></td><td class="l">' + esc(it.why || "-") + '</td></tr>';
+          }).join("");
+          return '<h3 class="rp-h3">용도 적합성 검토</h3>' +
+            '<table class="rp-tbl rp-tbl-audit"><thead><tr><th>용도지역</th><th>판정</th><th>근거</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+            '<p class="rp-note">판정은 국토계획법 시행령 별표(용도지역 안에서의 건축제한)와 서울특별시 도시계획 조례를 기준으로 한 개략 판정입니다. 조건부 허용은 규모·입지 요건을 충족해야 합니다.</p>';
+        })() +
+        rpPageFoot(3, total) + '</section>');
+
+    /* ---- 4. 층별 면적표 ---- */
+    var areaRows = [];
+    var floorBars = [];
+    var floorMax = Math.max.apply(null, M.floorAreas.concat(M.bAreas).concat([1]));
+    for (var f = p.floors; f >= 1; f--) {
+      var a = M.floorAreas[f - 1] || 0;
+      var net = Math.max(0, a - M.core);
+      areaRows.push('<tr><td class="c">' + f + 'F</td><td class="l">' + esc(p.uses[f - 1] || "-") + '</td><td class="c">' + n1(p.f1Height + (f - 1) * p.floorHeight) + '</td>' +
+        '<td>' + n0(net) + '</td><td>' + n0(M.core) + '</td><td>0</td><td class="b">' + n0(a) + '</td><td class="s">' + n1(pyeong(a)) + '</td></tr>');
+      floorBars.push({ l: f + "F", net: net, core: M.core, total: a });
+    }
+    for (var bk = 1; bk <= p.basement; bk++) {
+      var ba = M.bAreas[bk - 1] || 0, bcore = Math.round(M.core * 0.6);
+      var bpark = Math.max(0, ba - bcore - (bk === 1 ? ba * 0.06 : 0));
+      areaRows.push('<tr class="b-row"><td class="c">B' + bk + '</td><td class="l">' + (bk === 1 ? (prof.dwellLabel === "공동주택" ? "부대시설 + 주차" : "근생·업무 + 주차") : "주차장") + '</td><td class="c">-' + n1(p.b1Height + (bk - 1) * p.b2Height) + '</td>' +
+        '<td>' + n0(Math.max(0, ba - bcore - bpark)) + '</td><td>' + n0(bcore) + '</td><td>' + n0(bpark) + '</td><td class="b">' + n0(ba) + '</td><td class="s">' + n1(pyeong(ba)) + '</td></tr>');
+      floorBars.push({ l: "B" + bk, net: Math.max(0, ba - bcore - bpark), core: bcore, total: ba, under: true });
+    }
+    var stackHtml = floorBars.map(function (r) {
+      return '<div class="rp-bar"><span class="rp-bar-l">' + r.l + '</span>' +
+        '<span class="rp-bar-t">' +
+          '<i style="width:' + (r.net / floorMax * 100).toFixed(1) + '%;background:' + (r.under ? "#9fc4b2" : "#2e7d5b") + '"></i>' +
+          '<i style="width:' + (r.core / floorMax * 100).toFixed(1) + '%;background:#b9d9c8"></i>' +
+        '</span>' +
+        '<b>' + n0(r.total) + '㎡</b></div>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("03", "층별 면적표", S.addr) +
+        '<p class="rp-lead">면적은 ㎡와 평을 함께 표기했습니다. 전용(추정) + 층공용(코어) + 주차·설비 = 층 전체이며, 높이는 지표면(GL) 기준 누적값입니다.</p>' +
+        '<table class="rp-tbl rp-tbl-area"><thead><tr><th>층</th><th>계획 용도</th><th>높이(m)</th><th>전용(㎡)</th><th>층공용(㎡)</th><th>주차·설비(㎡)</th><th>층 전체(㎡)</th><th>평</th></tr></thead>' +
+        '<tbody>' + areaRows.join("") +
+        '<tr class="sum"><td class="c">지상 소계</td><td></td><td></td><td>' + n0(M.netGround) + '</td><td>' + n0(M.coreTotal) + '</td><td>0</td><td>' + n0(M.farArea) + '</td><td class="s">' + n1(pyeong(M.farArea)) + '</td></tr>' +
+        '<tr class="sum"><td class="c">지하 소계</td><td></td><td></td><td>-</td><td>-</td><td>' + n0(M.bTotal) + '</td><td>' + n0(M.bTotal) + '</td><td class="s">' + n1(pyeong(M.bTotal)) + '</td></tr>' +
+        '<tr class="total"><td class="c">전체 합계</td><td></td><td></td><td>' + n0(M.netGround) + '</td><td>' + n0(M.coreTotal) + '</td><td>' + n0(M.bTotal) + '</td><td>' + n0(M.total) + '</td><td class="s">' + n1(pyeong(M.total)) + '</td></tr>' +
+        '</tbody></table>' +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">층별 면적 구성</h3>' +
+            '<div class="rp-bars rp-bars-sm">' + stackHtml + '</div>' +
+            '<div class="rp-legend"><span><i style="background:#2e7d5b"></i>전용(추정)</span><span><i style="background:#b9d9c8"></i>층공용(코어)</span><span><i style="background:#9fc4b2"></i>지하 전용</span></div>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">면적 해석</h3>' +
+            '<div class="rp-kpis4">' +
+              '<div><span>지상 연면적</span><b>' + n1(pyeong(M.farArea)) + '평</b></div>' +
+              '<div><span>지하 연면적</span><b>' + n1(pyeong(M.bTotal)) + '평</b></div>' +
+              '<div><span>전용 비율</span><b>' + Math.round(M.netGround / Math.max(1, M.total) * 100) + '%</b></div>' +
+              '<div><span>코어 비율</span><b>' + Math.round(M.coreTotal / Math.max(1, M.farArea) * 100) + '%</b></div>' +
+            '</div>' +
+            '<div class="rp-callout"><b>용적률 계산</b><span>지상 층 전체 면적 ' + n0(M.farArea) + '㎡ ÷ 대지면적 ' + n0(M.A) + '㎡ × 100 = <b>' + n2(M.far) + '%</b>. 지하 면적(' + n0(M.bTotal) + '㎡)은 용적률에 포함되지 않습니다.</span></div>' +
+            '<p class="rp-note">전용(추정)은 코어·주차·설비를 뺀 값으로 실제 설계의 전용률과 차이가 날 수 있습니다. 지하 1층은 근생·업무(추정)와 주차가 섞여 있어 두 항목으로 나눠 표기했습니다.</p>' +
+          '</div>' +
+        '</div>' +
+        (function () {
+          var byUse = {}, order = [];
+          for (var q = 1; q <= p.floors; q++) {
+            var u = p.uses[q - 1] || "-";
+            if (!byUse[u]) { byUse[u] = { area: 0, floors: [] }; order.push(u); }
+            byUse[u].area += M.floorAreas[q - 1] || 0;
+            byUse[u].floors.push(q + "F");
+          }
+          var rows = order.sort(function (a, b2) { return byUse[b2].area - byUse[a].area; }).map(function (u) {
+            return '<tr><td class="l">' + esc(u) + '</td><td class="l">' + esc(byUse[u].floors.join(" · ")) + '</td><td>' + n0(byUse[u].area) + '</td><td class="s">' + n1(pyeong(byUse[u].area)) + '</td><td class="b">' + Math.round(byUse[u].area / Math.max(1, M.farArea) * 100) + '%</td></tr>';
+          }).join("");
+          return '<h3 class="rp-h3">층별 용도 배분</h3>' +
+            '<table class="rp-tbl"><thead><tr><th>용도</th><th>해당 층</th><th>면적(㎡)</th><th>평</th><th>비중</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        })() +
+        rpPageFoot(4, total) + '</section>');
+
+    /* ---- 5. 사업수지 ---- */
+    var bizRows = [
+      ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
+      ["", "매입 취득세 등", B.taxBuy || null, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
+      ["", "매입 중개·법무", B.broker || null, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
+      ["건축비용", "건축공사비", B.buildCost, n0(B.totalP) + "평 × " + n0(B.unit) + "만원"],
+      ["", "주차설비(리프트)", B.lift || null, "-"],
+      ["", "신축 원시취득세 등", B.newTax, "(공사비+설비) × " + B.taxNewRate + "%"],
+      ["", "공사 예비비", B.reserve, "공사비 × " + p.biz.reserve + "%"],
+      ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + p.biz.rate + "% × " + (p.biz.months / 12).toFixed(1) + "년" : "무차입"],
+      ["총사업비", "총사업비", B.total, "비용 합계"],
+      ["매각", "예상 매각대금", B.sell || null, B.sell ? (p.biz.sellAuto ? "용도 기준 자동" : "직접 입력") : "미입력"],
+      ["", "매각 비용", B.sellCost || null, B.sell ? "매각가 × " + p.biz.sellCost + "%" : "-"],
+      ["손익", "예상 사업이익", B.profit, "세전"]
+    ].map(function (r) {
+      return '<tr><td class="g">' + (r[0] || "") + '</td><td class="l">' + r[1] + '</td><td class="b">' + (r[2] == null ? "—" : eok(r[2])) + '</td><td class="l note">' + esc(r[3]) + '</td></tr>';
+    }).join("");
+    var costItems = [
+      { l: "건축공사비", v: B.buildCost, c: "#2e7d5b" },
+      { l: "신축 취득세", v: B.newTax, c: "#4f9f7b" },
+      { l: "공사 예비비", v: B.reserve, c: "#7ec9a2" },
+      { l: "주차설비", v: B.lift, c: "#9fc4b2" },
+      { l: "매입가·부대비", v: (B.buy + B.taxBuy + B.broker), c: "#b8862a" },
+      { l: "대출 이자", v: B.interest, c: "#c9a86a" }
+    ].filter(function (x) { return x.v > 0; });
+    var costMax = Math.max.apply(null, costItems.map(function (x) { return x.v; }).concat([1]));
+    var costBars = costItems.map(function (x) {
+      return '<div class="rp-bar"><span class="rp-bar-l">' + x.l + '</span>' +
+        '<span class="rp-bar-t"><i style="width:' + (x.v / costMax * 100).toFixed(1) + '%;background:' + x.c + '"></i></span>' +
+        '<b>' + eok(x.v) + '</b></div>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("04", "개략 사업수지", S.addr) +
+        '<div class="rp-kpis4 rp-kpis4-lg">' +
+          '<div><span>총사업비</span><b>' + eok(B.total) + '</b></div>' +
+          '<div><span>필요 자기자금</span><b>' + eok(B.self) + '</b></div>' +
+          '<div class="acc"><span>예상 사업이익</span><b>' + (B.profit == null ? "미산정" : eok(B.profit)) + '</b></div>' +
+          '<div><span>손익분기 매각가</span><b>' + eok(B.bep) + '</b></div>' +
+        '</div>' +
+        '<table class="rp-tbl rp-tbl-biz"><thead><tr><th>구분</th><th>항목</th><th>금액</th><th>산출 근거</th></tr></thead><tbody>' + bizRows + '</tbody></table>' +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">비용 구성</h3>' +
+            '<div class="rp-bars">' + (costBars || '<p class="rp-note">입력된 비용이 없습니다.</p>') + '</div>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">수익성 가정</h3>' +
+            '<table class="rp-tbl rp-tbl-kv"><tbody>' +
+              '<tr><th>공사비 단가</th><td>' + n0(B.unit) + '만원/평 · 산정 ' + n0(B.totalP) + '평</td></tr>' +
+              '<tr><th>매입 취득세율</th><td>' + B.taxBuyRate + '% (취득세 4% + 지방교육세 0.4% + 농특세 0.2%)</td></tr>' +
+              '<tr><th>신축 취득세율</th><td>' + B.taxNewRate + '%</td></tr>' +
+              '<tr><th>매입 중개·법무</th><td>' + B.brokerRate + '%</td></tr>' +
+              '<tr><th>공사 예비비</th><td>' + p.biz.reserve + '%</td></tr>' +
+              '<tr><th>대출</th><td>' + eok(B.loan) + ' · 금리 ' + p.biz.rate + '% · ' + (p.biz.months / 12).toFixed(1) + '년</td></tr>' +
+              '<tr><th>매각 비용</th><td>' + p.biz.sellCost + '%</td></tr>' +
+              '<tr><th>수익률</th><td>총투자 ' + (B.roi == null ? "미산정" : n1(B.roi) + "%") + ' · 자기자본 ' + (B.roe == null ? "미산정" : n1(B.roe) + "%") + '</td></tr>' +
+            '</tbody></table>' +
+          '</div>' +
+        '</div>' +
+        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. 매입가와 매각가를 입력하면 사업이익·수익률이 함께 계산됩니다.</p>' +
+        rpPageFoot(5, total) + '</section>');
+
+    /* ---- 6. 적용 기준 ---- */
+    var zoneCmp = zones.map(function (z) {
+      var legal = ZONE[z.name] || { bcr: "-", far: "-" };
+      return '<tr>' + rpTd(esc(z.name), "l") + rpTd(n0(z.area) + ' (' + n1(pyeong(z.area)) + ')') +
+        rpTd(legal.bcr + '% / ' + legal.far + '%') + rpTd(z.bcr + '% / ' + z.far + '%') + '</tr>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("05", "적용 기준과 검토 전제", S.addr) +
+        '<h3 class="rp-h3">이번 검토에 적용한 기준</h3>' +
+        '<table class="rp-tbl rp-tbl-kv"><tbody>' +
+          '<tr><th>적용 용도지역</th><td>' + esc(zones.map(function (z) { return z.name; }).join(" · ")) + '</td></tr>' +
+          '<tr><th>건폐율 상한</th><td>' + n2(M.bcrLimit) + '% <em class="rp-em">' + (M.bcrLimit >= M.bcr ? "계획 " + n2(M.bcr) + "%" : "") + ' · ' + esc(basisLabel()) + '</em></td></tr>' +
+          '<tr><th>용적률 상한</th><td>' + n2(M.farLimit) + '% <em class="rp-em">계획 ' + n2(M.far) + '%</em></td></tr>' +
+          '<tr><th>법적 근거</th><td>국토의 계획 및 이용에 관한 법률 시행령 제84조·제85조, 서울특별시 도시계획 조례 제44조·제48조</td></tr>' +
+          '<tr><th>높이 제한</th><td>' + (M.daylight && M.daylight.applies ? '일조권 사선제한 적용 · 필요 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm <em class="rp-em">확보 ' + n1(M.daylightGap == null ? 0 : M.daylightGap) + 'm</em>' : '용도지역 높이 제한 없음 · 가로구역별 최고높이 별도 확인') + '</td></tr>' +
+          '<tr><th>일조권</th><td>건축법 제61조 (정북방향 이격거리 9m 이하 구간의 높이 제한)</td></tr>' +
+          '<tr><th>주차 기준</th><td>서울특별시 주차장 설치 및 관리 조례 별표 2 · 건축법 시행령 제27조</td></tr>' +
+        '</tbody></table>' +
+        '<h3 class="rp-h3">용도지역별 상한 비교</h3>' +
+        '<table class="rp-tbl"><thead><tr><th>용도지역</th><th>편입 면적(㎡ · 평)</th><th>법정 상한 (건폐/용적)</th><th>이번 적용 (건폐/용적)</th></tr></thead><tbody>' + zoneCmp + '</tbody></table>' +
+        '<p class="rp-note">법정 상한은 국토계획법 시행령 제84·85조, 이번 적용값은 서울특별시 도시계획 조례 기준입니다. 지구단위계획구역은 계획이 정한 값이 조례보다 우선할 수 있습니다.</p>' +
+        (M.daylight && M.daylight.applies ? '<h3 class="rp-h3">일조권 사선제한 계산</h3>' +
+          '<table class="rp-tbl"><thead><tr><th>항목</th><th>값</th><th>항목</th><th>값</th></tr></thead><tbody>' +
+            '<tr><td class="l">필지 남북 깊이</td><td>' + n1(M.daylight.siteNS) + 'm</td><td class="l">건축면 남북 깊이</td><td>' + n1(M.daylight.footNS) + 'm</td></tr>' +
+            '<tr><td class="l">정북 이격 여유</td><td>' + n1(M.daylight.room) + 'm</td><td class="l">현재 높이에서 필요 이격</td><td>' + n1(M.daylightNeed || M.daylight.need) + 'm</td></tr>' +
+            '<tr><td class="l">배치로 확보한 이격</td><td>' + n1(M.daylightGap == null ? 0 : M.daylightGap) + 'm</td><td class="l">사선제한상 최대 높이</td><td>' + n1(M.daylight.maxH) + 'm</td></tr>' +
+          '</tbody></table>' +
+          '<p class="rp-note">건축법 제61조·시행령 제86조: 정북방향 대지경계선으로부터 9m 이하인 부분은 높이 4m 이하 또는 정북 이격거리의 2배 이하로 제한됩니다. 인접 대지가 주거지역이 아닌 경우 적용이 달라질 수 있습니다.</p>' : '') +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">검토 전제</h3>' +
+            '<ul class="rp-dots">' +
+              '<li>대지면적은 공부상 면적(' + n0(S.la) + '㎡)을 기준으로 하며, 지적도 형상과의 차이는 반영하지 않았습니다.</li>' +
+              '<li>용도지역별 면적 배분은 VWorld 도형과 필지 경계의 교차 면적입니다.</li>' +
+              '<li>건폐율·용적률은 대표 용도지역 면적 가중평균이며, 지구단위계획·정비구역 기준은 별도 확인이 필요합니다.</li>' +
+              '<li>높이는 1층 ' + n1(p.f1Height) + 'm·기준층 ' + n1(p.floorHeight) + 'm 가정이며, 옥탑·설비층은 제외했습니다.</li>' +
+              '<li>주차는 서울시 조례 별표 2 기준이며, 설치제한지역·역세권 완화·기계식 인정특례는 반영하지 않았습니다.</li>' +
+            '</ul>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">규모 산정 근거</h3>' +
+            '<ul class="rp-dots">' +
+              '<li>건축면적 = 대지면적 × 건폐율 상한 = ' + n0(M.A) + '㎡ × ' + n2(M.bcrLimit) + '% = ' + n0(M.footRaw || M.foot) + '㎡' + (M.footRaw && M.footRaw - M.foot > 0.5 ? ' → 일조권 이격으로 ' + n0(M.foot) + '㎡로 축소' : '') + '</li>' +
+              '<li>연면적 = 기준층 ' + n0(M.foot) + '㎡ × ' + p.floors + '층 (상층부 ' + p.upperRatio + '%) = ' + n0(M.farArea) + '㎡</li>' +
+              '<li>용적률 = ' + n0(M.farArea) + '㎡ ÷ ' + n0(M.A) + '㎡ × 100 = ' + n2(M.far) + '% (상한 ' + n2(M.farLimit) + '%)</li>' +
+              '<li>지상 높이 = 1층 ' + n1(p.f1Height) + 'm + (' + p.floors + '−1) × ' + n1(p.floorHeight) + 'm = ' + n1(M.hTop) + 'm</li>' +
+              '<li>코어 = 기준층 바닥의 ' + Math.round((M.coreRatio || 0) * 100) + '% (' + n0(M.core) + '㎡/층), 전 층 동일 위치</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>' +
+        rpPageFoot(6, total) + '</section>');
+
+    /* ---- 7. 주차 계획 ---- */
+    var parkRows = M.needDetail.map(function (d) {
+      return '<tr><td class="l">' + esc(d.use) + '</td><td>' + n0(d.area) + '</td><td class="l">' + esc(d.rateTxt || (d.rate + "㎡")) + '</td><td class="b">' + n1(d.count) + '</td></tr>';
+    }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("06", "주차 계획과 산정 근거", S.addr) +
+        '<div class="rp-fig rp-fig-wide rp-fig-park">' + printPlanSvg("parking") +
+          '<p class="rp-cap">지상 주차 배치 · 계획 ' + M.planTotal + '면(지상 ' + M.groundStalls + '면 · 지하 ' + M.underCap + '면) / 법정 필요 ' + M.need + '대</p></div>' +
+        '<div class="rp-cols rp-cols-top">' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">주차 산정 내역</h3>' +
+            '<table class="rp-tbl"><thead><tr><th>용도</th><th>면적(㎡)</th><th>기준</th><th>필요(대)</th></tr></thead><tbody>' + parkRows +
+              '<tr class="total"><td class="l">합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td></td><td class="b">' + M.need + '</td></tr>' +
+            '</tbody></table>' +
+            '<p class="rp-note">소수점 0.5 이상을 1대로 올려 합계 ' + n1(M.needRaw) + '대 → ' + M.need + '대로 산정했습니다. 주거는 세대·호실 기준입니다.</p>' +
+          '</div>' +
+          '<div class="rp-col">' +
+            '<h3 class="rp-h3">계획 요약</h3>' +
+            '<div class="rp-kpis4">' +
+              '<div><span>계획 주차</span><b>' + M.planTotal + '대</b></div>' +
+              '<div><span>법정 필요</span><b>' + M.need + '대</b></div>' +
+              '<div><span>지상</span><b>' + M.groundStalls + '면</b></div>' +
+              '<div><span>지하</span><b>' + M.underCap + '면</b></div>' +
+            '</div>' +
+            '<div class="rp-callout' + (M.short > 0 ? ' warn' : '') + '"><b>' + (M.short > 0 ? '주차 부족' : '주차 확보') + '</b><span>' +
+              (M.short > 0 ? '법정 ' + M.need + '대 중 ' + M.short + '대가 부족합니다. 기계식 주차·인근 주차장 확보를 검토하세요.' : '법정 필요 ' + M.need + '대를 ' + M.planTotal + '대로 확보했습니다' + (M.excess ? ' (여유 ' + M.excess + '대)' : '') + '.') + '</span></div>' +
+            (M.rampNote ? '<div class="rp-callout warn"><b>램프 여유</b><span>' + esc(M.rampNote) + '</span></div>' : '') +
+            '<p class="rp-note">설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다. 지하 주차는 층당 바닥면적으로 산정한 개략값입니다.</p>' +
+            '<h3 class="rp-h3">주차 계획 상세</h3>' +
+            '<table class="rp-tbl rp-tbl-detail"><thead><tr><th>구분</th><th>위치·방식</th><th>면수</th><th>산정 근거</th></tr></thead><tbody>' +
+              '<tr><td class="l">지상 주차</td><td class="l">대지 여유공간 · 자주식</td><td class="b">' + M.groundStalls + '면</td><td class="l note">2.5 × 5.0m 구획 · 6m 차로</td></tr>' +
+              '<tr><td class="l">지하 주차</td><td class="l">지하 ' + p.basement + '층 · ' + (p.parkMode === "machine" ? "기계식(2단)" : "자주식") + '</td><td class="b">' + M.underCap + '면</td><td class="l note">층당 ' + n0(M.bAreas[0] || 0) + '㎡ ÷ ' + (p.parkMode === "machine" ? "24" : "40") + '㎡/면</td></tr>' +
+              '<tr class="total"><td class="l">합계</td><td class="l">계획 주차</td><td class="b">' + M.planTotal + '면</td><td class="l note">법정 필요 ' + M.need + '대</td></tr>' +
+            '</tbody></table>' +
+          '</div>' +
+        '</div>' +
+        rpPageFoot(7, total) + '</section>');
+
+    /* ---- 8. 확인 사항 ---- */
+    var checks = (M.warnings.length ? M.warnings.slice() : ["입력 조건 기준 용적률·건폐율·주차 기준을 충족합니다."]).map(function (t) {
+      return '<li><span class="rp-badge ' + (M.warnings.length ? "chk" : "ok") + '">' + (M.warnings.length ? "CHECK" : "OK") + '</span><b>' + esc(t) + '</b></li>';
+    }).join("");
+    var fixed = [
+      "지구단위계획·정비구역의 건폐율·용적률·높이 기준 원문 확인",
+      "건축선 후퇴·가각·대지 안의 공지, 도로 접도 요건 확인",
+      "주차 실제 배치와 진출입 동선, 인접 대지 경계 이격",
+      "가로구역별 최고높이·경관 심의·일조권 협의 대상 여부",
+      "구조·설비·소방 방식 확정 후 공사비와 공기 재산정"
+    ].map(function (t) { return '<li><span class="rp-badge">CHECK</span><b>' + t + '</b></li>'; }).join("");
+    pages.push(
+      '<section class="rp-page">' + rpPageHead("07", "검토 결과와 확인할 사항", S.addr) +
+        '<div class="rp-summary">' +
+          '<b>검토 요지</b>' +
+          '<p>' + esc(S.addr) + ' (' + esc(zones.map(function (z) { return z.name; }).join(" · ")) + ', ' + n1(pyeong(M.A)) + '평)에 ' +
+            esc(prof.label) + ' 기준 지상 ' + p.floors + '층·지하 ' + p.basement + '층, 연면적 ' + n1(pyeong(M.total)) + '평 규모를 검토했습니다. ' +
+            '용적률 ' + n2(M.far) + '%로 상한 ' + n2(M.farLimit) + '% 대비 ' + (M.farGap > 0 ? n2(M.farGap) + '%p 여유' : '상한 초과') + ', ' +
+            '법정 주차 ' + M.need + '대에 대해 ' + M.planTotal + '대를 계획했습니다.</p>' +
+        '</div>' +
+        '<h3 class="rp-h3">계산 결과에서 확인된 사항</h3>' +
+        '<ul class="rp-checks">' + checks + '</ul>' +
+        '<h3 class="rp-h3">실제 인허가·설계 전 확인</h3>' +
+        '<ul class="rp-checks">' + fixed + '</ul>' +
+        '<h3 class="rp-h3">검토 조건 요약</h3>' +
+        '<table class="rp-tbl rp-tbl-kv rp-tbl-cond"><tbody>' +
+          '<tr><th>계획 용도</th><td>' + esc(prof.label) + '</td><th>층수</th><td>지상 ' + p.floors + '층 · 지하 ' + p.basement + '층</td></tr>' +
+          '<tr><th>층고</th><td>1층 ' + n1(p.f1Height) + 'm · 기준층 ' + n1(p.floorHeight) + 'm</td><th>코어</th><td>' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).name) + ' · ' + n0(M.core) + '㎡</td></tr>' +
+          '<tr><th>상층부 비율</th><td>1층의 ' + p.upperRatio + '%</td><th>지하 바닥</th><td>대지의 ' + p.basementRatio + '%</td></tr>' +
+          '<tr><th>주차 방식</th><td>' + (p.parkMode === "machine" ? "기계식(2단)" : p.parkMode === "under" ? "지하 자주식" : "지상 + 지하 자주식") + '</td><th>공사비 단가</th><td>' + n0(B.unit) + '만원/평</td></tr>' +
+          '<tr><th>매입가</th><td>' + (B.buy ? eok(B.buy) : "미입력") + '</td><th>매각가</th><td>' + (B.sell ? eok(B.sell) : "미입력") + '</td></tr>' +
+          '<tr><th>대출</th><td>' + (B.loan ? eok(B.loan) + " · " + p.biz.rate + "% · " + (p.biz.months / 12).toFixed(1) + "년" : "무차입") + '</td><th>작성 기준일</th><td>' + dateStr + '</td></tr>' +
+        '</tbody></table>' +
+        '<h3 class="rp-h3">근거 자료</h3>' +
+        '<div class="rp-src">' +
+          '<div><b>필지·용도지역·공시지가</b><span>VWorld 연속지적도(LP_PA_CBND_BUBUN) · 토지이용계획 · 개별공시지가 (조회 ' + dateStr + ')</span></div>' +
+          '<div><b>건폐율·용적률</b><span>국토의 계획 및 이용에 관한 법률 시행령 제84·85조 · 서울특별시 도시계획 조례 제44·48조</span></div>' +
+          '<div><b>주차</b><span>서울특별시 주차장 설치 및 관리 조례 별표 2 · 건축법 시행령 제27조</span></div>' +
+          '<div><b>일조권·높이</b><span>건축법 제61조 · 같은 법 시행령 제86조</span></div>' +
+          '<div><b>실거래·시장</b><span>국토교통부 상업·업무용 부동산 매매 실거래가 공개자료</span></div>' +
+        '</div>' +
+        '<h3 class="rp-h3">이용 한계와 면책</h3>' +
+        '<p class="rp-note rp-note-lg">본 검토서는 공개 데이터와 입력 조건에 따른 개략 검토로, 확정된 인허가 가능성이나 설계·시공 적정성을 보증하지 않습니다. 공고·자료의 갱신 시점, 도로·정비구역·건축선 등 현황 차이에 따라 실제 결과가 달라질 수 있습니다. 투자 판단과 계약 전에는 최신 공부와 관할 관청의 확인이 필요합니다.</p>' +
+        rpPageFoot(8, total) + '</section>');
+
+    return '<div class="rp-doc">' + pages.join("") + '</div>';
+  }
+
+  function renderPrintSummary() {
+    // 화면에서는 숨겨 두고, 인쇄 직전에 새로 만듭니다.
+    S.reportDirty = true;
+  }
+
+  function printReport() {
+    if (!S.ready || !S.M) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
+    var box = $("#vs-print-summary");
+    if (!box) return;
+    box.innerHTML = buildReport();
+    S.reportDirty = false;
+    var imgs = Array.prototype.slice.call(box.querySelectorAll("img"));
+    var wait = imgs.map(function (im) {
+      if (im.complete) return Promise.resolve();
+      return new Promise(function (res) { im.onload = res; im.onerror = res; });
+    });
+    Promise.all(wait).then(function () {
+      setTimeout(function () { window.print(); }, 90);
+    });
   }
 
   /* ---------------- 이벤트 ---------------- */
@@ -3319,7 +4102,13 @@
       if (S.view === "map") { mapFit(); return; }
       if (S.view === "3d") reset3D(); else { S.zoom = 1; S.panX = 0; S.panY = 0; renderSvg(); }
     });
-    $("#vs-print").addEventListener("click", function () { window.print(); });
+    $("#vs-print").addEventListener("click", function () { printReport(); });
+    var briefBtn = $("#vs-brief");
+    if (briefBtn) briefBtn.addEventListener("click", function () { openBriefModal(); });
+    window.addEventListener("beforeprint", function () {
+      var box = $("#vs-print-summary");
+      if (box && (S.reportDirty || !box.firstChild)) { box.innerHTML = buildReport(); S.reportDirty = false; }
+    });
     $("#vs-save").addEventListener("click", function () { saveStudy(); });
     var resetBtn = $("#vs-reset");
     if (resetBtn) resetBtn.addEventListener("click", function () { resetFirstProposal(); });
@@ -3352,7 +4141,7 @@
         $$("#vs-bottombar button").forEach(function (x) { x.classList.toggle("on", x === b); });
         if (act === "save") { saveStudy(); }
         else if (act === "load") { openLoadModal(); }
-        else if (act === "pdf") { window.print(); }
+        else if (act === "pdf") { printReport(); }
         else if (act === "brief") { openBriefModal(); }
         else if (act === "land") {
           var bar = $('.vs-tabs[data-tabs="land"]');
@@ -3844,25 +4633,38 @@
     });
   }
 
-  /* ================= 브리핑 영상 ================= */
+  /* ================= 브리핑 영상 =================
+     6개 장면 · 30초 · 30fps. 알이뷰 그린 톤으로 통일하고 3D 매스 회전·도면 리빌·
+     값 카운트업으로 장면마다 움직임을 넣었습니다. */
   var BRIEF_THEMES = {
-    "크림": { bg: "#f6f1e7", ink: "#191919", accent: "#d13a1f", sub: "#6b6459", card: "#fffdf8", line: "#e2d9c8", dark: false },
-    "블루프린트": { bg: "#0e2233", ink: "#e8f3ff", accent: "#54c6ff", sub: "#8fb3c9", card: "#12293c", line: "#22415a", dark: true },
-    "스위스": { bg: "#ffffff", ink: "#111111", accent: "#e2231a", sub: "#666666", card: "#f6f6f6", line: "#dddddd", dark: false },
-    "테라코타": { bg: "#f4e7dd", ink: "#2a1a12", accent: "#c0562f", sub: "#7a5c4b", card: "#fff8f2", line: "#e6cfc0", dark: false }
+    "포레스트": {
+      bg: "#0a1d16", bg2: "#17402f", card: "#123126", cardSolid: "#123126",
+      ink: "#eef7f2", sub: "#a6c9b7", faint: "#7ba18d", line: "rgba(126,201,162,.22)",
+      accent: "#7ec9a2", accent2: "#e8b56b", dark: true
+    },
+    "아이보리": {
+      bg: "#f7f4ec", bg2: "#eee9dc", card: "#ffffff", cardSolid: "#ffffff",
+      ink: "#122a1f", sub: "#5a7266", faint: "#8b9d92", line: "#dfe6dd",
+      accent: "#006839", accent2: "#b8862a", dark: false
+    },
+    "세이지": {
+      bg: "#e7f0ea", bg2: "#d6e6db", card: "#ffffff", cardSolid: "#ffffff",
+      ink: "#102a1f", sub: "#4f6a5d", faint: "#7f9789", line: "#c9dccf",
+      accent: "#2e7d5b", accent2: "#a97a22", dark: false
+    }
   };
 
   function openBriefModal() {
     if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
     var body =
       '<div class="vs-modal-head"><h3>브리핑 영상 만들기</h3></div>' +
-      '<p class="vs-modal-sub" style="white-space:normal;line-height:1.5">현재 검토안의 대지 개요·3D 매스·층별 면적·개략 공사비·체크포인트를 30초 영상으로 만듭니다. 30fps · WebM/MP4 · 최대 10MB.</p>' +
+      '<p class="vs-modal-sub" style="white-space:normal;line-height:1.5">대지 개요 · 1층 배치 · 3D 매스 · 층별 면적 · 사업수지 · 체크포인트를 6개 장면 30초 영상으로 만듭니다. 1080×1920 · 30fps · 알이뷰 그린 톤.</p>' +
       '<div class="vs-brief-opt"><b>비율</b>' +
         '<label><input type="radio" name="brief-orient" value="portrait" checked /> 세로 9:16</label>' +
         '<label><input type="radio" name="brief-orient" value="landscape" /> 가로 16:9</label></div>' +
       '<div class="vs-brief-opt"><b>테마</b>' +
         Object.keys(BRIEF_THEMES).map(function (k, i) { return '<label><input type="radio" name="brief-theme" value="' + esc(k) + '"' + (i === 0 ? ' checked' : '') + ' /> ' + esc(k) + '</label>'; }).join("") + '</div>' +
-      '<div class="vs-brief-opt"><b>사운드</b><label><input type="checkbox" id="brief-sound" checked /> 배경음과 효과음</label></div>' +
+      '<div class="vs-brief-opt"><b>사운드</b><label><input type="checkbox" id="brief-sound" checked /> 잔잔한 배경음과 장면 전환음</label></div>' +
       '<div class="vs-row" style="margin-top:14px"><button type="button" class="dc-btn" data-close style="height:38px">닫기</button>' +
       '<button type="button" class="dc-btn dc-btn-navy" id="vs-brief-go" style="height:38px">만들기</button></div>' +
       '<p class="vs-note" style="margin-top:8px">영상은 브라우저 안에서만 만들어지며 서버로 전송되지 않습니다. 만들기 버튼을 누르면 30초 뒤 파일이 저장됩니다.</p>';
@@ -3892,6 +4694,7 @@
       la: M.A, laPy: pyeong(M.A), floors: p.floors, basement: p.basement,
       far: M.far, farLimit: M.farLimit, bcr: M.bcr, bcrLimit: M.bcrLimit,
       totalM2: M.total, totalPy: pyeong(M.total), groundM2: M.farArea, underM2: M.bTotal,
+      footM2: M.foot, footPy: pyeong(M.foot), core: M.core,
       hTop: M.hTop, hBot: M.hBot, need: M.need, planTotal: M.planTotal,
       groups: groups, buildCost: B.buildCost, newTax: B.newTax, lift: B.lift, reserve: B.reserve,
       costTotal: B.buildCost + B.newTax + B.lift + B.reserve, warnings: M.warnings.slice(0, 3),
@@ -3899,45 +4702,105 @@
     };
   }
 
+  /* ---- 브리핑 전용 드로잉 도구 ---- */
+  var BRIEF_SF = 1;
+  function bFont(g, w, size) { g.font = w + " " + Math.round(size * BRIEF_SF) + "px " + FONT_STACK; }
+  function bText(g, txt, x, y, color, w, size, align) {
+    g.fillStyle = color; bFont(g, w, size); g.textAlign = align || "left"; g.textBaseline = "alphabetic";
+    g.fillText(txt, x, y);
+  }
+  function bRound(g, x, y, w, h, r) {
+    r = Math.min(r, h / 2, w / 2);
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function bNum(v) { return (v == null || isNaN(v)) ? "-" : Math.round(v).toLocaleString("ko-KR"); }
+  function bPyeong(v) { return (Math.round(v * 10) / 10).toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function bPct(v) { return (Math.round(v * 100) / 100).toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var EASE = {
+    out: function (x) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3); },
+    inOut: function (x) { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; },
+    back: function (x) { x = Math.min(1, Math.max(0, x)); var c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
+  };
+  function seg(p, a, b) { return Math.min(1, Math.max(0, (p - a) / Math.max(0.0001, b - a))); }
+
+  /* 두 사선 타워 + 상승 커브 — 알이뷰 심볼을 캔버스로 */
+  function drawReviewMark(g, x, y, h, col, accent) {
+    var k = h / 240;
+    g.save(); g.translate(x, y); g.scale(k, k);
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(45, 38); g.lineTo(99, 2); g.lineTo(99, 232); g.lineTo(45, 232); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(128, 47); g.lineTo(193, 84); g.lineTo(193, 232); g.lineTo(128, 232); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(25, 226); g.lineTo(211, 226); g.lineTo(211, 233); g.lineTo(25, 233); g.closePath(); g.fill();
+    g.strokeStyle = accent; g.lineWidth = 15; g.lineCap = "round";
+    g.beginPath(); g.moveTo(5, 214); g.bezierCurveTo(95, 215, 190, 170, 232, 82); g.stroke();
+    g.restore();
+  }
+  function drawWordmark(g, x, y, size, th) {
+    bFont(g, "800", size);
+    g.fillStyle = th.ink; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    g.fillText("RE", x, y);
+    var w1 = g.measureText("RE").width;
+    bFont(g, "300", size);
+    g.fillStyle = th.dark ? "#cfe6d9" : "#3c574a";
+    g.fillText("view", x + w1, y);
+    var w2 = g.measureText("view").width;
+    bFont(g, "600", size * 0.46);
+    g.fillStyle = th.sub;
+    g.fillText("알이뷰", x + w1 + w2 + size * 0.24, y);
+  }
+
   function makeBriefing(opt) {
     var D = briefData();
     var W = opt.landscape ? 1920 : 1080, H = opt.landscape ? 1080 : 1920;
-    var theme = BRIEF_THEMES[opt.theme] || BRIEF_THEMES["크림"];
+    var th = BRIEF_THEMES[opt.theme] || BRIEF_THEMES["포레스트"];
     var qs = new URLSearchParams(location.search);
-    var DUR = Math.max(6, Math.min(60, parseInt(qs.get("briefSec") || "30", 10) || 30));
+    var DUR = Math.max(12, Math.min(60, parseInt(qs.get("briefSec") || "30", 10) || 30));
     var cv = document.createElement("canvas");
     cv.width = W; cv.height = H;
     var ctx = cv.getContext("2d");
-    var slides = 5;
-    var per = DUR / slides;
 
-    var actx = null, audioDest = null;
+    var ACTX = null, audioDest = null;
     if (opt.sound) {
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
-        actx = new AC();
-        audioDest = actx.createMediaStreamDestination();
-        var pad = actx.createGain(); pad.gain.value = 0.045; pad.connect(audioDest); pad.connect(actx.destination);
-        [196, 246.94, 293.66].forEach(function (fr) {
-          var o = actx.createOscillator(); o.type = "sine"; o.frequency.value = fr; o.connect(pad); o.start();
+        ACTX = new AC();
+        audioDest = ACTX.createMediaStreamDestination();
+        var master = ACTX.createGain(); master.gain.value = 0.9;
+        master.connect(audioDest);
+        try { master.connect(ACTX.destination); } catch (e) {}
+        var padGain = ACTX.createGain(); padGain.gain.value = 0.035; padGain.connect(master);
+        var filt = ACTX.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 900; filt.connect(padGain);
+        [146.83, 196.0, 293.66, 369.99].forEach(function (fr, i) {
+          var o = ACTX.createOscillator(); o.type = i % 2 ? "sine" : "triangle";
+          o.frequency.value = fr; o.detune.value = (i - 1.5) * 6;
+          var og = ACTX.createGain(); og.gain.value = i === 0 ? 0.5 : 0.28;
+          o.connect(og); og.connect(filt); o.start();
         });
-        for (var si = 0; si < slides; si++) {
+        var scenes6 = 6;
+        for (var si = 0; si < scenes6; si++) {
           (function (idx) {
             setTimeout(function () {
-              if (!actx) return;
-              var o = actx.createOscillator(), g = actx.createGain();
-              o.type = "triangle"; o.frequency.value = 660 + idx * 40;
-              g.gain.setValueAtTime(0.0001, actx.currentTime);
-              g.gain.exponentialRampToValueAtTime(0.12, actx.currentTime + 0.02);
-              g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.35);
-              o.connect(g); g.connect(audioDest); o.start(); o.stop(actx.currentTime + 0.4);
-            }, Math.round(idx * per * 1000));
+              if (!ACTX) return;
+              [523.25, 659.25, 783.99].forEach(function (f, j) {
+                var o = ACTX.createOscillator(), gn = ACTX.createGain();
+                o.type = "sine"; o.frequency.value = f * (1 + idx * 0.01);
+                var t0 = ACTX.currentTime + j * 0.06;
+                gn.gain.setValueAtTime(0.0001, t0);
+                gn.gain.exponentialRampToValueAtTime(0.05 - j * 0.012, t0 + 0.03);
+                gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+                o.connect(gn); gn.connect(master); o.start(t0); o.stop(t0 + 0.7);
+              });
+            }, Math.round(idx * (DUR / scenes6) * 1000) + 60);
           })(si);
         }
-      } catch (e) { actx = null; }
+      } catch (e) { ACTX = null; audioDest = null; }
     }
 
-    var mime = null;
+    var mime = null, ext = "webm";
     if (window.MediaRecorder) {
       ["video/mp4;codecs=avc1.42E01E", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].some(function (m) {
         if (MediaRecorder.isTypeSupported(m)) { mime = m; return true; }
@@ -3946,27 +4809,28 @@
     }
     if (!mime) { setStatus("이 브라우저에서는 영상 녹화(MediaRecorder)를 지원하지 않습니다.", "err"); return; }
 
+    // 10MB 이하로 맞추기 위한 비트레이트 (초당 0.3MB 안팎)
+    var bps = Math.round(Math.min(8000000, Math.max(3200000, 12 * 8 * 1000000 / DUR)));
     var stream = cv.captureStream(30);
     var tracks = stream.getVideoTracks().slice();
     if (audioDest) tracks = tracks.concat(audioDest.stream.getAudioTracks());
-    var rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: 2200000 });
+    var rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: bps, audioBitsPerSecond: 96000 });
     var chunks = [];
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
-      try { if (actx) actx.close(); } catch (e) {}
+      try { if (ACTX) ACTX.close(); } catch (e) {}
       var blob = new Blob(chunks, { type: mime.split(";")[0] });
-      var ext = mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      var ex = mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
       var now2 = new Date();
       var ymd = now2.getFullYear() + "-" + String(now2.getMonth() + 1).padStart(2, "0") + "-" + String(now2.getDate()).padStart(2, "0");
-      var fname = "RE-View_브리핑_" + (D.short || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + ymd + "." + ext;
+      var fname = "RE-View_브리핑_" + (S.addr || "검토안").replace(/[\\/:*?"<>|\s]/g, "_") + "_" + ymd + "." + ex;
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = fname;
       document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      setStatus("브리핑 영상을 만들었습니다 (" + Math.round(blob.size / 1024 / 1024 * 10) / 10 + "MB · " + fname + ")", "ok");
+      setStatus("브리핑 영상을 만들었습니다 (" + (Math.round(blob.size / 1024 / 1024 * 10) / 10) + "MB · " + fname + ")", "ok");
     };
 
-    // 진행 표시 모달
     var pm = modal(
       '<div class="vs-modal-head"><h3>브리핑 영상 만드는 중</h3></div>' +
       '<p class="vs-modal-sub" id="vs-brief-prog">0%</p>' +
@@ -3974,209 +4838,510 @@
       '<div class="vs-brief-preview"><canvas id="vs-brief-canvas" width="' + W + '" height="' + H + '"></canvas></div>'
     );
     var pv = pm.el.querySelector("#vs-brief-canvas");
-    pv.style.width = "100%"; pv.style.maxWidth = opt.landscape ? "520px" : "300px";
+    pv.style.width = "100%"; pv.style.maxWidth = opt.landscape ? "560px" : "300px";
+    var pvctx = pv.getContext("2d");
 
-    var t0 = performance.now();
-    rec.start(200);
-    function frame() {
-      var el = (performance.now() - t0) / 1000;
-      var p = Math.min(1, el / DUR);
-      drawBriefSlide(ctx, W, H, theme, D, p, DUR);
-      var pvctx = pv.getContext("2d");
-      pvctx.drawImage(cv, 0, 0, pv.width, pv.height);
-      var prog = pm.el.querySelector("#vs-brief-prog");
-      var bar = pm.el.querySelector("#vs-brief-bar");
-      if (prog) prog.textContent = Math.round(p * 100) + "% · 남은 " + Math.max(0, Math.ceil(DUR - el)) + "초";
-      if (bar) bar.style.width = Math.round(p * 100) + "%";
-      if (el < DUR) requestAnimationFrame(frame);
-      else { try { rec.stop(); } catch (e) {} pm.close(); }
-    }
-    requestAnimationFrame(frame);
-  }
-
-  function drawBriefSlide(g, W, H, th, D, prog, DUR) {
-    var slide = Math.min(4, Math.floor(prog * 5));
-    var local = (prog * 5) - slide;
-    var ease = Math.min(1, local * 4);
-    var pad = W * 0.07;
-    g.fillStyle = th.bg; g.fillRect(0, 0, W, H);
-    if (th.dark) {
-      g.strokeStyle = "rgba(120,190,255,.10)"; g.lineWidth = 1;
-      for (var gx = 0; gx < W; gx += W / 24) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, H); g.stroke(); }
-      for (var gy = 0; gy < H; gy += W / 24) { g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); }
-    }
-    g.textBaseline = "alphabetic";
-    // header
-    g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif";
-    g.textAlign = "left"; g.fillText("DEALCHECKER · VOLUME BRIEFING", pad, pad * 0.75);
-    g.textAlign = "right"; g.fillStyle = th.accent;
-    g.fillText(D.short.length > 18 ? D.short.slice(0, 18) + "…" : D.short, W - pad, pad * 0.75);
-    // body card
-    var top = H * 0.10, cardH = H * 0.78;
-    g.fillStyle = th.card;
-    roundRect(g, pad, top, W - pad * 2, cardH, W * 0.02); g.fill();
-    g.strokeStyle = th.line; g.lineWidth = 2; g.stroke();
-
-    var x = pad + W * 0.045, y = top + H * 0.055, cw = W - pad * 2 - W * 0.09;
-    g.textAlign = "left";
-    if (slide === 0) {
-      tag(g, th, "01 · SITE BRIEFING", x, y, W);
-      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.072) + "px sans-serif";
-      wrapText(g, D.short, x, y + H * 0.075, cw, W * 0.072 * 1.22);
-      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.026) + "px sans-serif";
-      var sub = (D.zones || "용도지역 미확인") + " · " + n0(D.laPy) + "평 대지에 " + D.floors + "층 신축 빌딩을 올린다면?";
-      wrapText(g, sub, x, y + H * 0.165, cw, W * 0.026 * 1.5);
-      var rows = [["계획 규모", "지상 " + D.floors + "층 · 지하 " + D.basement + "층"], ["전체 연면적", n0(D.totalPy) + "평 (" + n0(D.totalM2) + "㎡)"], ["용적률", n2(D.far) + "% / 상한 " + n2(D.farLimit) + "%"], ["대장상 대지면적", n0(D.laPy) + "평 (" + n0(D.la) + "㎡)"]];
-      var ry = y + H * 0.235;
-      rows.forEach(function (r) {
-        g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ry); g.lineTo(x + cw, ry); g.stroke();
-        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
-        g.fillText(r[0], x, ry + H * 0.036);
-        g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.03) + "px sans-serif"; g.textAlign = "right";
-        g.fillText(r[1], x + cw, ry + H * 0.036);
-        ry += H * 0.058;
-      });
-    } else if (slide === 1) {
-      tag(g, th, "02 · 3D MASS STUDY", x, y, W);
-      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.056) + "px sans-serif";
-      wrapText(g, "지상 " + D.floors + "층 · 지하 " + D.basement + "층  \n높이 " + n1(D.hTop) + "m 입체 볼륨", x, y + H * 0.065, cw, W * 0.058 * 1.2);
-      // isometric mass
-      var cxm = W / 2, cym = top + cardH * 0.55, sc = Math.min(cw / 2.6, H * 0.06) * 0.9;
-      var floors = D.floors, fh = 0.9;
-      for (var f = floors; f >= 1; f--) {
-        var yy = cym - (f - 1) * sc * 0.42;
-        var shrink = 1 - (floors - f) * 0.008;
-        g.beginPath();
-        var wl = sc * 1.55 * shrink, wr = sc * 1.55 * shrink, hd = sc * 1.15 * shrink, hh = sc * 0.42;
-        // top face
-        g.moveTo(cxm, yy - hh); g.lineTo(cxm + wl, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm - wr, yy - hh * 0.45); g.closePath();
-        g.fillStyle = f === floors ? (th.dark ? "#dbe9f5" : "#ffffff") : (th.dark ? "#cfe0ee" : "#f2f4f6");
-        g.fill(); g.strokeStyle = th.line; g.lineWidth = 1.2; g.stroke();
-        // left face
-        g.beginPath(); g.moveTo(cxm - wr, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm, yy + hd); g.lineTo(cxm - wr, yy + hd - hh * 0.45); g.closePath();
-        g.fillStyle = th.dark ? "#9db8d0" : "#d7dde3"; g.fill(); g.stroke();
-        // right face
-        g.beginPath(); g.moveTo(cxm + wl, yy - hh * 0.45); g.lineTo(cxm, yy); g.lineTo(cxm, yy + hd); g.lineTo(cxm + wl, yy + hd - hh * 0.45); g.closePath();
-        g.fillStyle = th.dark ? "#7f9cb8" : "#c3ccd4"; g.fill(); g.stroke();
+    function start() {
+      var t0 = performance.now();
+      rec.start(250);
+      function frame() {
+        var el = (performance.now() - t0) / 1000;
+        var p = Math.min(1, el / DUR);
+        drawBriefFrame(ctx, W, H, th, D, p, DUR);
+        pvctx.drawImage(cv, 0, 0, pv.width, pv.height);
+        var prog = pm.el.querySelector("#vs-brief-prog");
+        var bar = pm.el.querySelector("#vs-brief-bar");
+        if (prog) prog.textContent = Math.round(p * 100) + "% · 남은 " + Math.max(0, Math.ceil(DUR - el)) + "초";
+        if (bar) bar.style.width = Math.round(p * 100) + "%";
+        if (el < DUR) requestAnimationFrame(frame);
+        else { try { rec.stop(); } catch (e) {} pm.close(); }
       }
-      g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "center";
-      g.fillText("지상 " + D.floors + "F · GL ±0.0", cxm, cym + H * 0.095);
-      var boxes = [["지상 높이", n1(D.hTop) + "m"], ["지하 깊이", n1(D.hBot) + "m"], ["연면적", n0(D.totalPy) + "평"]];
-      var bw = cw / 3 - W * 0.01, by = top + cardH - H * 0.16;
-      boxes.forEach(function (b, i) {
-        var bx = x + i * (bw + W * 0.015);
-        g.fillStyle = th.bg; roundRect(g, bx, by, bw, H * 0.12, W * 0.012); g.fill();
-        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.02) + "px sans-serif"; g.textAlign = "left";
-        g.fillText(b[0], bx + W * 0.015, by + H * 0.035);
-        g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.034) + "px sans-serif";
-        g.fillText(b[1], bx + W * 0.015, by + H * 0.088);
-      });
-    } else if (slide === 2) {
-      tag(g, th, "03 · FLOOR BREAKDOWN", x, y, W);
-      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
-      g.fillText("층별 면적과 용도 구성", x, y + H * 0.06);
-      g.fillStyle = th.accent; g.font = "700 " + Math.round(W * 0.024) + "px sans-serif";
-      g.fillText("지상 " + n0(pyeong(D.groundM2)) + "평 · 지하 " + n0(pyeong(D.underM2)) + "평", x, y + H * 0.095);
-      var gy2 = y + H * 0.14, maxA = Math.max.apply(null, D.groups.map(function (q) { return q.a; }).concat([1]));
-      D.groups.slice(0, 6).forEach(function (q) {
-        g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "left";
-        g.fillText(q.u, x, gy2 + H * 0.022);
-        g.fillStyle = th.ink; g.font = "700 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "right";
-        g.fillText(n0(pyeong(q.a)) + "평", x + cw, gy2 + H * 0.022);
-        g.fillStyle = th.line; roundRect(g, x, gy2 + H * 0.03, cw, H * 0.018, H * 0.009); g.fill();
-        g.fillStyle = th.accent; roundRect(g, x, gy2 + H * 0.03, cw * (q.a / maxA), H * 0.018, H * 0.009); g.fill();
-        gy2 += H * 0.075;
-      });
-      g.fillStyle = th.ink; roundRect(g, x, top + cardH - H * 0.16, cw, H * 0.11, W * 0.012); g.fill();
-      g.fillStyle = th.card; g.font = "700 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
-      g.fillText("전체 연면적 합계", x + W * 0.02, top + cardH - H * 0.09);
-      g.textAlign = "right"; g.font = "800 " + Math.round(W * 0.036) + "px sans-serif";
-      g.fillText(n0(D.totalM2) + "㎡", x + cw - W * 0.02, top + cardH - H * 0.088);
-      g.textAlign = "right"; g.font = "600 " + Math.round(W * 0.02) + "px sans-serif";
-      g.fillStyle = "rgba(255,255,255,.72)";
-      g.fillText("(" + n0(D.totalPy) + "평)", x + cw - W * 0.02, top + cardH - H * 0.052);
-    } else if (slide === 3) {
-      tag(g, th, "04 · COST RECEIPT", x, y, W);
-      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
-      g.fillText("개략 신축 공사비 영수증", x, y + H * 0.06);
-      g.fillStyle = th.sub; g.font = "600 " + Math.round(W * 0.022) + "px sans-serif";
-      g.fillText("건축공사비 · 신축 취득세 · 리프트 · 예비비 합계 (매입가 제외)", x, y + H * 0.095);
-      var ry2 = y + H * 0.16;
-      [["건축공사비", D.buildCost], ["신축 원시취득세 등", D.newTax], ["주차설비(리프트)", D.lift], ["공사 예비비", D.reserve]].forEach(function (r) {
-        g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x, ry2); g.lineTo(x + cw, ry2); g.stroke();
-        g.fillStyle = th.ink; g.font = "600 " + Math.round(W * 0.024) + "px sans-serif"; g.textAlign = "left";
-        g.fillText(r[0], x, ry2 + H * 0.038);
-        g.textAlign = "right"; g.font = "800 " + Math.round(W * 0.026) + "px sans-serif";
-        g.fillText(eok(r[1]), x + cw, ry2 + H * 0.038);
-        ry2 += H * 0.055;
-      });
-      g.fillStyle = th.accent; roundRect(g, x, ry2 + H * 0.02, cw, H * 0.085, W * 0.012); g.fill();
-      g.fillStyle = "#fff"; g.font = "800 " + Math.round(W * 0.036) + "px sans-serif"; g.textAlign = "left";
-      g.fillText("개략 공사비", x + W * 0.02, ry2 + H * 0.075);
-      g.textAlign = "right";
-      g.fillText(eok(D.costTotal), x + cw - W * 0.02, ry2 + H * 0.075);
-      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.019) + "px sans-serif"; g.textAlign = "left";
-      wrapText(g, "* 공사비 평단 가정 · 토지·건물 매입가 미포함 · 금융비용 제외. 참고용 개략 검토입니다.", x, ry2 + H * 0.14, cw, H * 0.028);
-    } else {
-      tag(g, th, "05 · CHECKPOINTS", x, y, W);
-      g.fillStyle = th.ink; g.font = "800 " + Math.round(W * 0.052) + "px sans-serif";
-      g.fillText("확인해야 할 체크포인트", x, y + H * 0.06);
-      var cy2 = y + H * 0.15;
-      var pts = (D.warnings.length ? D.warnings : ["입력 조건 기준 용적률·주차 기준을 충족합니다."]).slice(0, 3)
-        .concat([
-          "지구단위계획 " + (D.zones.indexOf("지구단위") >= 0 ? "포함 여부" : "해당 여부") + "와 건폐·용적·높이 기준 확인",
-          "가로구역별 최고높이 · 정북 일조 · 건축선 후퇴",
-          "주차 " + D.planTotal + "대 / 필요 " + D.need + "대 — 실제 설계에서 재검토"
-        ]);
-      pts.slice(0, 5).forEach(function (t, i) {
-        g.fillStyle = th.accent; g.font = "800 " + Math.round(W * 0.022) + "px sans-serif"; g.textAlign = "left";
-        g.fillText(String(i + 1).padStart(2, "0"), x, cy2);
-        g.fillStyle = th.ink; g.font = "500 " + Math.round(W * 0.022) + "px sans-serif";
-        var lines = wrapText(g, t, x + W * 0.05, cy2, cw - W * 0.05, H * 0.032);
-        cy2 += H * 0.032 * lines + H * 0.028;
-      });
-      g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.019) + "px sans-serif"; g.textAlign = "left";
-      wrapText(g, "본 검토는 공개 데이터와 입력 조건에 따른 개략 검토이며, 인허가·설계 적정성을 확정하지 않습니다. (" + D.basis + ")", x, top + cardH - H * 0.05, cw, H * 0.026);
+      requestAnimationFrame(frame);
     }
-    // footer progress
-    var fy = H - H * 0.045;
-    g.fillStyle = th.line; g.fillRect(pad, fy, W - pad * 2, 3);
-    g.fillStyle = th.accent; g.fillRect(pad, fy, (W - pad * 2) * prog, 3);
-    g.fillStyle = th.sub; g.font = "500 " + Math.round(W * 0.017) + "px sans-serif"; g.textAlign = "left";
-    g.fillText("알이뷰 REview 규모검토 모형 · 인허가/시공 확정 안내 아님", pad, fy + H * 0.028);
-    g.textAlign = "right";
-    g.fillText(String(Math.round(prog * DUR)).padStart(2, "0") + " / " + DUR + "s", W - pad, fy + H * 0.028);
-    // slide fade-in
-    if (ease < 1) { g.fillStyle = "rgba(" + (th.dark ? "14,34,51" : "246,241,231") + "," + (0.9 * (1 - ease)) + ")"; g.fillRect(0, 0, W, H); }
+
+    // 폰트·이미지 준비 후 시작
+    var ready = [];
+    if (document.fonts && document.fonts.load) {
+      ready.push(document.fonts.load('800 64px OneShinhan').catch(function () {}));
+      ready.push(document.fonts.load('400 40px OneShinhan').catch(function () {}));
+      ready.push(document.fonts.load('300 40px OneShinhan').catch(function () {}));
+    }
+    Promise.all(ready).then(function () { setTimeout(start, 120); });
   }
 
-  function roundRect(g, x, y, w, h, r) {
-    r = Math.min(r, h / 2, w / 2);
-    g.beginPath();
-    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
-    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
-    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  /* ---- 프레임 ---- */
+  function drawBriefFrame(g, W, H, th, D, prog, DUR) {
+    var SC = 6;
+    BRIEF_SF = (W > H) ? 0.62 : 1;
+    var scene = Math.min(SC - 1, Math.floor(prog * SC));
+    var local = (prog * SC) - scene;
+    var pad = W * (W > H ? 0.055 : 0.075);
+    var L = { pad: pad, x: pad, w: W - pad * 2 };
+
+    // 배경
+    var bg = g.createLinearGradient(0, 0, W * 0.4, H);
+    bg.addColorStop(0, th.bg); bg.addColorStop(1, th.bg2);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // 그리드
+    g.strokeStyle = th.dark ? "rgba(126,201,162,.055)" : "rgba(17,43,35,.05)";
+    g.lineWidth = 1;
+    for (var gx = pad * 0.5; gx < W; gx += W / 16) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, H); g.stroke(); }
+    for (var gy = pad * 0.5; gy < H; gy += W / 16) { g.beginPath(); g.moveTo(0, gy); g.lineTo(W, gy); g.stroke(); }
+
+    // 상단 브랜드 라인
+    var headY = pad * 0.9;
+    drawReviewMark(g, L.x, headY - W * 0.029, W * 0.030, th.dark ? "#dcebe3" : "#0f271e", th.accent2);
+    drawWordmark(g, L.x + W * 0.039, headY, W * 0.0205, th);
+    bText(g, "규모검토 브리핑", W - L.x, headY, th.faint, "600", W * 0.018, "right");
+    g.strokeStyle = th.line; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(L.x, headY + W * 0.028); g.lineTo(W - L.x, headY + W * 0.028); g.stroke();
+
+    // 푸터 진행바
+    var fy = H - pad * 0.9;
+    g.fillStyle = th.line; g.fillRect(L.x, fy, L.w, Math.max(3, W * 0.0035));
+    g.fillStyle = th.accent; g.fillRect(L.x, fy, L.w * prog, Math.max(3, W * 0.0035));
+    bText(g, "알이뷰 REview · " + String(scene + 1).padStart(2, "0") + " / 0" + SC, L.x, fy + W * 0.036, th.faint, "600", W * 0.016);
+    bText(g, Math.round(prog * DUR) + "s / " + DUR + "s", W - L.x, fy + W * 0.036, th.faint, "600", W * 0.016, "right");
+
+    var ctx0 = { g: g, W: W, H: H, th: th, D: D, p: local, pad: pad, x: L.x, w: L.w, prog: prog };
+    if (scene === 0) briefSceneIntro(ctx0);
+    else if (scene === 1) briefScenePlan(ctx0);
+    else if (scene === 2) briefSceneMass(ctx0);
+    else if (scene === 3) briefSceneArea(ctx0);
+    else if (scene === 4) briefSceneCost(ctx0);
+    else briefSceneCheck(ctx0);
+
+    // 장면 전환 (배경 커튼 + 살짝 밀림)
+    var tr = 0.10;
+    if (local < tr) {
+      g.fillStyle = th.bg; g.globalAlpha = 1 - EASE.out(local / tr);
+      g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    }
   }
-  function wrapText(g, text, x, y, maxW, lh) {
-    var parts = String(text).split("\n");
-    var lines = 0;
-    parts.forEach(function (pt) {
-      var words = pt.split(" ");
-      var line = "";
-      words.forEach(function (w) {
-        var t = line ? line + " " + w : w;
-        if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y + lines * lh); lines++; line = w; }
-        else line = t;
-      });
-      if (line) { g.fillText(line, x, y + lines * lh); lines++; }
+
+  function briefSceneTag(c, no, label) {
+    var g = c.g, W = c.W, H = c.H, th = c.th;
+    var land = W > H;
+    var e = EASE.out(seg(c.p, 0, 0.22));
+    var pillH = W * (land ? 0.036 : 0.042);
+    var ty = H * (land ? 0.10 : 0.135);
+    g.globalAlpha = e;
+    bFont(g, "800", W * (land ? 0.015 : 0.018));
+    var txt = "0" + no + "  " + label;
+    var tw = g.measureText(txt).width;
+    g.fillStyle = th.accent; bRound(g, c.x, ty, tw + W * (land ? 0.04 : 0.05), pillH, pillH / 2); g.fill();
+    bText(g, txt, c.x + W * (land ? 0.02 : 0.025), ty + pillH * 0.72, th.dark ? "#0b211a" : "#ffffff", "800", W * (land ? 0.015 : 0.018));
+    g.globalAlpha = 1;
+    c.headTop = ty + pillH;
+  }
+
+  function briefSceneIntro(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p;
+    briefSceneTag(c, 1, "대지");
+    var y = (c.headTop || H * 0.2) + H * 0.03;
+    var e1 = EASE.out(seg(p, 0.05, 0.38));
+    g.globalAlpha = e1;
+    bText(g, "이 땅에 몇 층까지 지을까", c.x, y + H * 0.055, th.accent, "800", W * 0.031);
+    g.globalAlpha = 1;
+    var e2 = EASE.out(seg(p, 0.12, 0.45));
+    g.save();
+    g.globalAlpha = e2;
+    g.translate(0, (1 - e2) * H * 0.02);
+    bFont(g, "800", W * (D.short.length > 20 ? 0.058 : 0.068));
+    g.fillStyle = th.ink;
+    var lines = briefWrap(g, D.short, c.w);
+    lines.forEach(function (ln, i) { g.fillText(ln, c.x, y + H * 0.135 + i * W * 0.072); });
+    g.restore();
+    var subY = y + H * 0.135 + Math.max(1, lines.length) * W * 0.072 + H * 0.012;
+    var e3 = EASE.out(seg(p, 0.3, 0.6));
+    g.globalAlpha = e3;
+    bText(g, (D.zones || "용도지역 미확인") + " · " + D.mainUse, c.x, subY, th.sub, "500", W * 0.022);
+    g.globalAlpha = 1;
+
+    // KPI 2×2
+    var tileW = (c.w - W * 0.022) / 2, tileH = H * (W > H ? 0.17 : 0.115);
+    var top = subY + H * 0.05;
+    var items = [
+      ["대지면적", bPyeong(D.laPy), "평", bNum(D.la) + "㎡"],
+      ["연면적", bPyeong(D.totalPy), "평", bNum(D.totalM2) + "㎡"],
+      ["계획 규모", "지상 " + D.floors + "층", "", "지하 " + D.basement + "층"],
+      ["용적률", bPct(D.far), "%", "상한 " + bPct(D.farLimit) + "%"]
+    ];
+    items.forEach(function (it, i) {
+      var st = 0.34 + i * 0.075;
+      var e = EASE.out(seg(p, st, st + 0.3));
+      if (e <= 0) return;
+      var cx = c.x + (i % 2) * (tileW + W * 0.022);
+      var cy = top + Math.floor(i / 2) * (tileH + H * 0.018);
+      g.save(); g.globalAlpha = e; g.translate(0, (1 - e) * H * 0.02);
+      g.fillStyle = th.card; bRound(g, cx, cy, tileW, tileH, W * 0.02); g.fill();
+      g.strokeStyle = th.line; g.lineWidth = 1.2; g.stroke();
+      bText(g, it[0], cx + W * 0.028, cy + tileH * 0.3, th.sub, "600", W * 0.019);
+      var numTxt = it[1];
+      g.save();
+      g.beginPath(); g.rect(cx, cy + tileH * 0.36, tileW, tileH * 0.42); g.clip();
+      bText(g, numTxt, cx + W * 0.028, cy + tileH * 0.74, th.ink, "800", W * (numTxt.length > 6 ? 0.045 : 0.052));
+      g.restore();
+      if (it[2]) {
+        bFont(g, "800", W * (numTxt.length > 6 ? 0.045 : 0.052));
+        var nw = g.measureText(numTxt).width;
+        bText(g, it[2], cx + W * 0.028 + nw + W * 0.008, cy + tileH * 0.74, th.sub, "700", W * 0.022);
+      }
+      bText(g, it[3], cx + W * 0.028, cy + tileH * 0.9, th.faint, "600", W * 0.0165);
+      g.restore();
     });
-    return lines;
+
+    // 하단 요지
+    var se = EASE.out(seg(p, 0.62, 0.92));
+    if (se > 0) {
+      var sy = top + 2 * (tileH + H * 0.018) + H * 0.02;
+      g.globalAlpha = se;
+      g.strokeStyle = th.line; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(c.x, sy); g.lineTo(c.x + c.w, sy); g.stroke();
+      var lines2 = [
+        "용적률 상한 " + bPct(D.farLimit) + "% 대비 " + (D.farLimit - D.far > 0 ? bPct(D.farLimit - D.far) + "%p 여유" : "상한 초과"),
+        "법정 주차 " + D.need + "대 → 계획 " + D.planTotal + "대"
+      ];
+      lines2.forEach(function (t, i) {
+        var yy = sy + H * 0.045 + i * H * 0.032;
+        g.fillStyle = th.accent;
+        g.beginPath(); g.arc(c.x + W * 0.008, yy - W * 0.006, W * 0.006, 0, Math.PI * 2); g.fill();
+        bText(g, t, c.x + W * 0.026, yy, th.ink, "600", W * 0.021);
+      });
+      g.globalAlpha = 1;
+    }
   }
-  function tag(g, th, text, x, y, W) {
-    g.fillStyle = th.accent; g.font = "800 " + Math.round(W * 0.021) + "px sans-serif"; g.textAlign = "left";
-    g.fillText(text, x, y);
-    g.fillStyle = th.line; g.fillRect(x, y + W * 0.012, W * 0.12, 3);
+
+  function briefScenePlan(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p, M = S.M;
+    briefSceneTag(c, 2, "1층 배치");
+    var top = (c.headTop || H * 0.2) + H * 0.02;
+    bText(g, "대지 " + bPyeong(D.laPy) + "평 위 1층 배치", c.x, top + H * 0.035, th.ink, "800", W * 0.036);
+    bText(g, "건축면적 " + bPyeong(D.footPy) + "평 · 건폐율 " + bPct(D.bcr) + "%",
+      c.x, top + H * 0.075, th.sub, "500", W * 0.020);
+
+    var boxY = top + H * 0.088;
+    var footTop = H - c.pad * 1.55;
+    var boxH = Math.min(H * (W > H ? 0.52 : 0.47), footTop - boxY - H * 0.085);
+    g.fillStyle = th.card; bRound(g, c.x, boxY, c.w, boxH, W * 0.022); g.fill();
+    g.strokeStyle = th.line; g.lineWidth = 1.2; g.stroke();
+
+    if (!S.localPoly || !S.localPoly.length) return;
+    var planW = c.w * (W > H ? 0.62 : 0.60), planH = boxH;
+    var b = bbox(S.localPoly);
+    var inner = W * 0.038;
+    var iw = planW - inner * 2, ih = planH - inner * 2;
+    var sc = Math.min(iw / Math.max(1, b[2] - b[0]), ih / Math.max(1, b[3] - b[1]));
+    var ccx = (b[0] + b[2]) / 2, ccy = (b[1] + b[3]) / 2;
+    function tp(pt) { return [c.x + planW / 2 + (pt[0] - ccx) * sc, boxY + planH / 2 - (pt[1] - ccy) * sc]; }
+    function pathOf(pl) {
+      g.beginPath();
+      pl.forEach(function (pt, i) { var q = tp(pt); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); });
+      g.closePath();
+    }
+    var perim = 0;
+    for (var i = 0; i < S.localPoly.length; i++) {
+      var a = tp(S.localPoly[i]), b2 = tp(S.localPoly[(i + 1) % S.localPoly.length]);
+      perim += Math.hypot(b2[0] - a[0], b2[1] - a[1]);
+    }
+    // 대지
+    var pe = EASE.inOut(seg(p, 0.05, 0.34));
+    g.save();
+    g.fillStyle = th.dark ? "rgba(126,201,162,.06)" : "rgba(0,104,57,.05)";
+    pathOf(S.localPoly); g.fill();
+    g.setLineDash([perim * pe, perim * 1.2]);
+    g.strokeStyle = th.dark ? "#9fd6b8" : "#0f271e"; g.lineWidth = Math.max(2, W * 0.0035);
+    pathOf(S.localPoly); g.stroke();
+    g.restore();
+
+    // 건축 바닥
+    var fe = EASE.out(seg(p, 0.26, 0.52));
+    if (fe > 0) {
+      var footPoly = (M.floorPolys && M.floorPolys[0]) || M.footPoly || scalePoly(S.localPoly, 0.7);
+      g.save(); g.globalAlpha = fe;
+      pathOf(footPoly);
+      g.fillStyle = th.dark ? "rgba(126,201,162,.32)" : "rgba(46,125,91,.22)"; g.fill();
+      g.strokeStyle = th.accent; g.lineWidth = Math.max(2, W * 0.004); g.stroke();
+      // 창호선 대신 규모 라벨
+      g.restore();
+    }
+    // 일조권 이격선
+    if (M.daylight && M.daylight.applies) {
+      var de0 = EASE.out(seg(p, 0.4, 0.6));
+      g.save(); g.globalAlpha = de0;
+      var dY = b[3] - (M.daylightNeed || M.daylight.need);
+      var l1 = tp([b[0], dY]), l2 = tp([b[2], dY]);
+      g.setLineDash([W * 0.012, W * 0.008]);
+      g.strokeStyle = th.accent2; g.lineWidth = Math.max(1.5, W * 0.0025);
+      g.beginPath(); g.moveTo(l1[0], l1[1]); g.lineTo(l2[0], l2[1]); g.stroke();
+      g.setLineDash([]);
+      bText(g, "일조권 이격 " + (Math.round((M.daylightNeed || M.daylight.need) * 10) / 10) + "m", (l1[0] + l2[0]) / 2, l1[1] - W * 0.012, th.accent2, "700", W * 0.0155, "center");
+      g.restore();
+    }
+    // 코어
+    var ce = EASE.back(seg(p, 0.46, 0.66));
+    if (ce > 0 && M.corePoly) {
+      g.save(); g.globalAlpha = Math.min(1, ce);
+      var cp = M.corePoly.map(tp);
+      var mx = 0, my = 0;
+      cp.forEach(function (q) { mx += q[0]; my += q[1]; });
+      mx /= cp.length; my /= cp.length;
+      g.beginPath();
+      cp.forEach(function (q, i2) {
+        var x = mx + (q[0] - mx) * ce, y = my + (q[1] - my) * ce;
+        if (i2) g.lineTo(x, y); else g.moveTo(x, y);
+      });
+      g.closePath();
+      g.fillStyle = th.dark ? "#eaf5ef" : "#0f271e"; g.fill();
+      if (ce > 0.85) bText(g, "코어 " + bNum(D.core) + "㎡", mx, my + W * 0.006, th.dark ? "#0f271e" : "#ffffff", "800", Math.min(W * 0.016, sc * 2.4), "center");
+      g.restore();
+    }
+    // 대지 치수
+    var de = EASE.out(seg(p, 0.5, 0.78));
+    if (de > 0) {
+      g.globalAlpha = de;
+      bText(g, bNum(D.la) + "㎡", c.x + planW / 2, boxY + planH - W * 0.018, th.accent, "700", W * 0.018, "center");
+      g.globalAlpha = 1;
+    }
+
+    // 오른쪽 지표
+    var infoX = c.x + planW + W * 0.012;
+    var infoW = c.w - planW - W * 0.012;
+    var rows = [
+      ["건축면적", bNum(D.footM2) + "㎡", bPyeong(D.footPy) + "평"],
+      ["건폐율", bPct(D.bcr) + "%", "상한 " + bPct(D.bcrLimit) + "%"],
+      ["코어", bNum(D.core) + "㎡", "층당"],
+      ["계획 주차", D.planTotal + "대", "필요 " + D.need + "대"]
+    ];
+    var rowH = Math.min(H * 0.085, (boxH - W * 0.05) / rows.length);
+    rows.forEach(function (r, i3) {
+      var e = EASE.out(seg(p, 0.42 + i3 * 0.06, 0.7 + i3 * 0.06));
+      if (e <= 0) return;
+      var y = boxY + W * 0.03 + i3 * rowH;
+      g.save(); g.globalAlpha = e;
+      g.strokeStyle = th.line; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(infoX, y); g.lineTo(infoX + infoW - W * 0.02, y); g.stroke();
+      bText(g, r[0], infoX, y + rowH * 0.3, th.sub, "600", W * 0.0165);
+      bText(g, r[1], infoX, y + rowH * 0.72, th.ink, "800", W * 0.027);
+      bText(g, r[2], infoX + infoW - W * 0.02, y + rowH * 0.72, th.faint, "600", W * 0.0145, "right");
+      g.restore();
+    });
+
+    // 범례
+    var le = EASE.out(seg(p, 0.7, 0.95));
+    if (le > 0) {
+      g.globalAlpha = le;
+      var ly = Math.min(boxY + boxH + H * 0.028, footTop - H * 0.012);
+      var leg = [["대지 경계", th.dark ? "#9fd6b8" : "#0f271e"], ["건축 바닥", th.accent], ["코어", th.dark ? "#eaf5ef" : "#0f271e"], ["일조권 이격", th.accent2]];
+      var lx = c.x;
+      leg.forEach(function (it) {
+        g.fillStyle = it[1];
+        bRound(g, lx, ly - W * 0.010, W * 0.028, W * 0.008, W * 0.004); g.fill();
+        var tw = W * 0.052 + (g.measureText(it[0]).width * 0);
+        bText(g, it[0], lx + W * 0.036, ly, th.sub, "600", W * 0.016);
+        bFont(g, "600", W * 0.016);
+        lx += W * 0.036 + g.measureText(it[0]).width + W * 0.03;
+        void tw;
+      });
+      bText(g, "1층 기준 · 지상 " + D.floors + "층 / 지하 " + D.basement + "층", c.x, ly + H * 0.035, th.faint, "500", W * 0.016);
+      g.globalAlpha = 1;
+    }
+  }
+
+  function briefSceneMass(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p;
+    briefSceneTag(c, 3, "3D 매스");
+    var top = (c.headTop || H * 0.2) + H * 0.02;
+    bText(g, "지상 " + D.floors + "층 · 높이 " + (Math.round(D.hTop * 10) / 10) + "m", c.x, top + H * 0.035, th.ink, "800", W * 0.036);
+    bText(g, "층별 매스를 분해해 규모를 확인합니다", c.x, top + H * 0.075, th.sub, "500", W * 0.020);
+
+    var areaY = top + H * 0.088;
+    var areaH = Math.min(H * (W > H ? 0.54 : 0.50), (H - c.pad * 1.55) - areaY - H * 0.115);
+    g.fillStyle = th.card; bRound(g, c.x, areaY, c.w, areaH, W * 0.022); g.fill();
+    g.strokeStyle = th.line; g.lineWidth = 1.2; g.stroke();
+
+    var open = EASE.inOut(seg(p, 0.1, 0.46)) * (1 - 0.3 * EASE.inOut(seg(p, 0.9, 1)));
+    g.save();
+    g.beginPath(); bRound(g, c.x, areaY, c.w, areaH, W * 0.022); g.clip();
+    g.translate(c.x, areaY);
+    drawMassScene(g, c.w, areaH, {
+      pal: th.dark ? "dark" : "light",
+      yaw: -0.95 + 0.6 * EASE.inOut(seg(p, 0, 1)),
+      tilt: 50,
+      explode: open * (W > H ? 0.75 : 1),
+      labels: true,
+      labelSize: 0.0155,
+      maxLabels: 6,
+      fillX: 0.74, fillY: 0.86, cx: 0.46, cy: 0.5,
+      ground: false, grid: false
+    });
+    g.restore();
+
+    var ky = areaY + areaH + H * 0.02;
+    var items = [["지상 높이", (Math.round(D.hTop * 10) / 10) + "m"], ["지하 깊이", (Math.round(D.hBot * 10) / 10) + "m"], ["연면적", bPyeong(D.totalPy) + "평"]];
+    var iw = (c.w - W * 0.02 * 2) / 3;
+    items.forEach(function (it, i) {
+      var e = EASE.out(seg(p, 0.45 + i * 0.07, 0.72 + i * 0.07));
+      if (e <= 0) return;
+      var x = c.x + i * (iw + W * 0.02);
+      g.save(); g.globalAlpha = e;
+      g.fillStyle = th.card; bRound(g, x, ky, iw, H * 0.075, W * 0.016); g.fill();
+      g.strokeStyle = th.line; g.lineWidth = 1; g.stroke();
+      bText(g, it[0], x + W * 0.02, ky + H * 0.026, th.sub, "600", W * 0.0165);
+      bText(g, it[1], x + W * 0.02, ky + H * 0.062, th.ink, "800", W * 0.029);
+      g.restore();
+    });
+  }
+
+  function briefSceneArea(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p, M = S.M;
+    briefSceneTag(c, 4, "층별 면적");
+    var top = (c.headTop || H * 0.2) + H * 0.02;
+    bText(g, "층별 면적과 용도", c.x, top + H * 0.035, th.ink, "800", W * 0.036);
+    bText(g, "지상 " + bPyeong(pyeong(D.groundM2)) + "평 · 지하 " + bPyeong(pyeong(D.underM2)) + "평",
+      c.x, top + H * 0.075, th.sub, "500", W * 0.020);
+
+    var rows = [];
+    for (var f = D.floors; f >= 1; f--) rows.push({ l: f + "F", u: (S.params.uses[f - 1] || ""), v: M.floorAreas[f - 1] || 0, under: false });
+    for (var bk = 1; bk <= D.basement; bk++) rows.push({ l: "B" + bk, u: bk === 1 ? "주차·부대" : "주차", v: M.bAreas[bk - 1] || 0, under: true });
+    var maxV = 1;
+    rows.forEach(function (r) { if (r.v > maxV) maxV = r.v; });
+
+    var listY = top + H * 0.1;
+    var avail = H * (W > H ? 0.42 : 0.44);
+    var rowH = Math.min(H * 0.072, avail / rows.length);
+    rows.forEach(function (r, i) {
+      var e = EASE.out(seg(p, 0.06 + i * 0.05, 0.34 + i * 0.05));
+      var y = listY + i * rowH;
+      g.globalAlpha = Math.min(1, e * 1.6);
+      bText(g, r.l, c.x, y + rowH * 0.56, r.under ? th.faint : th.ink, "800", W * 0.024);
+      bText(g, r.u, c.x + W * 0.068, y + rowH * 0.56, th.sub, "500", W * 0.0175);
+      var trackX = c.x + W * 0.29, trackW = c.w - W * 0.40;
+      g.fillStyle = th.dark ? "rgba(255,255,255,.06)" : "rgba(17,43,35,.06)";
+      bRound(g, trackX, y + rowH * 0.34, trackW, rowH * 0.32, rowH * 0.1); g.fill();
+      var bw = trackW * (r.v / maxV) * EASE.out(seg(p, 0.06 + i * 0.05, 0.42 + i * 0.05));
+      g.fillStyle = r.under ? (th.dark ? "rgba(126,201,162,.42)" : "#b7d5c6") : th.accent;
+      bRound(g, trackX, y + rowH * 0.34, Math.max(2, bw), rowH * 0.32, rowH * 0.1); g.fill();
+      bText(g, bNum(r.v) + "㎡", c.x + c.w, y + rowH * 0.56, th.ink, "700", W * 0.0185, "right");
+      g.globalAlpha = 1;
+    });
+
+    var ty = listY + rows.length * rowH + H * 0.026;
+    var e2 = EASE.out(seg(p, 0.5, 0.8));
+    g.globalAlpha = e2;
+    g.fillStyle = th.dark ? "#eaf5ef" : "#0f271e";
+    bRound(g, c.x, ty, c.w, H * 0.08, W * 0.018); g.fill();
+    bText(g, "전체 연면적", c.x + W * 0.03, ty + H * 0.049, th.dark ? "#0f271e" : "#ffffff", "700", W * 0.022);
+    bText(g, bNum(D.totalM2) + "㎡ · " + bPyeong(D.totalPy) + "평", c.x + c.w - W * 0.03, ty + H * 0.049,
+      th.dark ? "#0f271e" : "#ffffff", "800", W * 0.027, "right");
+    g.globalAlpha = 1;
+  }
+
+  function briefSceneCost(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p;
+    briefSceneTag(c, 5, "사업수지");
+    var top = (c.headTop || H * 0.2) + H * 0.02;
+    bText(g, "개략 사업수지", c.x, top + H * 0.03, th.ink, "800", W * 0.036);
+    bText(g, "매입가 제외 · 건축비용 기준", c.x, top + H * 0.062, th.sub, "500", W * 0.020);
+
+    var rows = [["건축공사비", D.buildCost], ["신축 원시취득세 등", D.newTax], ["주차설비(리프트)", D.lift], ["공사 예비비", D.reserve]];
+    var listY = top + H * 0.115;
+    var rowH = H * (W > H ? 0.082 : 0.085);
+    rows.forEach(function (r, i) {
+      var e = EASE.out(seg(p, 0.08 + i * 0.07, 0.34 + i * 0.07));
+      var y = listY + i * rowH;
+      g.globalAlpha = e;
+      g.strokeStyle = th.line; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(c.x, y); g.lineTo(c.x + c.w, y); g.stroke();
+      bText(g, r[0], c.x, y + rowH * 0.62, th.ink, "600", W * 0.021);
+      bText(g, eok(r[1]), c.x + c.w, y + rowH * 0.62, th.ink, "800", W * 0.024, "right");
+      g.globalAlpha = 1;
+    });
+    var ty = listY + rows.length * rowH + H * 0.026;
+    var e2 = EASE.out(seg(p, 0.4, 0.7));
+    g.globalAlpha = e2;
+    g.fillStyle = th.dark ? "#eaf5ef" : "#0f271e";
+    bRound(g, c.x, ty, c.w, H * 0.105, W * 0.02); g.fill();
+    bText(g, "개략 공사비", c.x + W * 0.035, ty + H * 0.066, th.dark ? "#0f271e" : "#ffffff", "700", W * 0.024);
+    bText(g, eok(D.costTotal), c.x + c.w - W * 0.035, ty + H * 0.066, th.dark ? "#0f271e" : "#ffffff", "800", W * 0.034, "right");
+    g.globalAlpha = 1;
+
+    var ny = ty + H * 0.135;
+    var e3 = EASE.out(seg(p, 0.6, 0.9));
+    g.globalAlpha = e3;
+    bText(g, "공사비 평단 가정 · 토지·건물 매입가와 금융비용은 제외한 개략값입니다.",
+      c.x, ny, th.faint, "500", W * 0.017);
+    bText(g, "정밀 수지는 사업수지 탭에서 매입가·매출가를 넣어 확인하세요.",
+      c.x, ny + W * 0.026, th.faint, "500", W * 0.017);
+    g.globalAlpha = 1;
+  }
+
+  function briefSceneCheck(c) {
+    var g = c.g, W = c.W, H = c.H, th = c.th, D = c.D, p = c.p;
+    briefSceneTag(c, 6, "체크포인트");
+    var top = (c.headTop || H * 0.2) + H * 0.02;
+    bText(g, "확인해야 할 체크포인트", c.x, top + H * 0.035, th.ink, "800", W * 0.036);
+
+    var pts = (D.warnings.length ? D.warnings : ["입력 조건 기준 용적률·주차 기준을 충족합니다."]).slice(0, 2)
+      .concat(["지구단위계획·정비구역 기준과 건축선 후퇴 확인",
+        "주차 " + D.planTotal + "대 / 필요 " + D.need + "대 — 실제 설계에서 재검토"]);
+    var y = top + H * 0.09;
+    var cardH = H * (W > H ? 0.095 : 0.075);
+    pts.slice(0, 3).forEach(function (t, i) {
+      var e = EASE.out(seg(p, 0.1 + i * 0.08, 0.36 + i * 0.08));
+      g.globalAlpha = e;
+      g.translate(0, (1 - e) * H * 0.015);
+      g.fillStyle = th.card; bRound(g, c.x, y + i * (cardH + H * 0.016), c.w, cardH, W * 0.016); g.fill();
+      g.strokeStyle = th.line; g.lineWidth = 1; g.stroke();
+      g.fillStyle = th.accent;
+      bRound(g, c.x + W * 0.026, y + i * (cardH + H * 0.016) + cardH * 0.26, W * 0.075, cardH * 0.48, W * 0.012); g.fill();
+      bText(g, String(i + 1).padStart(2, "0"), c.x + W * 0.026 + W * 0.0375, y + i * (cardH + H * 0.016) + cardH * 0.62,
+        th.dark ? "#0b211a" : "#ffffff", "800", W * 0.019, "center");
+      bFont(g, "600", W * 0.019);
+      briefWrapLimit(g, t, c.x + W * 0.125, y + i * (cardH + H * 0.016) + cardH * 0.42, c.w - W * 0.155, W * 0.027, th.ink, 2);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+    });
+
+    // 브랜드 엔딩
+    var be = EASE.out(seg(p, 0.55, 0.9));
+    if (be > 0) {
+      var by = H * (W > H ? 0.60 : 0.655);
+      g.globalAlpha = be;
+      g.strokeStyle = th.line; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(c.x, by - H * 0.028); g.lineTo(c.x + c.w, by - H * 0.028); g.stroke();
+      drawReviewMark(g, c.x, by, W * 0.075, th.dark ? "#dcebe3" : "#0f271e", th.accent2);
+      bFont(g, "800", W * 0.05);
+      g.fillStyle = th.ink; g.textAlign = "left";
+      g.fillText("RE", c.x + W * 0.1, by + W * 0.062);
+      var w1 = g.measureText("RE").width;
+      bFont(g, "300", W * 0.05);
+      g.fillStyle = th.dark ? "#cfe6d9" : "#3c574a";
+      g.fillText("view", c.x + W * 0.1 + w1, by + W * 0.062);
+      bText(g, "알이뷰 · 건축규모 검토", c.x + W * 0.1, by + W * 0.095, th.sub, "600", W * 0.021);
+      bText(g, "신한투자증권 부동산팀 수석 김준환", c.x, by + W * 0.15, th.sub, "600", W * 0.017);
+      bText(g, "공개 데이터와 입력 조건에 따른 개략 검토입니다. 인허가·설계 확정 자료가 아닙니다.",
+        c.x, by + W * 0.185, th.faint, "500", W * 0.0155);
+      g.globalAlpha = 1;
+    }
+  }
+
+  function briefWrap(g, text, maxW) {
+    var words = String(text).split(" ");
+    var lines = [], line = "";
+    words.forEach(function (w) {
+      var t = line ? line + " " + w : w;
+      if (g.measureText(t).width > maxW && line) { lines.push(line); line = w; }
+      else line = t;
+    });
+    if (line) lines.push(line);
+    return lines.slice(0, 3);
+  }
+  function briefWrapLimit(g, text, x, y, maxW, lh, color, maxLines) {
+    g.fillStyle = color; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    var lines = briefWrap(g, text, maxW);
+    lines.slice(0, maxLines || 2).forEach(function (ln, i) { g.fillText(ln, x, y + i * lh); });
+    return Math.min(lines.length, maxLines || 2);
   }
 
   function scrollToPanel(name) {
@@ -4196,6 +5361,16 @@
     bindStatic();
 
     var q = new URLSearchParams(location.search);
+    if (q.get("preview") === "report") {
+      document.body.classList.add("rp-preview");
+      var pt = setInterval(function () {
+        if (S.ready && S.M) {
+          clearInterval(pt);
+          var pb = $("#vs-print-summary");
+          if (pb) pb.innerHTML = buildReport();
+        }
+      }, 350);
+    }
     var addr = (q.get("address") || "").trim();
     var lat = parseFloat(q.get("lat")) || 0;
     var lng = parseFloat(q.get("lng")) || 0;

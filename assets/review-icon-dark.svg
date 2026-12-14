@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="알이뷰 REview 심볼 (어두운 배경용)">
+  <defs>
+    <mask id="review-gap-dark" maskUnits="userSpaceOnUse" x="-8" y="-8" width="256" height="256">
+      <rect x="-8" y="-8" width="256" height="256" fill="#000"/>
+      <path d="M45 38 L99 2 L99 232 L45 232 Z" fill="#fff"/>
+      <path d="M128 47 L193 84 L193 232 L128 232 Z" fill="#fff"/>
+      <rect x="25" y="226" width="186" height="7" rx="2" fill="#fff"/>
+      <path d="M5 214 C 95 215 190 170 232 82" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <g mask="url(#review-gap-dark)" fill="#dcebe3">
+    <path d="M45 38 L99 2 L99 232 L45 232 Z"/>
+    <path d="M128 47 L193 84 L193 232 L128 232 Z"/>
+    <rect x="25" y="226" width="186" height="7" rx="2"/>
+  </g>
+  <path d="M5 214 C 95 215 190 170 232 82" fill="none" stroke="#e8b56b" stroke-width="10" stroke-linecap="round"/>
+</svg>

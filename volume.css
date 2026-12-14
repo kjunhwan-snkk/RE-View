@@ -459,37 +459,293 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-alert.ok { background: #f1f9f5; border-color: #cfe7da; color: #1d5c41; }
 .vs-alert.err { background: #fdf1f0; border-color: #f1cdc9; color: #8f2b21; }
 
-/* --- print: 화면 UI를 모두 숨기고 인쇄 전용 요약서만 (2~3장) --- */
+/* =========================================================================
+   인쇄 리포트 (A4 · 7장) — 알이뷰 REview 건축규모 검토서
+   화면에서는 숨기고 인쇄·PDF에서만 표시합니다.
+   ========================================================================= */
 .vs-printonly { display: none; }
+#print-summary, #vs-print-summary { display: none; }
+
+.rp-doc {
+  color: #16281f; font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 1;
+}
+.rp-page {
+  position: relative; box-sizing: border-box;
+  width: 210mm; height: 296.4mm;
+  padding: 12mm 13mm 14mm;
+  background: #ffffff;
+  break-after: page; page-break-after: always;
+  overflow: hidden;
+}
+.rp-page:last-child { break-after: auto; page-break-after: auto; }
+
+/* --- 공통 머리말 · 꼬리말 --- */
+.rp-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  border-bottom: 1.4pt solid #0f271e; padding-bottom: 2.2mm; margin-bottom: 5.5mm;
+}
+.rp-brand { display: flex; align-items: center; gap: 1.3mm; font-size: 8.8pt; color: #0f271e; letter-spacing: -0.02em; }
+.rp-brand img { width: 4.4mm; height: 4.4mm; display: block; }
+.rp-brand b { font-weight: 800; letter-spacing: -0.03em; }
+.rp-brand b span { font-weight: 300; }
+.rp-brand em { font-style: normal; font-size: 7.6pt; color: #5d746a; margin-left: 0.6mm; }
+.rp-brand-line {
+  margin-left: 4mm; padding-left: 4mm; border-left: 0.5pt solid #c9dccf;
+  font-size: 7.6pt; color: #5d746a; font-weight: 500;
+  max-width: 92mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.rp-num { text-align: right; line-height: 1.1; }
+.rp-num b {
+  display: inline-block; font-size: 8pt; font-weight: 800; letter-spacing: 0.06em;
+  color: #006839; background: #e8f3ec; border: 0.5pt solid #cfe6d9;
+  border-radius: 3mm; padding: 0.6mm 2.2mm; margin-right: 1.6mm;
+}
+.rp-num span { font-size: 10.5pt; font-weight: 800; color: #0f271e; letter-spacing: -0.03em; }
+
+.rp-foot {
+  position: absolute; left: 13mm; right: 13mm; bottom: 7mm;
+  display: flex; justify-content: space-between; align-items: center;
+  border-top: 0.5pt solid #dbe8e0; padding-top: 1.6mm;
+  font-size: 7pt; color: #6c8178; letter-spacing: -0.01em;
+}
+.rp-foot span:nth-child(2) { max-width: 96mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* --- 표지 --- */
+.rp-cover { padding: 0; background: #0f271e; color: #eef7f2; display: flex; flex-direction: column; }
+.rp-cover-top { padding: 17mm 15mm 0; }
+.rp-brand-lg { font-size: 10pt; color: #eef7f2; }
+.rp-brand-lg img { width: 6mm; height: 6mm; }
+.rp-brand-lg em { color: #9fc4b2; font-size: 8.6pt; }
+.rp-cover-kicker {
+  margin-top: 16mm; font-size: 7.6pt; font-weight: 700; letter-spacing: 0.16em;
+  color: #7ec9a2;
+}
+.rp-cover h1 {
+  margin-top: 3.4mm; font-size: 33pt; font-weight: 800; line-height: 1.12;
+  letter-spacing: -0.055em; color: #ffffff;
+}
+.rp-cover-addr { margin-top: 5.5mm; font-size: 13.5pt; font-weight: 700; color: #ffffff; letter-spacing: -0.03em; line-height: 1.35; }
+.rp-cover-meta { margin-top: 2mm; font-size: 8.6pt; color: #a9c9b9; font-weight: 500; }
+.rp-cover-facts {
+  margin-top: 8mm; display: grid; grid-template-columns: repeat(3, 1fr);
+  border-top: 0.5pt solid rgba(126,201,162,.34); width: 168mm;
+}
+.rp-cover-facts > div { padding: 3.4mm 0 3mm; border-bottom: 0.5pt solid rgba(126,201,162,.18); }
+.rp-cover-facts > div:not(:nth-child(3n+1)) { padding-left: 4.5mm; border-left: 0.5pt solid rgba(126,201,162,.18); }
+.rp-cover-facts > div:nth-child(3n) { padding-right: 1mm; }
+.rp-cover-facts span { display: block; font-size: 7.4pt; color: #9fc4b2; font-weight: 600; letter-spacing: 0.02em; }
+.rp-cover-facts b { display: inline-block; margin-top: 1mm; font-size: 14pt; font-weight: 800; color: #ffffff; letter-spacing: -0.03em; }
+.rp-cover-facts em { font-style: normal; font-size: 7.4pt; color: #8fbfa8; margin-left: 1.6mm; font-weight: 600; }
+
+.rp-cover-sum {
+  margin-top: 6mm; font-size: 8.6pt; line-height: 1.7; color: #c8ded2; font-weight: 500;
+  max-width: 158mm; padding-left: 4mm; border-left: 1.2mm solid #7ec9a2;
+}
+.rp-cover-band { position: relative; margin-top: auto; height: 126mm; }
+.rp-cover-band > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp-cover-band-fade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, #0f271e 0%, rgba(15,39,30,.55) 16%, rgba(15,39,30,0) 40%, rgba(15,39,30,.25) 72%, rgba(15,39,30,.94) 100%);
+}
+.rp-cover-foot {
+  position: absolute; left: 15mm; right: 15mm; bottom: 10mm;
+  border-top: 0.5pt solid rgba(126,201,162,.34); padding-top: 3mm;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 8mm;
+}
+.rp-cover-foot div { display: flex; gap: 2.2mm; font-size: 7.6pt; }
+.rp-cover-foot span { color: #8fbfa8; font-weight: 600; min-width: 12mm; }
+.rp-cover-foot b { color: #e6f2ec; font-weight: 700; }
+.rp-cover-foot p {
+  grid-column: 1 / -1; margin-top: 2mm; font-size: 6.8pt; line-height: 1.5; color: #8fbfa8;
+  max-width: 156mm;
+}
+
+/* --- 본문 공통 --- */
+.rp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
+.rp-cols-wide { grid-template-columns: 0.92fr 1.08fr; }
+.rp-cols-top { margin-top: 6mm; }
+.rp-col { min-width: 0; }
+.rp-fig-wide { margin-top: 1mm; padding: 4mm; }
+.rp-fig-wide .rp-plan-svg { max-height: 108mm; }
+
+.rp-h3 {
+  margin: 0 0 2.2mm; padding-left: 2.6mm; position: relative;
+  font-size: 9.4pt; font-weight: 800; color: #0f271e; letter-spacing: -0.02em;
+}
+.rp-h3::before {
+  content: ""; position: absolute; left: 0; top: 0.6mm; bottom: 0.6mm; width: 1.1mm;
+  background: #7ec9a2; border-radius: 1mm;
+}
+.rp-col .rp-h3:not(:first-child) { margin-top: 6mm; }
+
+.rp-lead { font-size: 8.8pt; color: #3c574a; line-height: 1.6; margin: 0 0 4.5mm; }
+.rp-note { font-size: 7.2pt; color: #6c8178; line-height: 1.55; margin-top: 2.2mm; }
+.rp-note-lg { font-size: 7.8pt; line-height: 1.7; }
+.rp-cap { font-size: 7.4pt; color: #5d746a; margin-top: 1.8mm; line-height: 1.45; }
+
+.rp-fig {
+  border: 0.5pt solid #d7e6dd; border-radius: 2mm; padding: 3mm; background: #fbfdfb;
+}
+.rp-fig svg, .rp-plan-svg { width: 100%; height: auto; display: block; }
+.rp-fig-mass { padding: 0; overflow: hidden; background: #0f271e; border-color: #0f271e; }
+.rp-fig-mass img { width: 100%; display: block; }
+.rp-fig-mass .rp-cap { padding: 0 3mm 2.6mm; color: #a9c9b9; }
+
+.rp-defs { border-top: 0.5pt solid #dbe8e0; }
+.rp-def { display: grid; grid-template-columns: 30mm 1fr; gap: 2mm; padding: 1.5mm 0; border-bottom: 0.5pt solid #e6f0ea; }
+.rp-def dt { font-size: 7.6pt; color: #5d746a; font-weight: 600; }
+.rp-def dd { font-size: 8pt; color: #16281f; font-weight: 600; line-height: 1.45; word-break: break-all; }
+
+/* --- 표 --- */
+.rp-tbl { width: 100%; border-collapse: collapse; font-size: 8pt; }
+.rp-tbl thead th {
+  background: #0f271e; color: #ffffff; font-weight: 700; font-size: 7.6pt;
+  padding: 2mm 1.8mm; text-align: right; letter-spacing: -0.01em; white-space: nowrap;
+}
+.rp-tbl thead th:first-child, .rp-tbl thead th:nth-child(2) { text-align: left; }
+.rp-tbl td { padding: 1.7mm 1.8mm; border-bottom: 0.5pt solid #dde8e1; text-align: right; vertical-align: middle; }
+.rp-tbl td.l { text-align: left; }
+.rp-tbl td.c { text-align: center; }
+.rp-tbl td.b { font-weight: 800; color: #0f271e; }
+.rp-tbl td.s { color: #5d746a; font-size: 7.6pt; }
+.rp-tbl td.g { font-weight: 800; color: #006839; font-size: 7.6pt; }
+.rp-tbl td.note { color: #6c8178; font-size: 7.2pt; }
+.rp-tbl tfoot td { padding: 2mm 1.8mm; background: #eef7f1; font-weight: 800; color: #0f271e; border-top: 0.8pt solid #0f271e; }
+.rp-tbl tr.sum td { background: #f1f8f4; font-weight: 700; }
+.rp-tbl tr.total td { background: #e3f0e8; font-weight: 800; color: #0b2419; border-top: 0.8pt solid #0f271e; border-bottom: 0.8pt solid #0f271e; }
+.rp-tbl tr.b-row td { background: #f7fbf8; }
+.rp-tbl-kv th {
+  width: 30mm; text-align: left; font-size: 7.6pt; font-weight: 700; color: #2c4a3d;
+  background: #f2f8f4; padding: 1.8mm 1.8mm; border-bottom: 0.5pt solid #dde8e1;
+}
+.rp-tbl-kv td { text-align: left; }
+.rp-tbl-area td, .rp-tbl-area th { font-size: 7.8pt; }
+
+/* --- 칩 · 콜아웃 --- */
+.rp-chips { display: flex; flex-wrap: wrap; gap: 1.6mm; }
+.rp-chip {
+  display: inline-flex; align-items: center; gap: 1.4mm;
+  font-size: 7.2pt; font-weight: 600; color: #1f4234;
+  border: 0.5pt solid #cfe4d7; background: #f2f9f5; border-radius: 1.6mm; padding: 1mm 1.8mm;
+}
+.rp-chip i { font-style: normal; font-size: 6.6pt; color: #006839; font-weight: 800; }
+.rp-chip.touch { border-color: #e6d3ab; background: #fdf8ec; color: #6d5216; }
+.rp-chip.touch i { color: #8a6418; }
+
+.rp-callout {
+  margin-top: 3.5mm; border: 0.5pt solid #cfe6d9; background: #f2f9f5;
+  border-left: 1.6mm solid #2e7d5b; border-radius: 1.6mm; padding: 2.4mm 3mm;
+  display: grid; gap: 0.8mm;
+}
+.rp-callout b { font-size: 7.6pt; font-weight: 800; color: #0f271e; }
+.rp-callout span { font-size: 7.4pt; color: #3c574a; line-height: 1.5; }
+.rp-callout.warn { border-color: #ecd9b0; background: #fdf8ec; border-left-color: #b8862a; }
+.rp-callout.warn b { color: #7a5a17; }
+
+/* --- KPI --- */
+.rp-kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: 3.5mm; }
+.rp-kpis4 > div { border: 0.5pt solid #d7e6dd; border-radius: 1.8mm; padding: 2.4mm 2.6mm; background: #fbfdfb; }
+.rp-kpis4 span { display: block; font-size: 7pt; color: #5d746a; font-weight: 600; }
+.rp-kpis4 b { display: block; margin-top: 0.8mm; font-size: 10.5pt; font-weight: 800; color: #0f271e; letter-spacing: -0.03em; white-space: nowrap; }
+.rp-kpis4 > div.acc { background: #0f271e; border-color: #0f271e; }
+.rp-kpis4 > div.acc span { color: #9fc4b2; }
+.rp-kpis4 > div.acc b { color: #ffffff; }
+.rp-kpis4-lg > div { padding: 3.4mm 3mm; }
+.rp-kpis5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; }
+.rp-kpis5 > div { border: 0.5pt solid #d7e6dd; border-radius: 1.8mm; padding: 2.6mm 2.4mm; background: #fbfdfb; }
+.rp-kpis5 span { display: block; font-size: 7pt; color: #5d746a; font-weight: 600; }
+.rp-kpis5 b { display: block; margin-top: 0.8mm; font-size: 11.5pt; font-weight: 800; color: #0f271e; letter-spacing: -0.03em; white-space: nowrap; }
+.rp-kpis5 em { display: block; margin-top: 0.6mm; font-style: normal; font-size: 6.6pt; color: #6c8178; font-weight: 600; }
+.rp-tag { display: inline-block; font-size: 6.8pt; font-weight: 800; padding: 0.6mm 2mm; border-radius: 1mm; }
+.rp-tag.ok { background: #e3f2e9; color: #14603f; }
+.rp-tag.cond { background: #fbf1d8; color: #7a5a17; }
+.rp-tag.no { background: #fbe6e2; color: #8f2b21; }
+.rp-kpis4-lg b { font-size: 13.5pt; }
+
+.rp-uses { border-top: 0.5pt solid #dbe8e0; }
+.rp-use { display: grid; grid-template-columns: 1fr auto auto; gap: 2.4mm; align-items: baseline; padding: 1.7mm 0; border-bottom: 0.5pt solid #e6f0ea; }
+.rp-use span { font-size: 8pt; color: #223a2e; font-weight: 600; }
+.rp-use b { font-size: 8.6pt; font-weight: 800; color: #0f271e; }
+.rp-use em { font-style: normal; font-size: 7.2pt; color: #6c8178; min-width: 16mm; text-align: right; }
+
+/* --- 막대 그래프 · 범례 --- */
+.rp-bars { display: grid; gap: 2.4mm; }
+.rp-bars-sm { gap: 1.7mm; }
+.rp-bar { display: grid; grid-template-columns: 27mm 1fr 22mm; gap: 2.6mm; align-items: center; }
+.rp-bar-l { font-size: 7.6pt; color: #3c574a; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-bar-t { height: 4.4mm; background: #f0f6f2; border-radius: 0.9mm; overflow: hidden; display: flex; }
+.rp-bars-sm .rp-bar-t { height: 3.6mm; }
+.rp-bar-t i { display: block; height: 100%; }
+.rp-bar b { font-size: 7.8pt; font-weight: 800; color: #0f271e; text-align: right; }
+.rp-legend { display: flex; gap: 5mm; margin-top: 3mm; font-size: 7pt; color: #52685d; }
+.rp-legend span { display: inline-flex; align-items: center; gap: 1.4mm; }
+.rp-legend i { width: 3.4mm; height: 2.2mm; border-radius: 0.5mm; display: block; }
+
+/* --- 문장 목록 --- */
+.rp-dots { list-style: none; display: grid; gap: 1.8mm; }
+.rp-dots li { position: relative; padding-left: 4mm; font-size: 8pt; line-height: 1.6; color: #2b4337; }
+.rp-dots li::before { content: ""; position: absolute; left: 0.6mm; top: 2.1mm; width: 1.4mm; height: 1.4mm; border-radius: 50%; background: #7ec9a2; }
+
+/* --- 검토 요지 --- */
+.rp-summary {
+  border: 0.5pt solid #cfe6d9; background: #f3f9f5; border-left: 2mm solid #0f271e;
+  border-radius: 2mm; padding: 3.4mm 4.2mm; margin-bottom: 4.5mm;
+}
+.rp-summary b { font-size: 8pt; font-weight: 800; color: #0f271e; letter-spacing: 0.02em; }
+.rp-summary p { margin-top: 1.4mm; font-size: 8.2pt; line-height: 1.7; color: #1f3a2d; }
+
+.rp-em { font-style: normal; font-size: 7.2pt; color: #6c8178; margin-left: 1.6mm; font-weight: 600; }
+
+/* --- 체크리스트 --- */
+.rp-checks { list-style: none; display: grid; gap: 2mm; }
+.rp-checks li {
+  display: grid; grid-template-columns: 15mm 1fr; gap: 3mm; align-items: start;
+  border: 0.5pt solid #dbe8e0; border-radius: 2mm; padding: 2mm 3mm; background: #fbfdfb;
+}
+.rp-badge {
+  display: inline-block; text-align: center; font-size: 6.4pt; font-weight: 800; letter-spacing: 0.05em;
+  color: #ffffff; background: #2e7d5b; border-radius: 1.2mm; padding: 1.1mm 0;
+}
+.rp-badge.chk { background: #b8862a; }
+.rp-checks b { font-size: 8.2pt; font-weight: 600; color: #16281f; line-height: 1.5; }
+
+.rp-src { border-top: 0.5pt solid #dbe8e0; }
+.rp-src > div { display: grid; grid-template-columns: 34mm 1fr; gap: 3mm; padding: 1.5mm 0; border-bottom: 0.5pt solid #e6f0ea; }
+.rp-src b { font-size: 7.6pt; font-weight: 700; color: #2c4a3d; }
+.rp-src span { font-size: 7.4pt; color: #52685d; line-height: 1.45; }
+
+.rp-end {
+  margin-top: 4mm; padding-top: 4mm; border-top: 1pt solid #0f271e;
+  display: flex; align-items: center; gap: 1.6mm; font-size: 10pt; color: #0f271e;
+}
+.rp-end img { width: 6mm; height: 6mm; }
+.rp-end b { font-weight: 800; letter-spacing: -0.03em; }
+.rp-end b span { font-weight: 300; }
+.rp-end em { font-style: normal; font-size: 8pt; color: #5d746a; }
+.rp-end i { margin-left: auto; font-style: normal; font-size: 7.4pt; color: #6c8178; }
+
+/* --- 인쇄 --- */
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 0; }
   html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
   * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   .dc-nav, .vs-head, .vs-search, .vs-vtabs, .vs-zoomtools, .vs-viewer, .vs-tabs,
-  .vs-applybar, .vs-bottombar, .vs-noprint, .vs-alert, .vs-grid, .vs-history-card { display: none !important; }
-  .vs-wrap { max-width: none; padding: 0 !important; }
-  .vs-printonly { display: block !important; }
-  .vs-print-head { border-bottom: 2px solid #0f271e; padding-bottom: 7px; margin-bottom: 9px; }
-  .vs-print-brand { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #0f271e; letter-spacing: -0.02em; }
-  .vs-print-brand img { width: 16px; height: 16px; display: block; }
-  .vs-print-brand b { font-weight: 800; }
-  .vs-print-brand b span { font-weight: 300; }
-  .vs-print-brand em { font-style: normal; font-size: 9.5px; color: #5d746a; margin-left: 3px; }
-  .vs-print-head h2 { font-size: 17px; font-weight: 800; color: #0f271e; margin-top: 4px; }
-  .vs-print-sub { font-size: 10px; color: #555; margin-top: 2px; }
-  .vs-print-sec { margin-top: 10px; break-inside: avoid; page-break-inside: avoid; }
-  .vs-print-sec h3 { font-size: 11.5px; font-weight: 800; color: #0f271e; margin-bottom: 5px; }
-  .vs-print-break { break-before: page; page-break-before: always; }
-  .vs-print-tbl { width: 100% !important; min-width: 0 !important; font-size: 9.4px; table-layout: fixed; }
-  .vs-print-tbl th, .vs-print-tbl td { padding: 2.6px 4px !important; line-height: 1.3; }
-  .vs-print-tbl-wrap { overflow: visible !important; }
-  .vs-print-plan { text-align: center; }
-  .vs-print-plan svg { width: 100% !important; max-height: 92mm; height: auto !important; border: 1px solid #cfded6; background: #f7fbf9; }
-  .vs-print-note { font-size: 8.8px; color: #666; margin-top: 4px; line-height: 1.45; }
-  .vs-print-kpis { display: flex; gap: 6px; margin-bottom: 6px; }
-  .vs-print-kpis > div { flex: 1; border: 1px solid #cfded6; border-radius: 6px; padding: 5px 7px; }
-  .vs-print-kpis span { display: block; font-size: 8.5px; color: #5d746a; }
-  .vs-print-kpis b { display: block; font-size: 11.5px; font-weight: 800; color: #0f271e; margin-top: 1px; }
+  .vs-applybar, .vs-bottombar, .vs-noprint, .vs-alert, .vs-grid, .vs-history-card,
+  .vs-bottombar, #vs-bottombar { display: none !important; }
+  .vs-wrap { max-width: none; padding: 0 !important; margin: 0 !important; }
+  #vs-print-summary, .vs-printonly { display: block !important; }
+  body.rp-preview .rp-page { margin: 0 !important; box-shadow: none !important; }
+  body.rp-preview #vs-print-summary { padding: 0 !important; }
+}
+
+/* 화면 미리보기(인쇄 결과 확인용) — body.rp-preview 일 때 */
+body.rp-preview { background: #dfe8e2 !important; }
+body.rp-preview .vs-wrap > *:not(#vs-print-summary) { display: none !important; }
+body.rp-preview #vs-print-summary { display: block !important; padding: 8mm 0; }
+body.rp-preview .rp-page {
+  margin: 0 auto 6mm; box-shadow: 0 6px 24px rgba(15,39,30,.16);
 }
 
 /* --- 데스크톱에서는 하단 고정 바 숨김 (모바일 전용) --- */
@@ -564,3 +820,24 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
     width: 100%; height: 34px; padding: 0 6px; font-size: 11.5px; white-space: nowrap;
   }
 }
+
+/* 표 열 폭 세부 조정 */
+.rp-tbl-biz { margin-top: 3.5mm; }
+.rp-tbl-biz th:nth-child(1) { width: 22mm; }
+.rp-tbl-biz th:nth-child(3) { width: 28mm; }
+.rp-tbl-biz th:nth-child(4) { width: 52mm; }
+.rp-tbl-cond th { width: 22mm; }
+.rp-tbl-cond td { width: 60mm; }
+.rp-checks li { min-height: 8mm; }
+
+.rp-checks { margin-bottom: 2mm; }
+.rp-checks + .rp-h3 { margin-top: 5mm; }
+.rp-tbl-cond + .rp-h3 { margin-top: 5mm; }
+
+.rp-fig-park .rp-plan-svg { max-height: 96mm; }
+
+.rp-page .rp-tbl-detail th:nth-child(1) { width: 22mm; }
+.rp-page .rp-tbl-detail th:nth-child(3) { width: 20mm; }
+
+.rp-page .rp-tbl-audit th:nth-child(1) { width: 58mm; }
+.rp-page .rp-tbl-audit th:nth-child(2) { width: 22mm; }
