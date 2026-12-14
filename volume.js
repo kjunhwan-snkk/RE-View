@@ -1774,7 +1774,10 @@
       ["PNU (필지 고유번호)", esc(S.pnu)],
       ["공부 대지면적 (대장상 면적)", m2p(S.la)],
       ["지목", esc(S.jimok || "-")],
-      ["개별공시지가", S.jiga ? n0(S.jiga) + "원/㎡" + (S.jigaYear ? " (" + S.jigaYear + ")" : "") : "-"],
+      ["개별공시지가", S.jiga ? (function () {
+        var ppp = S.jiga * PY / 10000;   // 만원/평
+        return DC.fmtPpp(ppp) + ' <small class="m2-sub">(' + n0(S.jiga) + '원/㎡' + (S.jigaYear ? ' · ' + S.jigaYear : '') + ')</small>';
+      })() : "-"],
       ["공시지가 기준 평가액", S.jiga ? eok(S.jiga * S.la / 10000) : "-"],
       ["기존 건물", S.bldg ? [S.bldg.ba ? m2p(S.bldg.ba) : null, S.bldg.yb ? S.bldg.yb + "년" : null, S.bldg.fl && S.bldg.fl !== "0/0" ? (function () { var a = S.bldg.fl.split("/"); return "지상 " + a[1] + "층·지하 " + a[0] + "층"; })() : null].filter(Boolean).join(" · ") || "-" : "-"]
     ];

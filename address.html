@@ -1416,7 +1416,8 @@
       var baPyVal = d.ba ? (d.ba / DC.PY).toFixed(1) : "";
       var gongsiVal = d.gongsiPpp ? String(d.gongsiPpp) : "";
       var ybVal = d.yb ? String(d.yb) : "";
-      var typeTxt = DC.esc(d.k) + (d.u ? ' · ' + DC.esc(d.u) : '');
+      var uTxt = String(d.u || "").replace(/\s*\(공부 입력·조회 가능\)/, "").trim();
+      var typeTxt = DC.esc(d.k) + (uTxt && uTxt !== d.k ? ' · ' + DC.esc(uTxt) : '');
       if (d.k === "토지") typeTxt = (d.fl || d.ba) ? "토지 (지상 건물 있음)" : "토지";
       var baTxt = d.ba ? DC.fmtArea(d.ba) : (d.fl ? '구조 ' + DC.esc(d.fl) : '');
       var kvItems = [
