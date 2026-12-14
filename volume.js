@@ -11,13 +11,17 @@
   var LS_HIST = "dc_volume_history_v1";
   var LS_PARAM = "dc_volume_params_v1";
 
-  /* ---- 용도지역 상한 ----
-     ZONE = 국토의 계획 및 이용에 관한 법률 시행령 제85조 법정 상한
-     SEOUL_ZONE = 서울특별시 도시계획 조례 제55조(용적률)·제46조(건폐율) 기준 */
+  /* ---- 용도지역 상한 (2026-12 기준) ----
+     ZONE = 국토의 계획 및 이용에 관한 법률 시행령 제84조(건폐율)·제85조(용적률) 법정 상한값
+     SEOUL_ZONE = 서울특별시 도시계획 조례 제44조(건폐율)·제48조(용적률) 상한
+       · 제2종전용주거 40%/120%, 제1종일반 60%/150%, 제2종일반 60%/200%,
+         제3종일반 50%/250%, 준주거 60%/400%, 중심상업 60%/1,000%(서울도심 800%),
+         일반상업 60%/800%(도심 600%), 근린·유통상업 60%/600%(도심 500%),
+         준공업 60%/400%, 녹지 20%/50% */
   var ZONE = {
     "제1종전용주거지역": { bcr: 50, far: 100 },
     "제2종전용주거지역": { bcr: 50, far: 150 },
-    "제1종일반주거지역": { bcr: 60, far: 150 },
+    "제1종일반주거지역": { bcr: 60, far: 200 },
     "제2종일반주거지역": { bcr: 60, far: 250 },
     "제3종일반주거지역": { bcr: 50, far: 300 },
     "준주거지역": { bcr: 70, far: 500 },
@@ -29,7 +33,7 @@
     "일반공업지역": { bcr: 70, far: 350 },
     "준공업지역": { bcr: 70, far: 400 },
     "보전녹지지역": { bcr: 20, far: 80 },
-    "생산녹지지역": { bcr: 20, far: 50 },
+    "생산녹지지역": { bcr: 20, far: 100 },
     "자연녹지지역": { bcr: 20, far: 100 },
     "계획관리지역": { bcr: 40, far: 100 },
     "생산관리지역": { bcr: 20, far: 80 },
@@ -39,7 +43,7 @@
   };
   var SEOUL_ZONE = {
     "제1종전용주거지역": { bcr: 50, far: 100 },
-    "제2종전용주거지역": { bcr: 50, far: 120 },
+    "제2종전용주거지역": { bcr: 40, far: 120 },
     "제1종일반주거지역": { bcr: 60, far: 150 },
     "제2종일반주거지역": { bcr: 60, far: 200 },
     "제3종일반주거지역": { bcr: 50, far: 250 },
@@ -61,6 +65,141 @@
     "자연환경보전지역": { bcr: 20, far: 80 }
   };
 
+  /* ---- 용도지역 안에서의 건축제한 (용도지역 × 계획 용도 적합성) ----
+     근거: 국토계획법 시행령 제71조 별표 2~14, 서울특별시 도시계획 조례 제27~35조
+     lv: ok(허용) / cond(조건부·규모·입지 요건) / no(불가)
+     cap: 용도 바닥면적 합계 상한(㎡) */
+  var ZONE_USE = {
+    J1E: {
+      retail: { lv: "cond", why: "제1종근린생활시설 중 주민공동이용시설 등 일부만 허용" },
+      office: { lv: "no", why: "업무시설은 건축할 수 없습니다" },
+      mixed: { lv: "no", why: "업무시설이 포함되어 건축할 수 없습니다" },
+      housing: { lv: "no", why: "공동주택은 건축할 수 없고 단독주택만 허용됩니다" },
+      officetel: { lv: "no", why: "오피스텔(업무시설)은 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "숙박시설은 건축할 수 없습니다" },
+      sales: { lv: "no", why: "판매시설은 건축할 수 없습니다" },
+      detached: { lv: "ok" }
+    },
+    J2E: {
+      retail: { lv: "cond", why: "제1종근린생활시설만 허용되고 제2종근린생활시설은 제한됩니다" },
+      office: { lv: "no", why: "업무시설은 건축할 수 없습니다" },
+      mixed: { lv: "no", why: "업무시설이 포함되어 건축할 수 없습니다" },
+      housing: { lv: "cond", why: "공동주택 중 연립·다세대 등만 검토 대상입니다(아파트는 지구단위계획 확인)" },
+      officetel: { lv: "no", why: "오피스텔(업무시설)은 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "숙박시설은 건축할 수 없습니다" },
+      sales: { lv: "no", why: "판매시설은 건축할 수 없습니다" },
+      detached: { lv: "ok" }
+    },
+    J1G: {
+      retail: { lv: "ok", why: "제1·2종근린생활시설 허용(조례 용도는 4층 이하)" },
+      office: { lv: "no", why: "일반 업무시설은 건축할 수 없습니다(오피스텔 3,000㎡ 미만만 조례 허용)" },
+      mixed: { lv: "no", why: "업무시설이 포함되어 건축할 수 없습니다" },
+      housing: { lv: "ok" },
+      officetel: { lv: "cond", why: "업무시설 중 오피스텔로서 용도 바닥면적 3,000㎡ 미만만 허용", cap: 3000 },
+      hotel: { lv: "no", why: "숙박시설은 건축할 수 없습니다" },
+      sales: { lv: "no", why: "판매시설은 건축할 수 없습니다" },
+      detached: { lv: "ok" }
+    },
+    J2G: {
+      retail: { lv: "ok", why: "제1·2종근린생활시설 허용" },
+      office: { lv: "cond", why: "업무시설(공공업무·금융업소·사무소) 용도 바닥면적 3,000㎡ 미만만 허용", cap: 3000 },
+      mixed: { lv: "cond", why: "근생은 허용, 업무 부분은 용도 바닥면적 3,000㎡ 미만이어야 합니다", cap: 3000 },
+      housing: { lv: "ok" },
+      officetel: { lv: "no", why: "서울시 도시계획 조례상 제2종일반주거지역에 오피스텔은 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "숙박시설은 건축할 수 없습니다(관광숙박업 등 별도 요건)" },
+      sales: { lv: "cond", why: "판매시설 중 일부만 2,000㎡ 미만·15m 이상 도로 접도 조건으로 허용" },
+      detached: { lv: "ok" }
+    },
+    J3G: {
+      retail: { lv: "ok" },
+      office: { lv: "cond", why: "업무시설 용도 바닥면적 3,000㎡ 미만만 허용", cap: 3000 },
+      mixed: { lv: "cond", why: "업무 부분은 용도 바닥면적 3,000㎡ 미만이어야 합니다", cap: 3000 },
+      housing: { lv: "ok" },
+      officetel: { lv: "cond", why: "오피스텔은 너비 20m 이상 도로에 접한 대지에서만 허용", cap: 3000 },
+      hotel: { lv: "no", why: "숙박시설은 이 용도지역에서 건축할 수 없습니다" },
+      sales: { lv: "cond", why: "판매시설은 2,000㎡ 미만·너비 20m 이상 도로 접도 조건으로 허용" },
+      detached: { lv: "ok" }
+    },
+    QJ: {
+      retail: { lv: "ok" },
+      office: { lv: "ok" },
+      mixed: { lv: "ok" },
+      housing: { lv: "cond", why: "공동주택은 주거외 용도 20% 이상을 섞은 주거복합만 가능(심의 시 10%)" },
+      officetel: { lv: "ok" },
+      hotel: { lv: "cond", why: "일반숙박시설은 가능하나 생활숙박시설은 건축할 수 없습니다" },
+      sales: { lv: "ok" },
+      detached: { lv: "ok" }
+    },
+    COM: {
+      retail: { lv: "ok" },
+      office: { lv: "ok" },
+      mixed: { lv: "ok" },
+      housing: { lv: "cond", why: "공동주택은 주거외 용도 20% 이상(심의 시 10%)을 섞은 주거복합만 가능하고 주거 용적률 400% 이하" },
+      officetel: { lv: "ok" },
+      hotel: { lv: "ok" },
+      sales: { lv: "ok" },
+      detached: { lv: "cond", why: "단독주택은 다른 용도와 복합된 경우만 허용됩니다" }
+    },
+    IND: {
+      retail: { lv: "ok" },
+      office: { lv: "cond", why: "업무시설은 지식산업센터 지원시설 등 일부만 허용됩니다" },
+      mixed: { lv: "cond", why: "업무 부분은 지식산업센터 지원시설 등 일부만 허용됩니다" },
+      housing: { lv: "cond", why: "공동주택은 준공업지역에서만 250% 이하로 허용됩니다" },
+      officetel: { lv: "cond", why: "준공업지역 외에는 오피스텔을 짓기 어렵습니다" },
+      hotel: { lv: "no", why: "숙박시설은 이 용도지역에서 건축할 수 없습니다" },
+      sales: { lv: "cond", why: "판매시설은 일부만 허용됩니다" },
+      detached: { lv: "cond", why: "단독주택은 준공업지역에서 일부 허용됩니다" }
+    },
+    GRN: {
+      retail: { lv: "cond", why: "자연녹지지역에서 제1종근생·제2종근생 일부만 허용됩니다" },
+      office: { lv: "no", why: "업무시설은 녹지지역에서 건축할 수 없습니다" },
+      mixed: { lv: "no", why: "업무시설이 포함되어 건축할 수 없습니다" },
+      housing: { lv: "cond", why: "자연녹지지역에서 단독주택만 일부 허용됩니다" },
+      officetel: { lv: "no", why: "오피스텔은 녹지지역에서 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "숙박시설은 녹지지역에서 건축할 수 없습니다" },
+      sales: { lv: "no", why: "판매시설은 녹지지역에서 건축할 수 없습니다" },
+      detached: { lv: "cond", why: "자연녹지지역에서 단독주택만 일부 허용됩니다" }
+    },
+    MAN: {
+      retail: { lv: "cond", why: "계획관리지역은 허용되나 생산·보전관리지역은 제한됩니다" },
+      office: { lv: "cond", why: "계획관리지역에서 일부 허용, 생산·보전관리지역은 제한" },
+      mixed: { lv: "cond", why: "계획관리지역 위주로 검토 가능" },
+      housing: { lv: "cond", why: "계획관리지역에서 일부 허용" },
+      officetel: { lv: "cond", why: "계획관리지역에서 일부 허용" },
+      hotel: { lv: "cond", why: "계획관리지역에서 일부 허용" },
+      sales: { lv: "cond", why: "계획관리지역에서 일부 허용" },
+      detached: { lv: "ok" }
+    },
+    AGR: {
+      retail: { lv: "no", why: "농림지역은 농림어업용 건축물 위주로만 허용됩니다" },
+      office: { lv: "no", why: "업무시설은 건축할 수 없습니다" },
+      mixed: { lv: "no", why: "업무시설이 포함되어 건축할 수 없습니다" },
+      housing: { lv: "cond", why: "농가주택 등 예외만 허용됩니다" },
+      officetel: { lv: "no", why: "오피스텔은 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "숙박시설은 건축할 수 없습니다" },
+      sales: { lv: "no", why: "판매시설은 건축할 수 없습니다" },
+      detached: { lv: "cond", why: "농가주택 등 예외만 허용됩니다" }
+    },
+    NAT: {
+      retail: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      office: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      mixed: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      housing: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      officetel: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      hotel: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      sales: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" },
+      detached: { lv: "no", why: "자연환경보전지역은 원칙적으로 건축할 수 없습니다" }
+    }
+  };
+  var ZONE_GROUP_LABEL = {
+    J1E: "제1종전용주거지역", J2E: "제2종전용주거지역", J1G: "제1종일반주거지역",
+    J2G: "제2종일반주거지역", J3G: "제3종일반주거지역", QJ: "준주거지역",
+    COM: "상업지역", IND: "공업지역", GRN: "녹지지역", MAN: "관리지역",
+    AGR: "농림지역", NAT: "자연환경보전지역"
+  };
+  /* 용도지역별 실무 층수 상한(조례·정비계획 기준, 없으면 0) */
+  var ZONE_FLOOR_CAP = { J1G: 4 };
+
   /* ---- 주차 산정 기준 (서울시 주차장 설치 및 관리 조례 별표2) ----
      근생·숙박 134㎡/대, 일반업무·판매 100㎡/대, 주거는 세대·호실 기준 */
   var USE_LIST = [
@@ -75,7 +214,7 @@
     { k: "문화집회시설", rate: 100 },
     { k: "의료시설", rate: 100 },
     { k: "교육연구시설", rate: 200 },
-    { k: "공장", rate: 300 },
+    { k: "공장", rate: 233 },
     { k: "창고시설", rate: 267 }
   ];
   var USE_RATE = {}, USE_ITEM = {};
@@ -182,9 +321,24 @@
         for (var f = 1; f <= n; f++) a.push("판매시설");
         return a;
       }
+    },
+    detached: {
+      label: "단독주택 (다가구·다세대)", short: "단독",
+      f1: 3.3, fh: 2.9, b1: 3.0, b2: 3.0,
+      core: 0.025, coreMin: 16, coreType: "simple",
+      low: 1, upper: 92, basement: 78,
+      rgb: "209,196,170", c3d: 0xd1c4aa, c3dSel: 0xf2ead9,
+      eff: 0.70, hh: 66, hhPer: 1.0, dwellLabel: "다가구·다세대",
+      cost: 1050, sale: 3100, rent: "분양·전세 중심",
+      park: "세대당 1대 (전용 60㎡ 초과)",
+      uses: function (n) {
+        var a = [];
+        for (var f = 1; f <= n; f++) a.push("공동주택(세대)");
+        return a;
+      }
     }
   };
-  var MAIN_USE_ORDER = ["retail", "office", "mixed", "housing", "officetel", "hotel", "sales"];
+  var MAIN_USE_ORDER = ["retail", "office", "mixed", "housing", "officetel", "hotel", "sales", "detached"];
 
   var CORE_TYPES = {
     simple: { label: "간소형 · WC 층내", factor: 0.035, min: 24, name: "계단 1 · EV 1" },
@@ -424,6 +578,53 @@
     }
     UPPER_CACHE[key] = p;
     return p;
+  }
+
+  /* 대지가 직각 사각형에 가까운지 */
+  function isRoughRect(poly) {
+    if (!poly || poly.length < 3) return false;
+    var bb = bbox(poly);
+    var ba = Math.max(1e-6, (bb[2] - bb[0]) * (bb[3] - bb[1]));
+    return areaOf(poly) / ba > 0.85;
+  }
+  /* 일조권 배치: 대지 폭을 꽉 쓰고 남북깊이를 줄여 목표 건축면적을 유지한 채 정북 이격을 확보한다 */
+  function daylightFootprintRect(sitePoly, footArea, need) {
+    var sb = bbox(sitePoly);
+    var ew = Math.max(1, sb[2] - sb[0]), ns = Math.max(1, sb[3] - sb[1]);
+    var room = Math.max(2, (sb[3] - need) - sb[1]);
+    var depth = Math.min(ns, room, Math.max(2, footArea / ew));
+    var width = Math.min(ew, footArea / Math.max(0.1, depth));
+    var cx = (sb[0] + sb[2]) / 2;
+    var rect = [[cx - width / 2, sb[1]], [cx + width / 2, sb[1]], [cx + width / 2, sb[1] + depth], [cx - width / 2, sb[1] + depth]];
+    if (window.polygonClipping) {
+      try {
+        var r = biggestRing(window.polygonClipping.intersection([sitePoly], [rect]));
+        if (r && areaOf(r) > 1) return r;
+      } catch (e) {}
+    }
+    return rect;
+  }
+
+  /* 일조권 이격: 정북 경계에서 need만큼 띄우도록 매스를 남쪽에 붙이고, 자리가 모자라면 남북깊이를 줄인다 */
+  function fitFootprintDaylight(fp, sitePoly, need) {
+    if (!fp || fp.length < 3 || !sitePoly || sitePoly.length < 3 || !(need > 0)) return fp;
+    var sb = bbox(sitePoly), fb = bbox(fp);
+    var limit = sb[3] - need;
+    if (fb[3] <= limit) return fp;
+    var dy = limit - fb[3];
+    if (fb[1] + dy >= sb[1] - 0.001) {
+      return fp.map(function (q) { return [q[0], q[1] + dy]; });
+    }
+    var room = Math.max(2, limit - sb[1]);
+    var depth = Math.max(0.1, fb[3] - fb[1]);
+    var k = Math.max(0.2, Math.min(1, room / depth));
+    // 깊이를 줄인 만큼 동서로 넓혀 건축면적 손실을 줄인다(대지 폭 안에서)
+    var cx0 = (fb[0] + fb[2]) / 2, w0 = Math.max(0.1, fb[2] - fb[0]);
+    var kx = Math.min(1 / Math.sqrt(k), Math.max(1, (sb[2] - sb[0]) / w0), 1.6);
+    return fp.map(function (q) {
+      var nx = clamp(cx0 + (q[0] - cx0) * kx, sb[0], sb[2]);
+      return [nx, sb[1] + (q[1] - fb[1]) * k];
+    });
   }
 
   /* ---------------- 조회 ---------------- */
@@ -728,6 +929,174 @@
     });
     return { far: Math.round(far * 100) / 100, bcr: Math.round(bcr * 100) / 100 };
   }
+  /* ---------------- 용도지역 × 용도 적합성 ---------------- */
+  function zoneGroupOf(name) {
+    var n = name || "";
+    if (/제1종전용주거/.test(n)) return "J1E";
+    if (/제2종전용주거/.test(n)) return "J2E";
+    if (/제1종일반주거/.test(n)) return "J1G";
+    if (/제2종일반주거/.test(n)) return "J2G";
+    if (/제3종일반주거/.test(n)) return "J3G";
+    if (/준주거/.test(n)) return "QJ";
+    if (/상업지역/.test(n)) return "COM";
+    if (/공업지역/.test(n)) return "IND";
+    if (/녹지지역/.test(n)) return "GRN";
+    if (/관리지역/.test(n)) return "MAN";
+    if (/농림지역/.test(n)) return "AGR";
+    if (/자연환경보전/.test(n)) return "NAT";
+    return "";
+  }
+  function useRuleAt(key, zoneName) {
+    var g = zoneGroupOf(zoneName);
+    var r = (ZONE_USE[g] || {})[key];
+    return r || { lv: "ok", why: "" };
+  }
+  function primaryZone() {
+    var arr = (S.districts || []).slice();
+    if (!arr.length) return "";
+    arr.sort(function (a, b) { return (b.area || 0) - (a.area || 0); });
+    return arr[0].name;
+  }
+  function isResidentialZone(name) {
+    return /전용주거지역|일반주거지역|준주거지역/.test(name || "");
+  }
+  function isDaylightZone(name) { return /전용주거지역|일반주거지역/.test(name || ""); }
+
+  /* 용도지역 적합성 종합 판정 — 배너·용도탭·검토메모가 같은 결과를 쓴다 */
+  function useAudit() {
+    var key = (S.params && S.params.mainUse) || S.mainUse || "mixed";
+    var out = { key: key, level: "ok", items: [], forbidden: [], conditional: [], officeArea: 0, dwellArea: 0, suggested: "" };
+    var arr = S.districts || [];
+    out.suggested = defaultUseKey();
+    if (!arr.length) return out;
+    var rank = { ok: 0, cond: 1, no: 2 };
+    arr.forEach(function (d) {
+      var r = useRuleAt(key, d.name);
+      if (r.lv === "ok") return;
+      var item = { zone: d.name, lv: r.lv, why: r.why || "", ratio: d.ratio || 0 };
+      out.items.push(item);
+      if (r.lv === "no") out.forbidden.push(item); else out.conditional.push(item);
+      if (rank[r.lv] > rank[out.level] && (d.ratio == null || d.ratio >= 0.05)) out.level = r.lv;
+    });
+    var pz = primaryZone();
+    out.primary = pz;
+    out.rule = useRuleAt(key, pz);
+    var M = S.M;
+    if (M && M.useAreas) {
+      Object.keys(M.useAreas).forEach(function (u) {
+        if (/업무/.test(u)) out.officeArea += M.useAreas[u];
+        if (/공동주택|오피스텔/.test(u)) out.dwellArea += M.useAreas[u];
+      });
+      var cap = out.rule.cap;
+      if (cap && out.officeArea >= cap) {
+        out.level = "no";
+        var over = { zone: pz, lv: "no", why: "업무시설 바닥면적 " + n0(out.officeArea) + "㎡로 허용 상한 " + n0(cap) + "㎡를 넘었습니다", ratio: 1 };
+        out.items.push(over); out.forbidden.push(over);
+      }
+      if ((key === "housing" || key === "detached") && /상업지역|준주거지역/.test(pz) && M.farArea > 0) {
+        var nonDwell = Math.max(0, M.farArea - out.dwellArea) / M.farArea * 100;
+        out.nonDwellPct = nonDwell;
+        if (nonDwell < 20) {
+          if (out.level !== "no") out.level = "cond";
+          out.items.push({ zone: pz, lv: "cond", why: "주거외 용도 비율 " + n1(nonDwell) + "% — 주거복합은 20%(심의 시 10%) 이상이어야 합니다", ratio: 1 });
+        }
+      }
+    }
+    out.levelLabel = out.level === "no" ? "건축 불가" : out.level === "cond" ? "조건부 허용" : "허용";
+    return out;
+  }
+
+  function defaultUseKey() {
+    var pz = primaryZone(), g = zoneGroupOf(pz);
+    if (!pz) return "mixed";
+    var pref = {
+      J1E: ["detached"], J2E: ["detached"],
+      J1G: ["retail", "detached"], J2G: ["retail", "housing", "detached"],
+      J3G: ["retail", "housing"], QJ: ["mixed", "office"],
+      COM: ["mixed", "office"], IND: ["mixed", "retail"],
+      GRN: ["detached", "retail"], MAN: ["retail", "detached"],
+      AGR: ["detached", "retail"], NAT: ["retail", "detached"]
+    }[g] || ["retail"];
+    return pref[0] || "retail";
+  }
+  function zoneFloorCap(key) {
+    var g = zoneGroupOf(primaryZone());
+    var cap = ZONE_FLOOR_CAP[g] || 0;
+    if (!cap) return 0;
+    if (g === "J1G" && (key === "housing" || key === "detached")) return 0;
+    return cap;
+  }
+
+  /* ---------------- 일조권 (건축법 제61조, 2026.11.12 시행) ---------------- */
+  function daylightSetbackAt(h) {
+    if (h <= 10) return 1.5;
+    if (h <= 17) return 5;
+    return h / 2;
+  }
+  function daylightContext(p) {
+    var pz = primaryZone();
+    if (!p || p.daylight === false || !isDaylightZone(pz)) return { applies: false };
+    var poly = S.localPoly;
+    if (!poly || poly.length < 3) return { applies: false };
+    var b = bbox(poly);
+    var siteNS = b[3] - b[1];
+    var siteEW = Math.max(1, b[2] - b[0]);
+    var foot = (S.la || 0) * (p.bcrLimit || 0) / 100;
+    if (foot <= 0) return { applies: false };
+    // 건축면을 동서로 꽉 채우고 남쪽으로 붙였을 때의 최소 남북깊이 — 이게 정북 이격을 가장 크게 확보하는 배치
+    var footNS = foot / siteEW;
+    var room = Math.max(0, siteNS - footNS);
+    var maxH;
+    if (room < 1.5) maxH = 8;
+    else if (room < 5) maxH = 10;
+    else if (room < 8.5) maxH = 17;
+    else maxH = Math.min(200, room * 2);
+    return {
+      applies: true, siteNS: siteNS, footNS: footNS, room: room,
+      maxH: maxH, need: daylightSetbackAt(maxH), zone: pz,
+      binding: maxH < 120
+    };
+  }
+  function floorsByHeight(H, p) {
+    if (!(H > 2)) return 1;
+    var n = 1 + Math.floor((H - p.f1Height) / Math.max(0.1, p.floorHeight) + 1e-6);
+    return clamp(n, 1, 60);
+  }
+
+  /* ---------------- 층수 상한 (용적률·층수제한·일조권) ---------------- */
+  function farAtFloors(p, n) {
+    var A = S.la || 0;
+    if (!A) return 0;
+    var foot = A * p.bcrLimit / 100;
+    var upper = foot * p.upperRatio / 100;
+    var low = clamp(p.lowZone, 1, Math.max(1, n));
+    return (low * foot + Math.max(0, n - low) * upper) / A * 100;
+  }
+  function farCeiling(p) {
+    var A = S.la || 0;
+    if (!A) return 40;
+    var foot = A * p.bcrLimit / 100;
+    var upper = foot * p.upperRatio / 100;
+    var low = clamp(p.lowZone, 1, 60);
+    if (upper <= 0.001) return 60;
+    var target = (p.farLimit / 100) * A;
+    var n = low + (target - low * foot) / upper;
+    var cap = Math.floor(n + 1e-6);
+    var guard = 0;
+    while (cap > 1 && farAtFloors(p, cap) > p.farLimit + 0.05 && guard++ < 80) cap -= 1;
+    return clamp(cap, 1, 60);
+  }
+  function floorCeiling(p) {
+    if (!p) return 40;
+    var cap = farCeiling(p);
+    var zc = zoneFloorCap(p.mainUse);
+    if (zc) cap = Math.min(cap, zc);
+    var dl = daylightContext(p);
+    S.daylight = dl;
+    if (dl.applies) cap = Math.min(cap, floorsByHeight(dl.maxH, p));
+    return clamp(cap, 1, 60);
+  }
+
   function basisLabel() {
     return S.basis === "legal" ? "국토법 법정 상한" : S.basis === "district" ? "지구단위계획 직접입력" : "서울시 조례";
   }
@@ -763,17 +1132,9 @@
   }
   function fitFloors(p) {
     var A = S.la || 0;
-    if (!A) return;
-    var foot = A * p.bcrLimit / 100;
-    var upper = foot * p.upperRatio / 100;
-    var low = clamp(p.lowZone, 1, 40);
-    var target = (p.farLimit / 100) * A;
-    if (upper <= 0) { p.floors = 2; return; }
-    var n = low + Math.max(0, target - low * foot) / upper;
-    p.floors = clamp(Math.round(n), 2, 40);
-    var farAt = function (k) { return (low * foot + Math.max(0, k - low) * upper) / A * 100; };
-    var guard = 0;
-    while (farAt(p.floors) > p.farLimit + 0.05 && p.floors > 2 && guard++ < 40) p.floors -= 1;
+    if (!A) { p.floors = clamp(p.floors || 2, 1, 60); return; }
+    p.floors = clamp(floorCeiling(p), 1, 60);
+    if (p.lowZone > p.floors) p.lowZone = Math.max(1, p.floors);
   }
   function applyProfile(key) {
     var p = S.params, u = MAIN_USE[key];
@@ -810,30 +1171,33 @@
     p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
   }
 
-  function defaultParams() {
+  function defaultParams(mainUse) {
+    var key = mainUse || defaultUseKey();
+    var u = MAIN_USE[key] || MAIN_USE.mixed;
     var p = {
-      mainUse: "mixed",
+      mainUse: key,
       floors: 6,
       basement: 2,
       farLimit: 250,
       bcrLimit: 50,
       farBase: 250,
       bcrBase: 50,
-      f1Height: 4.8,
-      floorHeight: 3.9,
-      b1Height: 4.0,
-      b2Height: 3.6,
-      lowZone: 2,
-      upperRatio: 82,
-      basementRatio: 84,
-      coreType: "large",
+      f1Height: u.f1,
+      floorHeight: u.fh,
+      b1Height: u.b1,
+      b2Height: u.b2,
+      lowZone: u.low,
+      upperRatio: u.upper,
+      basementRatio: u.basement,
+      coreType: u.coreType,
       corePos: "SE",
       coreOverride: 0,
       parkMode: "auto",
       parkStandard: "general",
+      daylight: true,
       uses: [],
       biz: {
-        buy: 0, unit: 1450, sell: 0, loan: 0, rate: 5.0, months: 24,
+        buy: 0, unit: u.cost, sell: 0, loan: 0, rate: 5.0, months: 24,
         taxBuy: 4.6, broker: 1.1, taxNew: 3.16, reserve: 5, sellCost: 1.0, lift: 1.8,
         useTaxBuy: true, useTaxNew: true, useBroker: true, sellAuto: true
       }
@@ -841,10 +1205,10 @@
     var w = weightedLimits();
     p.farBase = w.far; p.bcrBase = w.bcr;
     p.farLimit = w.far; p.bcrLimit = w.bcr;
-    S.mainUse = p.mainUse;
+    S.mainUse = key;
     fitFloors(p);
-    p.uses = floorUsesFor("mixed", p.floors);
-    p.biz.sell = saleFromProfile(MAIN_USE.mixed, p);
+    p.uses = floorUsesFor(key, p.floors);
+    p.biz.sell = saleFromProfile(u, p);
     return p;
   }
 
@@ -855,17 +1219,27 @@
     if (!A) return out;
 
     var bcrLimit = p.bcrLimit, farLimit = p.farLimit;
-    var foot = A * bcrLimit / 100;                  // 1층(기준층) 건축면적
-    var upperF = foot * p.upperRatio / 100;
+    var foot = A * bcrLimit / 100;                  // 1층(기준층) 건축면적(건폐율 상한)
     var floors = p.floors, lowF = clamp(p.lowZone, 1, Math.max(1, floors));
+    var hTop0 = p.f1Height + (floors - 1) * p.floorHeight;
 
-    var floorAreas = [];
-    for (var f = 1; f <= floors; f++) {
-      floorAreas.push(f <= lowF ? foot : upperF);
-    }
     // 1층 바닥을 기준으로 위층 바닥을 안쪽으로 줄여 항상 포함되게 한다(대지 형상이 오목해도 위층이 삐져나오지 않게)
     var footBase = foot > 0 ? footprintPoly(S.localPoly, foot) : S.localPoly;
+    // 일조권 사선제한: 이 높이에서 필요한 정북 이격을 확보하도록 매스를 남쪽에 붙이고 깊이를 줄인다
+    var dlNow = S.daylight || daylightContext(p);
+    var needNow = dlNow.applies ? daylightSetbackAt(hTop0) : 0;
+    if (needNow > 0 && footBase && footBase.length > 2) {
+      footBase = (foot > 0 && isRoughRect(S.localPoly))
+        ? daylightFootprintRect(S.localPoly, foot, needNow)
+        : fitFootprintDaylight(footBase, S.localPoly, needNow);
+    }
     var footBaseA = areaOf(footBase) || foot || A;
+    var footEff = foot > 0 ? Math.min(foot, footBaseA) : foot;
+    var upperF = footEff * p.upperRatio / 100;
+    var floorAreas = [];
+    for (var f = 1; f <= floors; f++) {
+      floorAreas.push(f <= lowF ? footEff : upperF);
+    }
     out.floorPolys = floorAreas.map(function (a, i) {
       return i === 0 ? footBase : upperPolyOf(footBase, footBaseA, a);
     });
@@ -887,7 +1261,9 @@
     var coreFactor = prof ? prof.core : ct.factor;
     var coreMin = prof ? prof.coreMin : ct.min;
     var coreAuto = Math.max(coreMin, Math.round(foot * coreFactor));
-    var core = p.coreOverride > 0 ? p.coreOverride : coreAuto;
+    var coreCapArea = Math.max(10, foot * 0.25);
+    coreAuto = clamp(Math.max(Math.min(coreMin, coreCapArea), foot * coreFactor), 8, coreCapArea);
+    var core = p.coreOverride > 0 ? clamp(p.coreOverride, 4, foot * 0.4) : coreAuto;
     var coreTotal = core * floors;
     var netGround = Math.max(0, farArea - coreTotal);
 
@@ -948,20 +1324,26 @@
     var underSpace = p.basement * baseFloorArea * 0.9;
     var underCap = p.parkMode === "ground" ? 0 : Math.floor(underSpace / (p.parkMode === "machine" ? 24 : 40));
     var planTotal = groundStalls + underCap;
+    // 지하 자주식 램프 현실성: 지하 층당 바닥이 좁으면 램프·회차 공간이 부족해진다
+    out.rampNote = (p.parkMode !== "machine" && p.basement >= 1 && baseFloorArea < 600)
+      ? "지하 층당 " + n0(baseFloorArea) + "㎡ — 자주식 램프(폭 3.5m·경사 15% 이하·진입 전면 6m)와 회차 공간을 넣기에는 좁을 수 있습니다. 기계식(2단)이나 지상·인접 주차장 검토가 필요합니다."
+      : null;
 
-    out.foot = foot;
+    out.foot = footEff;
+    out.footRaw = foot;
     out.upperF = upperF;
     out.floorAreas = floorAreas;
     out.farArea = farArea;
     out.far = far;
     out.farLimit = farLimit;
     out.farGap = farLimit - far;
-    out.bcr = A > 0 ? foot / A * 100 : 0;
+    out.bcr = A > 0 ? footEff / A * 100 : 0;
     out.bcrLimit = bcrLimit;
     out.bAreas = bAreas;
     out.bTotal = bTotal;
     out.total = farArea + bTotal;
     out.core = core;
+    out.coreRatio = foot > 0 ? core / foot : 0;
     out.coreTotal = coreTotal;
     out.netGround = netGround;
     out.hTop = hTop;
@@ -979,7 +1361,20 @@
     out.short = Math.max(0, need - planTotal);
 
     if (far > farLimit + 0.05) out.warnings.push("용적률이 적용 상한(" + n2(farLimit) + "%)을 " + n2(far - farLimit) + "%p 초과했습니다.");
+    var dl = S.daylight || daylightContext(p);
+    out.daylight = dl;
+    out.daylightNeed = needNow;
+    if (dl.applies && needNow > 0) {
+      var sbN = bbox(S.localPoly)[3], fbN = bbox(out.footPoly)[3];
+      out.daylightGap = sbN - fbN;
+      if (out.daylightGap < needNow - 0.05) {
+        out.warnings.push("일조권 이격 " + n1(needNow) + "m를 확보하지 못했습니다(확보 " + n1(out.daylightGap) + "m). 건축면적을 줄이거나 층수를 낮춰야 합니다.");
+      }
+    }
+    if (dl.applies && hTop > dl.maxH + 0.5) out.warnings.push("일조권 사선제한상 높이 " + n1(dl.maxH) + "m를 " + n1(hTop - dl.maxH) + "m 초과했습니다(정북방향 이격 " + n1(dl.need) + "m 필요).");
+    if (out.coreRatio > 0.3) out.warnings.push("코어가 기준층 바닥의 " + Math.round(out.coreRatio * 100) + "%를 차지합니다. 소형 필지에서는 코어 면적을 직접 줄여 보세요.");
     if (out.short > 0) out.warnings.push("법정 주차 " + need + "대 중 " + out.short + "대가 부족합니다.");
+    if (out.rampNote) out.warnings.push("지하 주차 램프 여유가 부족할 수 있습니다(지하 층당 " + n0(baseFloorArea) + "㎡). 기계식·인근 주차장 검토.");
     if (hTop > 60) out.warnings.push("높이 " + n1(hTop) + "m — 가로구역별 최고높이·일조·경관 심의 대상 여부를 확인하세요.");
     return out;
   }
@@ -1086,6 +1481,10 @@
 
   /* ---------------- 렌더 ---------------- */
   function renderAll(isNewParcel) {
+    if (S.params && S.ready) {
+      var _cap = floorCeiling(S.params);
+      if (S.params.floors > _cap) { S.params.floors = _cap; S.params.uses = floorUsesFor(S.params.mainUse || "mixed", S.params.floors); }
+    }
     S.M = compute();
     if (isNewParcel) {
       renderLand();
@@ -1111,6 +1510,7 @@
     renderPrintSummary();
     renderUsebar();
     renderNotices();
+    renderLawBanner();
     syncBizInputs();
   }
 
@@ -1151,12 +1551,16 @@
       return;
     }
     var prof = profileOf();
+    var audit = useAudit();
+    var fitCls = audit.level === "no" ? "no" : audit.level === "cond" ? "cond" : "ok";
+    var fitTxt = audit.level === "no" ? "용도 불가" : audit.level === "cond" ? "조건부 허용" : "용도 적합";
     meta.innerHTML =
+      '<span class="vs-fit ' + fitCls + '">' + fitTxt + '</span>' +
       '<span>' + esc(prof.short) + ' 기준</span>' +
       '<span>1F ' + n1(p.f1Height) + 'm · 기준층 ' + n1(p.floorHeight) + 'm</span>' +
       '<span>코어 ' + n1(prof.core * 100) + '%</span>' +
       '<span>' + esc(prof.park) + '</span>' +
-      '<span>지상 ' + p.floors + 'F</span>';
+      '<span>지상 ' + p.floors + 'F (최대 ' + floorCeiling(p) + 'F)</span>';
     var sw = $("#vs-legend-floor");
     if (sw) sw.style.background = "#" + ("000000" + prof.c3d.toString(16)).slice(-6);
   }
@@ -1164,19 +1568,12 @@
   function useZoneWarnings() {
     var p = S.params;
     if (!p || !S.ready) return [];
-    var out = [], key = p.mainUse || "mixed";
-    var zones = (S.districts || []).map(function (d) { return d.name; });
-    function has(re) { return zones.some(function (z) { return re.test(z); }); }
-    var commercial = has(/상업지역/), exclusive = has(/전용주거지역/);
-    if (key === "housing") {
-      if (commercial) out.push("상업지역 내 공동주택은 단독 건축이 불가하고 주거외 용도 20%(심의 시 10%) 이상을 섞은 주거복합만 가능합니다. 주거용 용적률은 400% 이하(임대주택 추가 확보 시 600% 이하)입니다.");
-      if (exclusive) out.push("전용주거지역은 공동주택 위주 용도지역입니다. 건폐율·용적률·높이는 지구단위계획과 일조 기준을 함께 확인하세요.");
-    }
-    if (key !== "housing" && exclusive) out.push("제1·2종전용주거지역은 근린생활·업무·판매·숙박시설 건축이 원칙적으로 제한됩니다(일부 근생 예외). 용도지역 건축 가능 여부를 먼저 확인하세요.");
-    if (key === "hotel" && has(/주거지역/)) out.push("숙박시설은 주거지역에서 원칙적으로 건축할 수 없습니다(관광숙박업 등 별도 요건).");
-    if (has(/녹지지역|관리지역|농림지역|자연환경보전지역/)) out.push("녹지·관리지역은 건축 가능 용도와 규모가 크게 제한됩니다. 토지이용계획을 먼저 확인하세요.");
+    var out = [];
+    var pz = primaryZone();
     if (S.dgu && dguInside().length) out.push("지구단위계획구역 지정 필지입니다. 기준·허용·상한 용적률과 건폐율을 [법규] 탭의 ‘지구단위 직접입력’에 넣어 확인하세요.");
     else if (dguNear()) out.push("지구단위계획구역 경계에 접한(접함) 필지입니다. 구역 편입·저촉 여부와 건폐율·용적률을 토지이용계획에서 확인하세요.");
+    if (/녹지지역|관리지역|농림지역|자연환경보전지역/.test(pz)) out.push("녹지·관리지역은 건축 가능 용도와 규모가 크게 제한됩니다. 토지이용계획을 먼저 확인하세요.");
+    if (/상업지역|준주거지역/.test(pz) && (p.mainUse === "housing" || p.mainUse === "detached")) out.push("상업·준주거지역의 공동주택은 주거외 용도 20%(심의 시 10%) 이상을 섞은 주거복합으로만 가능합니다.");
     return out;
   }
 
@@ -1196,6 +1593,75 @@
       (list.length ? '<ul class="vs-notice-list">' + list.map(function (t) {
         return '<li><b>확인</b> ' + esc(t) + '</li>';
       }).join("") + '</ul>' : '');
+  }
+
+  /* ---- 용도지역 적합성 배너 (상단) ---- */
+  function hasBatchim(word) {
+    var s = String(word || "");
+    if (!s) return false;
+    var c = s.charCodeAt(s.length - 1);
+    if (c < 0xac00 || c > 0xd7a3) return false;
+    return (c - 0xac00) % 28 !== 0;
+  }
+
+  function alternativeUseKey() {
+    var pz = primaryZone();
+    var order = ["retail", "mixed", "office", "housing", "officetel", "sales", "hotel", "detached"];
+    var i, lv;
+    for (i = 0; i < order.length; i++) {
+      lv = useRuleAt(order[i], pz).lv;
+      if (lv === "ok") return order[i];
+    }
+    for (i = 0; i < order.length; i++) {
+      lv = useRuleAt(order[i], pz).lv;
+      if (lv !== "no") return order[i];
+    }
+    return "";
+  }
+
+  function renderLawBanner() {
+    var box = $("#vs-lawbanner");
+    if (!box) return;
+    if (!S.ready || !S.params) { box.hidden = true; box.innerHTML = ""; box.className = "vs-lawbanner"; return; }
+    var a = useAudit();
+    var prof = profileOf();
+    var msgs = [];
+    if (a.level === "no" || a.level === "cond") {
+      a.items.forEach(function (it) {
+        var same = msgs.some(function (m) { return m.why === it.why; });
+        if (!same) msgs.push(it);
+      });
+    }
+    if (!msgs.length) { box.hidden = true; box.innerHTML = ""; box.className = "vs-lawbanner"; return; }
+    var isNo = a.level === "no";
+    var alt = alternativeUseKey();
+    var title = isNo
+      ? (a.primary || "이 용도지역") + "에서는 \u201c" + prof.short + "\u201d" + (hasBatchim(prof.short) ? "은" : "는") + " 건축할 수 없습니다"
+      : (a.primary || "이 용도지역") + "에서 \u201c" + prof.short + "\u201d" + (hasBatchim(prof.short) ? "은" : "는") + " 조건부 허용입니다";
+    var evid = isNo
+      ? "근거: 국토계획법 시행령 제71조 별표 · 서울특별시 도시계획 조례 제27~35조"
+      : "규모·입지 요건을 충족해야 하며, 지구단위계획이 있으면 그 결정이 우선합니다";
+    box.hidden = false;
+    box.className = "vs-lawbanner " + (isNo ? "no" : "cond");
+    box.innerHTML =
+      '<div class="vs-lb-badge">' + (isNo ? "건축 불가" : "조건부") + '</div>' +
+      '<div class="vs-lb-body">' +
+        '<b>' + esc(title) + '</b>' +
+        '<ul>' + msgs.map(function (m) {
+          return '<li><em>' + esc(m.zone) + '</em> ' + esc(m.why) + '</li>';
+        }).join("") + '</ul>' +
+        '<p>' + esc(evid) + '</p>' +
+      '</div>' +
+      (isNo && alt ? '<button type="button" class="vs-lb-btn" data-fixuse="' + alt + '">' + esc(MAIN_USE[alt].label) + '로 변경</button>' : '');
+    var btn = box.querySelector('[data-fixuse]');
+    if (btn) btn.onclick = function () {
+      var k = btn.getAttribute("data-fixuse");
+      applyProfile(k);
+      S.floor = 1;
+      renderControls();
+      renderAll(true);
+      setStatus(profileOf().label + " 기준으로 다시 계산했습니다. 지상 " + S.params.floors + "층 · 용적률 " + n2(S.M.far) + "%", "ok");
+    };
   }
 
   function syncBizInputs() {
@@ -1342,6 +1808,15 @@
         ? "상한을 " + n0(-gap / 100 * M.A) + "㎡(" + n1(pyeong(-gap / 100 * M.A)) + "평) 초과했습니다. 층수·기준층 면적을 줄이세요."
         : "상한과 거의 같습니다."));
     list.push("1층 층고 " + n1(S.params.f1Height) + "m·일반층 " + n1(S.params.floorHeight) + "m → 지상 높이 " + n1(M.hTop) + "m.");
+    if (M.daylight && M.daylight.applies) {
+      list.push("일조권(건축법 제61조): 필지 남북깊이 " + n1(M.daylight.siteNS) + "m 중 건축면 최소 깊이 " + n1(M.daylight.footNS) +
+        "m → 정북 이격 여유 " + n1(M.daylight.room) + "m, 현재 높이 " + n1(M.hTop) + "m에서 필요 이격 " + n1(M.daylightNeed || M.daylight.need) +
+        "m" + (M.daylightGap != null ? " (배치 확보 " + n1(M.daylightGap) + "m)" : "") + ".");
+    }
+    if (M.footRaw && M.footRaw - M.foot > 0.5) {
+      list.push("일조권 이격을 위해 건축면적을 " + n0(M.footRaw - M.foot) + "㎡ 줄였습니다(건폐율 " + n2(M.bcr) + "%).");
+    }
+    list.push("코어 " + n0(M.core) + "㎡/층 (기준층 바닥의 " + Math.round((M.coreRatio || 0) * 100) + "%).");
     list.push("지하 바닥 비율 " + S.params.basementRatio + "% → 지하 층당 " + n0(M.bAreas[0] || 0) + "㎡.");
     if (M.warnings.length) {
       list = list.concat(M.warnings);
@@ -1375,18 +1850,26 @@
   function renderControls() {
     var p = S.params, M = S.M || { floorAreas: [], foot: 0, core: 0, hTop: 0, hBot: 0, planTotal: 0, groundStalls: 0, underCap: 0, need: 0, short: 0, park: { stalls: [] } };
     /* 규모 */
+    var capF = floorCeiling(p);
+    var dl = S.daylight || daylightContext(p);
+    var capWhy = ["용적률 상한 " + n2(p.farLimit) + "%"];
+    var zcap = zoneFloorCap(p.mainUse);
+    if (zcap) capWhy.push(ZONE_GROUP_LABEL[zoneGroupOf(primaryZone())] + " " + zcap + "층 이하");
+    if (dl.applies) capWhy.push("일조권 높이 " + n1(dl.maxH) + "m(약 " + floorsByHeight(dl.maxH, p) + "층)");
+    var farMax = S.basis === "district" ? 1500 : Math.max(50, Math.round(p.farBase * 100) / 100);
+    var bcrMax = S.basis === "district" ? 90 : Math.max(10, Math.round(p.bcrBase * 100) / 100);
     $("#vs-panel-scale").innerHTML =
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지상 층수</span><b id="lbl-floors">' + p.floors + '층</b></div>' +
-        '<input type="range" class="vs-range" id="in-floors" min="1" max="40" value="' + p.floors + '">' +
-        '<div class="vs-ctl-hint">1층 층고와 일반층 층고로 지상 높이를 계산합니다.</div></div>' +
+        '<input type="range" class="vs-range" id="in-floors" min="1" max="' + capF + '" value="' + p.floors + '">' +
+        '<div class="vs-ctl-hint">법정 한도 안에서 최대 <b>' + capF + '층</b>까지 조절됩니다 (' + esc(capWhy.join(" · ")) + ').</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>지하 층수</span><b id="lbl-basement">' + p.basement + '층</b></div>' +
         '<input type="range" class="vs-range" id="in-basement" min="0" max="6" value="' + p.basement + '"></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>용적률 상한</span><b><span id="lbl-far">' + n2(p.farLimit) + '</span>%</b></div>' +
-        '<input type="range" class="vs-range" id="in-far" min="50" max="1500" step="0.01" value="' + p.farLimit + '">' +
-        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 용도지역 상한의 면적 가중평균(' + n2(p.farBase) + '%)입니다. [법규] 탭에서 기준을 바꾸거나 직접 입력하세요.</div></div>' +
+        '<input type="range" class="vs-range" id="in-far" min="50" max="' + farMax + '" step="0.01" value="' + p.farLimit + '">' +
+        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 용도지역 상한의 면적 가중평균(' + n2(p.farBase) + '%)입니다. 조례·법정 상한을 넘겨 입력할 수 없습니다. 지구단위계획 완화값은 [법규] 탭에서 직접 입력하세요.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>건폐율 상한</span><b><span id="lbl-bcr">' + n2(p.bcrLimit) + '</span>%</b></div>' +
-        '<input type="range" class="vs-range" id="in-bcr" min="10" max="90" step="0.01" value="' + p.bcrLimit + '">' +
-        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 상한 가중평균(' + n2(p.bcrBase) + '%)입니다.</div></div>' +
+        '<input type="range" class="vs-range" id="in-bcr" min="10" max="' + bcrMax + '" step="0.01" value="' + p.bcrLimit + '">' +
+        '<div class="vs-ctl-hint">기본값은 ' + esc(basisLabel()) + ' 상한 가중평균(' + n2(p.bcrBase) + '%)입니다. 건폐율을 바꾸면 도달 가능 층수가 다시 계산됩니다.</div></div>' +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>저층 넓게 쓰기</span></div>' +
         '<div class="vs-seg" data-seg="lowZone">' +
           [1, 2, 3].map(function (n) { return '<button type="button" data-v="' + n + '" class="' + (p.lowZone === n ? "on" : "") + '">' + (n === 1 ? "1층만" : "1~" + n + "층") + '</button>'; }).join("") +
@@ -1425,6 +1908,7 @@
           }).join("") +
         '</select>' +
         '<div class="vs-ctl-hint">용도를 바꾸면 층고·코어율·위층 바닥비율·주차기준·공사비·매각단가가 함께 바뀌고 층수를 상한에 맞춰 다시 계산합니다.</div></div>' +
+      useAuditHtml() +
       '<div class="vs-use-kv">' +
         '<div><span>1F 층고</span><b>' + n1(p.f1Height) + 'm</b></div>' +
         '<div><span>기준층 층고</span><b>' + n1(p.floorHeight) + 'm</b></div>' +
@@ -1468,6 +1952,18 @@
           '<div class="vs-field"><label>건폐율 <span class="unit">%</span></label><input type="number" id="in-bcr-n" value="' + p.bcrLimit + '" step="0.5"></div>' +
         '</div>' +
         '<div class="vs-ctl-hint" id="lbl-law-hint">' + lawHintText() + '</div></div>' +
+      (function () {
+        var dl2 = S.daylight || daylightContext(p);
+        var body = dl2.applies
+          ? ('필지 남북깊이 ' + n1(dl2.siteNS) + 'm · 건축면 최소 깊이 ' + n1(dl2.footNS) + 'm → 정북 이격 여유 ' + n1(dl2.room) + 'm<br>' +
+            '높이 ' + n1(dl2.maxH) + 'm 이하(약 ' + floorsByHeight(dl2.maxH, p) + '층), 필요 이격 ' + n1(dl2.need) + 'm')
+          : '주거지역(전용·일반)에서만 적용됩니다.';
+        return '<div class="vs-ctl"><div class="vs-ctl-head"><span>일조권 사선제한</span><b>' +
+          (dl2.applies ? (p.daylight === false ? "해제" : "적용 중") : "미적용") + '</b></div>' +
+          '<label class="vs-check"><input type="checkbox" id="in-daylight" ' + (p.daylight === false ? "" : "checked") + ' /> 정북 인접대지가 주거지역인 경우 적용</label>' +
+          '<div class="vs-ctl-hint">건축법 제61조(2026. 11. 12. 시행): 높이 10m 이하 1.5m, 10~17m 5m, 17m 초과는 높이의 1/2 이상 정북방향 이격.<br>' + body + '</div>' +
+          '<div class="vs-ctl-hint">정북에 도로·공원·하천 등 건축이 급지된 공지가 있거나 인접대지 소유자와 합의한 경우에는 적용되지 않습니다.</div></div>';
+      })() +
       '<div class="vs-sec-title">용도지역별 상한</div>' +
       '<div class="vs-table-wrap"><table class="vs-table vs-table-sm" style="min-width:0"><thead><tr><th>용도지역</th><th>면적(㎡)</th><th>서울조례<br>건폐/용적</th><th>법정<br>건폐/용적</th></tr></thead><tbody>' +
         zl.map(function (d) {
@@ -1478,9 +1974,10 @@
       '<div class="vs-sec-title">확인 항목</div>' +
       '<div class="vs-ctl"><div class="vs-ctl-hint" style="font-size:11px">' +
         '· 가로구역별 최고높이 제한 · 정북 일조 · 건축선 후퇴<br>' +
-        '· 지구단위계획(건폐·용적·높이·용도) · 주거복합 주거외 용도비율<br>' +
-        '· 대공방어협조구역·과밀억제권역 등 중과·부담금<br>' +
-        '· 토지거래허가구역 여부 (지정 내역 참조)' +
+        '· 제2종일반주거지역 7층 이하 지정구역·경관지구·고도지구 여부<br>' +
+        '· 용도지역별 허용 용도(국토계획법 시행령 제71조 별표) · 지구단위계획(건폐·용적·높이·용도)<br>' +
+        '· 상업지역 주거복합 주거외 용도비율 · 지공원·녹지·학교 이적지 여부<br>' +
+        '· 대공방어협조구역·과밀억제권역 등 중과·부담금 · 토지거래허가구역 여부' +
       '</div></div>' +
       '<div class="vs-sec-title">지정 내역</div>' +
       (S.designations.filter(function (d) { return !/^도시지역$/.test(d.name); }).map(function (d) {
@@ -1508,7 +2005,8 @@
       '<div class="vs-def"><dt>장애인 구획</dt><dd>' + M.park.stalls.filter(function (s) { return s.dis; }).length + '면 (3.3×5.0m)</dd></div>' +
       '<div class="vs-def"><dt>일반 구획</dt><dd>2.5×5.0m</dd></div>' +
       '<div class="vs-def"><dt>지하 수용</dt><dd>' + M.underCap + '대 (' + (p.parkMode === "machine" ? "기계식" : "자주식") + ')</dd></div>' +
-      '<p class="vs-note">지상 배치는 대지 경계 여유공간에 구획을 나열한 개략도입니다. 회차·차로 폭·경사·소방 진입은 실제 설계에서 확인해야 합니다.</p>';
+      '<p class="vs-note">지상 배치는 대지 경계 여유공간에 구획을 나열한 개략도입니다. 회차·차로 폭·경사·소방 진입은 실제 설계에서 확인해야 합니다.</p>' +
+      (M.rampNote ? '<p class="vs-note" style="color:#8f2b21">ⓘ ' + esc(M.rampNote) + '</p>' : '');
 
     /* 층고·코어 */
     $("#vs-panel-core").innerHTML =
@@ -1570,6 +2068,24 @@
     bindControls();
   }
 
+  function useAuditHtml() {
+    var a = useAudit();
+    if (!a.primary) return "";
+    var cls = a.level === "no" ? "no" : a.level === "cond" ? "cond" : "ok";
+    var head = a.level === "no" ? "이 용도지역에서는 건축 불가"
+      : a.level === "cond" ? "조건부 허용 — 요건 확인"
+        : "용도지역 허용 용도";
+    var lines = a.items.slice(0, 4).map(function (it) {
+      return '<li><em>' + esc(it.zone) + '</em> ' + esc(it.why) + '</li>';
+    }).join("");
+    if (!lines && a.rule && a.rule.why) lines = '<li><em>' + esc(a.primary) + '</em> ' + esc(a.rule.why) + '</li>';
+    var evid = "근거: 국토계획법 시행령 제71조 별표 · 서울시 도시계획 조례";
+    return '<div class="vs-use-audit ' + cls + '">' +
+      '<div class="vs-ua-head"><b>' + esc(head) + '</b><span>' + esc(a.primary) + '</span></div>' +
+      (lines ? '<ul>' + lines + '</ul>' : '') +
+      '<p>' + esc(evid) + '</p></div>';
+  }
+
   function resetFirstProposal() {
     if (!S.ready) { setStatus("먼저 필지를 선택해 주세요.", "err"); return; }
     S.params = defaultParams();
@@ -1592,10 +2108,48 @@
         refreshLive();
       });
     }
-    live("in-floors", "floors", "lbl-floors", function (v) { return v + "층"; }, fixUses);
+    var flEl = $("#in-floors");
+    if (flEl) flEl.addEventListener("input", function () {
+      var cap = floorCeiling(p);
+      var raw = parseFloat(flEl.value) || 1;
+      if (raw > cap) {
+        flEl.value = String(cap);
+        setStatus("법정 한도(용적률·층수제한·일조권) 때문에 최대 " + cap + "층까지 검토할 수 있습니다.", "err");
+      }
+      p.floors = clamp(raw, 1, cap);
+      var lb = $("#lbl-floors"); if (lb) lb.textContent = p.floors + "층";
+      fixUses();
+      refreshLive();
+    });
     live("in-basement", "basement", "lbl-basement", function (v) { return v + "층"; });
-    live("in-far", "farLimit", "lbl-far", n2);
-    live("in-bcr", "bcrLimit", "lbl-bcr", n2);
+    var farEl = $("#in-far");
+    if (farEl) farEl.addEventListener("input", function () {
+      var maxFar = S.basis === "district" ? 1500 : p.farBase;
+      var v = parseFloat(farEl.value) || p.farLimit;
+      if (v > maxFar + 0.001) {
+        v = maxFar; farEl.value = String(maxFar);
+        setStatus("용도지역 법정 상한 " + n2(maxFar) + "%를 넘길 수 없습니다. 지구단위계획 완화값은 [법규] 탭에서 입력하세요.", "err");
+      }
+      p.farLimit = v;
+      var l = $("#lbl-far"); if (l) l.textContent = n2(p.farLimit);
+      var nf = $("#in-far-n"); if (nf) nf.value = p.farLimit;
+      var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
+      refreshLive();
+    });
+    var bcrEl = $("#in-bcr");
+    if (bcrEl) bcrEl.addEventListener("input", function () {
+      var maxB = S.basis === "district" ? 90 : p.bcrBase;
+      var v = parseFloat(bcrEl.value) || p.bcrLimit;
+      if (v > maxB + 0.001) {
+        v = maxB; bcrEl.value = String(maxB);
+        setStatus("용도지역 건폐율 상한 " + n2(maxB) + "%를 넘길 수 없습니다.", "err");
+      }
+      p.bcrLimit = v;
+      var l = $("#lbl-bcr"); if (l) l.textContent = n2(p.bcrLimit);
+      var nb = $("#in-bcr-n"); if (nb) nb.value = p.bcrLimit;
+      var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
+      refreshLive();
+    });
     live("in-upper", "upperRatio", "lbl-upper", function (v) { return v + "%"; });
     live("in-bratio", "basementRatio", "lbl-bratio", function (v) { return v + "%"; });
     live("in-f1h", "f1Height", "lbl-f1h", function (v) { return n1(v) + "m"; });
@@ -1606,14 +2160,27 @@
 
     var farN = $("#in-far-n"), bcrN = $("#in-bcr-n");
     if (farN) farN.addEventListener("input", function () {
-      p.farLimit = parseFloat(farN.value) || p.farLimit;
+      var maxFar = S.basis === "district" ? 1500 : p.farBase;
+      var v = parseFloat(farN.value) || p.farLimit;
+      if (v > maxFar + 0.001) {
+        v = maxFar; farN.value = String(maxFar);
+        setStatus("용도지역 법정 상한 " + n2(maxFar) + "%를 넘길 수 없습니다. 지구단위계획 완화값은 [법규] 탭의 ‘지구단위 직접입력’을 쓰세요.", "err");
+      }
+      p.farLimit = v;
+      fitFloors(p);
+      p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
       var r = $("#in-far"); if (r) r.value = p.farLimit;
       var l = $("#lbl-far"); if (l) l.textContent = n2(p.farLimit);
       var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
       refreshLive();
     });
     if (bcrN) bcrN.addEventListener("input", function () {
-      p.bcrLimit = parseFloat(bcrN.value) || p.bcrLimit;
+      var maxB = S.basis === "district" ? 90 : p.bcrBase;
+      var v = parseFloat(bcrN.value) || p.bcrLimit;
+      if (v > maxB + 0.001) { v = maxB; bcrN.value = String(maxB); }
+      p.bcrLimit = v;
+      fitFloors(p);
+      p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
       var r = $("#in-bcr"); if (r) r.value = p.bcrLimit;
       var l = $("#lbl-bcr"); if (l) l.textContent = n2(p.bcrLimit);
       var ap = $("#lbl-applied"); if (ap) ap.textContent = n2(p.farLimit) + "% / " + n2(p.bcrLimit) + "%";
@@ -1630,7 +2197,7 @@
     $$("#vs-panel-scale [data-preset]").forEach(function (b) {
       b.addEventListener("click", function () {
         var k = b.getAttribute("data-preset");
-        if (k === "max") { p.farLimit = p.farBase; p.bcrLimit = p.bcrBase; }
+        if (k === "max") { p.farLimit = p.farBase; p.bcrLimit = p.bcrBase; fitFloors(p); p.uses = floorUsesFor(p.mainUse || "mixed", p.floors); }
         if (k === "minbase") { p.basement = 1; }
         if (k === "park") { p.basement = Math.max(2, p.basement); p.parkMode = "under"; }
         if (k === "reset") { resetFirstProposal(); return; }
@@ -1698,6 +2265,15 @@
       });
       el.addEventListener("change", function () { renderControls(); });
     });
+    var dlChk = $("#in-daylight");
+    if (dlChk) dlChk.addEventListener("change", function () {
+      p.daylight = !!dlChk.checked;
+      fitFloors(p);
+      p.uses = floorUsesFor(p.mainUse || "mixed", p.floors);
+      renderControls();
+      renderAll(true);
+      setStatus(p.daylight ? "일조권 사선제한을 적용해 층수를 다시 계산했습니다." : "일조권 사선제한을 해제했습니다. 실제 인허가에서는 다시 확인해야 합니다.", "ok");
+    });
     var pm = $("#in-parkmode");
     if (pm) pm.addEventListener("change", function () { p.parkMode = pm.value; refreshLive(); });
     var ct = $("#in-coretype");
@@ -1723,6 +2299,8 @@
   function refreshLive() {
     clearTimeout(liveTimer);
     liveTimer = setTimeout(function () {
+      var cap = floorCeiling(S.params);
+      if (S.params.floors > cap) { S.params.floors = cap; S.params.uses = floorUsesFor(S.params.mainUse || "mixed", S.params.floors); }
       S.floor = Math.min(S.floor, S.params.floors) || 1;
       var fs = $("#vs-floor");
       if (fs) { fs.max = S.params.floors; fs.value = S.floor; }
@@ -1736,9 +2314,14 @@
       renderBuilding();
       renderUsebar();
       renderNotices();
+      renderLawBanner();
       syncBizInputs();
       var b = $("#vs-panel-reason");
       if (b) renderReason();
+      var cf = $("#in-floors");
+      if (cf) { cf.max = String(cap); if (parseFloat(cf.value) > cap) cf.value = String(cap); }
+      var lf = $("#lbl-floors");
+      if (lf) lf.textContent = S.params.floors + "층";
     }, 60);
   }
 
@@ -1825,6 +2408,14 @@
 
     // 대지
     out.push('<path d="' + pathOf(poly) + '" fill="rgba(126,201,162,0.10)" stroke="#7ec9a2" stroke-width="2.2"/>');
+
+    // 일조권 사선제한 이격선 (건축법 제61조)
+    if (M.daylight && M.daylight.applies) {
+      var dY = b[3] - (M.daylightNeed || M.daylight.need);
+      var dp1 = tx([b[0], dY]), dp2 = tx([b[2], dY]);
+      out.push('<line x1="' + dp1[0].toFixed(1) + '" y1="' + dp1[1].toFixed(1) + '" x2="' + dp2[0].toFixed(1) + '" y2="' + dp2[1].toFixed(1) + '" stroke="#e8b24d" stroke-width="1.4" stroke-dasharray="7 5"/>');
+      out.push('<text x="' + ((dp1[0] + dp2[0]) / 2).toFixed(1) + '" y="' + (dp1[1] - 4).toFixed(1) + '" fill="#f0c877" font-size="9.5" font-weight="700" text-anchor="middle">일조권 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm</text>');
+    }
 
     // 건축 바닥 (선택 층) — 용도별 색조
     var fIdx = clamp(S.floor, 1, S.params.floors) - 1;
@@ -2611,7 +3202,7 @@
       clone.removeAttribute("id");
       clone.removeAttribute("style");
       clone.setAttribute("width", "100%");
-      clone.setAttribute("height", "auto");
+      clone.removeAttribute("height");
       clone.setAttribute("preserveAspectRatio", "xMidYMid meet");
       clone.style.maxHeight = "88mm";
       planHtml = '<div class="vs-print-plan">' + clone.outerHTML + '</div>';
