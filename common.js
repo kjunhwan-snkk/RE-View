@@ -40,47 +40,95 @@
   }
   DC.num = num;
 
-  // price is in 만원
+  // ---- 숫자 표기 단일 규칙 (P0-4) ----
+  // 금액 단위는 만원. 1억 미만 "9,040만", 1억 이상 "1.15억" (소수 2자리, 끝자리 0 제거)
+  function trimZero(s) {
+    return String(s).indexOf(".") >= 0 ? String(s).replace(/\.?0+$/, "") : String(s);
+  }
   function fmtEok(man) {
     if (man == null || isNaN(man) || man <= 0) return "-";
     var eok = man / 10000;
-    if (eok >= 10000) return (Math.round(eok / 1000) / 10).toFixed(1) + "조";
-    if (eok >= 100) return Math.round(eok).toLocaleString("ko-KR") + "억";
-    if (eok >= 10) return (Math.round(eok * 10) / 10).toFixed(1).replace(/\.0$/, "") + "억";
-    return (Math.round(eok * 100) / 100).toFixed(2).replace(/\.?0+$/, "") + "억";
+    if (eok >= 10000) return trimZero((Math.round(eok / 100) / 100).toFixed(2)) + "조";
+    if (eok >= 1) {
+      var s = trimZero(eok.toFixed(2));
+      return Number(s).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "억";
+    }
+    return Math.round(man).toLocaleString("ko-KR") + "만";
   }
   DC.fmtEok = fmtEok;
+  DC.fmtPrice = fmtEok;
 
-  function fmtEokFull(man) {
-    if (man == null || isNaN(man) || man <= 0) return "-";
-    return fmtEok(man) + "원";
-  }
+  // 금액 + '원' 이 필요 없는 화면에서는 fmtEok 를 쓴다 (같은 값, '원' 미표기)
+  function fmtEokFull(man) { return fmtEok(man); }
   DC.fmtEokFull = fmtEokFull;
 
-  // man per pyeong — 억 단위는 소수 둘째 자리로 통일(1.50억/평 · 1.01억/평)
+  // 평당가: "9,040만/평" · "1.15억/평"
   function fmtPpp(manPerPy) {
     if (!manPerPy || isNaN(manPerPy) || manPerPy <= 0) return "-";
-    if (manPerPy >= 10000) {
-      return (manPerPy / 10000).toFixed(2) + "억원/평";
-    }
-    return Math.round(manPerPy).toLocaleString("ko-KR") + "만원/평";
+    return fmtEok(manPerPy) + "/평";
   }
   DC.fmtPpp = fmtPpp;
+  DC.fmtPppShort = fmtPpp;
 
-  function fmtPppShort(manPerPy) {
-    if (!manPerPy || isNaN(manPerPy) || manPerPy <= 0) return "-";
-    if (manPerPy >= 10000) return (manPerPy / 10000).toFixed(2) + "억/평";
-    return Math.round(manPerPy).toLocaleString("ko-KR") + "만/평";
-  }
-  DC.fmtPppShort = fmtPppShort;
-
-  // Pyeong-only area formatter (no m2)
+  // 면적: 평 기본, ㎡는 보조표기 (fmtArea=텍스트, fmtAreaHtml=작은 회색 보조표기)
   function fmtArea(m2) {
     if (!m2 || m2 <= 0) return "-";
     var py = m2 / PY;
     return (Math.round(py * 10) / 10).toLocaleString("ko-KR") + "평";
   }
   DC.fmtArea = fmtArea;
+  function fmtAreaHtml(m2) {
+    if (!m2 || m2 <= 0) return "-";
+    var py = m2 / PY;
+    return (Math.round(py * 10) / 10).toLocaleString("ko-KR") + "평" +
+      ' <small class="m2-sub">(' + Math.round(m2).toLocaleString("ko-KR") + "㎡)</small>";
+  }
+  DC.fmtAreaHtml = fmtAreaHtml;
+
+  // 비율: 소수 1자리, 끝 .0 제거 (250% · 49.2%)
+  function fmtPct(v, digits) {
+    if (v == null || isNaN(v)) return "-";
+    var d = digits == null ? 1 : digits;
+    return trimZero(v.toFixed(d)) + "%";
+  }
+  DC.fmtPct = fmtPct;
+
+  // 날짜: 목록·카드 "26.12.09" / 리포트 "2026-12-09"
+  function fmtDate(d) {
+    var s = String(d || "").trim();
+    var m = s.match(/^(\d{4})[-.](\d{2})[-.](\d{2})$/);
+    if (!m) return s || "-";
+    return m[1].slice(2) + "." + m[2] + "." + m[3];
+  }
+  DC.fmtDate = fmtDate;
+  function fmtDateLong(d) {
+    var s = String(d || "").trim();
+    var m = s.match(/^(\d{4})[-.](\d{2})[-.](\d{2})$/);
+    if (!m) return s || "-";
+    return m[1] + "-" + m[2] + "-" + m[3];
+  }
+  DC.fmtDateLong = fmtDateLong;
+
+  // 증감: 0 이면 "– 0.0%" 회색, 그 외 ▲▼
+  function fmtChange(pct, digits) {
+    if (pct == null || isNaN(pct)) return '<span class="chg flat">-</span>';
+    var d = digits == null ? 1 : digits;
+    if (Math.abs(pct) < 0.05) return '<span class="chg flat">– ' + (0).toFixed(d) + "%</span>";
+    var arrow = pct > 0 ? "▲" : "▼";
+    return '<span class="chg ' + (pct > 0 ? "up" : "dn") + '">' + arrow + " " + trimZero(Math.abs(pct).toFixed(d)) + "%</span>";
+  }
+  DC.fmtChange = fmtChange;
+
+  // 값 없음 표기 통일 (P1-13): "-" 회색
+  function empty(v) {
+    return '<span class="is-empty">-</span>';
+  }
+  DC.empty = empty;
+  DC.isEmpty = function (v) {
+    if (v == null) return true;
+    var s = String(v).trim();
+    return s === "" || s === "-" || s === "–" || s === "—" || s === "확인 필요" || s === "거래 이력 없음" || s === "미상";
+  };
 
   function median(arr) {
     var a = arr.filter(function (v) { return v != null && !isNaN(v) && v > 0; }).sort(function (x, y) { return x - y; });
@@ -489,7 +537,6 @@
     if (!nav) return;
     var addrParam = extraAddr ? ("?address=" + encodeURIComponent(extraAddr)) : "";
     var items = [
-      { id: "home", href: "index.html", label: "홈", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
       { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?tab=dealcheck"), label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "volume", href: "volume.html" + addrParam, label: "규모검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>' },
@@ -539,13 +586,13 @@
               (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
               (d.by ? '<span class="dc-chip gray">매수 ' + esc(d.by) + '</span>' : '') +
             '</div>' +
-            '<h3 style="font-size:18px;font-weight:800;color:var(--brand-navy)">' + esc(d.addr) + '</h3>' +
-            '<p style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(d.u || '용도 미상') + ' · 계약일 ' + esc(d.d) + '</p>' +
+            '<h3 class="fs-h2" style="font-weight:800; color:var(--brand-navy)">' + esc(d.addr) + '</h3>' +
+            '<p class="fs-label" style="color:var(--muted); margin-top:2px">' + esc(d.u || '용도 미상') + ' · 계약일 ' + esc(d.d) + '</p>' +
           '</div>' +
           '<button class="dc-modal-close" aria-label="닫기">×</button>' +
         '</div>' +
         '<div class="dc-modal-grid">' +
-          '<div class="dc-modal-cell"><span>매매가</span><strong class="num" style="color:var(--brand-navy);font-size:17px">' + fmtEokFull(d.p) + '</strong></div>' +
+          '<div class="dc-modal-cell"><span>매매가</span><strong class="num fs-h2" style="color:var(--brand-navy)">' + fmtEokFull(d.p) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>토지 면적</span><strong class="num">' + fmtArea(d.la) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>토지 평단가</span><strong class="num" style="color:var(--brand-blue)">' + fmtPpp(d.lppp) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>건물 규모 (연면적)</span><strong class="num">' + (d.ba > 0 ? fmtArea(d.ba) : (d.k === '토지' ? '토지만 거래' : '-')) + '</strong></div>' +
@@ -573,39 +620,38 @@
     div.onclick = function (e) { if (e.target === div) close(); };
   };
 
-  // Deal Card HTML helper (평 단위 통일, 연면적·건물 평단가 명확 분리)
+  // Deal Card HTML helper (평 단위 통일, 카드 전체 클릭=상세, 하단 CTA 1개)
   DC.renderDealCard = function (d, opts) {
     opts = opts || {};
     var b = kindBadge(d.k);
     var distHtml = opts.dist != null ? '<span class="dc-chip gray">' + (opts.approx ? '약 ' : '') + Math.round(opts.dist) + 'm</span>' : '';
     var numBadge = opts.num != null ? '<span class="deal-num-badge">' + opts.num + '</span>' : '';
     var maskedJibun = String(d.j || "").indexOf("*") >= 0;
-    return '<article class="deal-card ' + (opts.active ? 'active' : '') + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '">' +
+    var cls = "deal-card" + (opts.active ? " active" : "");
+    return '<article class="' + cls + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '" tabindex="0">' +
       '<div class="deal-card-top">' +
         '<div class="deal-card-title-wrap">' +
           numBadge +
           '<span class="deal-card-addr" title="' + esc(d.addr) + '">' + esc(d.shortAddr) + '</span>' +
         '</div>' +
-        '<button type="button" class="deal-detail-btn" data-action="detail">상세</button>' +
       '</div>' +
       '<div class="deal-price-row">' +
-        '<span class="deal-price num">' + fmtEokFull(d.p) + '</span>' +
-        '<span class="deal-date">' + esc(d.d) + ' ' + distHtml + '</span>' +
+        '<span class="deal-price num">' + fmtEok(d.p) + '</span>' +
+        '<span class="deal-date num">' + esc(fmtDate(d.d)) + '</span>' + distHtml +
       '</div>' +
-      '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<div class="deal-chips">' +
         '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
-        (maskedJibun ? '<span class="dc-chip" style="background:#fdf7ea;color:#7a5a17">지번 비공개</span>' : '') +
+        (maskedJibun ? '<span class="dc-chip warn">지번 비공개</span>' : '') +
         (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
         (d.u ? '<span class="dc-chip gray">' + esc(d.u) + '</span>' : '') +
       '</div>' +
       '<div class="deal-spec-grid">' +
-        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · 평당 <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
-        '<span class="deal-spec-k">건물 규모</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + (d.bppp ? ' · 평당 <strong>' + fmtPpp(d.bppp) + '</strong>' : '') : (d.k === '토지' ? '토지만 거래' : '-')) + '</span>' +
-        '<span class="deal-spec-k">건축 연도</span><span class="deal-spec-v">' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? '-' : '준공연도 미상')) + '</span>' +
+        '<span class="deal-spec-k">토지</span><span class="deal-spec-v num">' + fmtArea(d.la) + (d.lppp ? ' · <strong>' + fmtPpp(d.lppp) + '</strong>' : '') + '</span>' +
+        '<span class="deal-spec-k">건물 규모</span><span class="deal-spec-v num">' + (d.ba > 0 ? fmtArea(d.ba) + (d.bppp ? ' · <strong>' + fmtPpp(d.bppp) + '</strong>' : '') : (d.k === '토지' ? '토지만 거래' : empty())) + '</span>' +
+        '<span class="deal-spec-k">건축 연도</span><span class="deal-spec-v">' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? empty() : empty())) + '</span>' +
       '</div>' +
       (opts.hideSummaryLink ? '' :
         '<div class="deal-card-foot">' +
-          '<a class="deal-summary-link" href="address.html?address=' + encodeURIComponent(d.addr) + '">주소 요약 보기 →</a>' +
           '<a class="deal-summary-link" href="address.html?address=' + encodeURIComponent(d.addr) + '&tab=dealcheck">가격검토 →</a>' +
         '</div>') +
     '</article>';
@@ -632,7 +678,7 @@
       suggestEl.innerHTML = matches.map(function (d) {
         return '<div class="dc-suggest-item" data-addr="' + esc(d.addr) + '">' +
           '<b>' + esc(d.addr) + '</b>' +
-          '<small class="num">' + fmtEokFull(d.p) + ' · ' + esc(d.d) + '</small>' +
+          '<small class="num">' + fmtEok(d.p) + ' · ' + esc(fmtDate(d.d)) + '</small>' +
         '</div>';
       }).join("");
       suggestEl.hidden = false;
@@ -719,7 +765,7 @@
         popEl.innerHTML =
           '<div class="dc-yr-pop-head">' +
             '<strong>거래연도 선택 (' + years[years.length - 1] + '~' + years[0] + ')</strong>' +
-            '<button type="button" class="dc-modal-close" id="dc-yr-x" style="width:26px;height:26px;font-size:15px">×</button>' +
+            '<button type="button" class="dc-modal-close fs-h3" id="dc-yr-x" style="width:26px; height:26px">×</button>' +
           '</div>' +
           '<div class="dc-yr-pop-hint">연도를 클릭해 선택·해제하거나, 더블클릭으로 해당 연도만 바로 봅니다.</div>' +
           '<div class="dc-yr-presets">' +
@@ -736,13 +782,13 @@
             }).join("") +
           '</div>' +
           (opts.moreLink
-            ? '<a class="dc-yr-more" href="' + opts.moreLink.href + '" style="display:block;margin:8px 0 2px;padding:7px 9px;border-radius:8px;background:#f2f8f4;border:1px solid var(--line);font-size:11px;font-weight:700;color:var(--brand-blue);text-decoration:none">' + opts.moreLink.label + '</a>'
+            ? '<a class="dc-yr-more fs-label" href="' + opts.moreLink.href + '" style="display:block; margin:8px 0 2px; padding:7px 9px; border-radius:8px; background:#f2f8f4; border:1px solid var(--line); font-weight:700; color:var(--brand-blue); text-decoration:none">' + opts.moreLink.label + '</a>'
             : '') +
           '<div class="dc-yr-foot">' +
             '<span class="dc-yr-foot-cnt num">' + cnt + '개 연도 선택됨</span>' +
             '<div style="display:flex;gap:6px">' +
-              '<button type="button" class="dc-btn" id="dc-yr-cancel" style="height:30px;padding:0 10px;font-size:12px">취소</button>' +
-              '<button type="button" class="dc-btn dc-btn-navy" id="dc-yr-apply" style="height:30px;padding:0 14px;font-size:12px">적용</button>' +
+              '<button type="button" class="dc-btn fs-label" id="dc-yr-cancel" style="height:30px; padding:0 10px">취소</button>' +
+              '<button type="button" class="dc-btn dc-btn-navy fs-label" id="dc-yr-apply" style="height:30px; padding:0 14px">적용</button>' +
             '</div>' +
           '</div>';
 

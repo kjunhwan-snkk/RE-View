@@ -16,36 +16,36 @@
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
-    background: var(--paper); border: 1px solid var(--line); border-radius: 18px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card);
     padding: 26px 22px; box-shadow: var(--shadow); margin-bottom: 14px;
   }
   .home-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
   .home-brand img { display: block; width: 38px; height: 38px; flex-shrink: 0; }
-  .home-brand-word { font-size: 21px; font-weight: 800; letter-spacing: -0.035em; color: #0f271e; line-height: 1; white-space: nowrap; }
+  .home-brand-word { font-size: var(--fs-h1); font-weight: 800; letter-spacing: -0.035em; color: var(--brand-navy); line-height: 1; white-space: nowrap; }
   .home-brand-word span { font-weight: 300; letter-spacing: -0.02em; }
-  .home-brand-sub { font-size: 10.5px; font-weight: 600; color: var(--muted); margin-top: 4px; letter-spacing: .01em; white-space: nowrap; }
-  .home-foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11px; line-height: 1.6; color: var(--muted); }
+  .home-brand-sub { font-size: var(--fs-caption); font-weight: 600; color: var(--muted); margin-top: 4px; letter-spacing: .01em; white-space: nowrap; }
+  .home-foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: var(--fs-label); line-height: 1.6; color: var(--muted); }
   .home-foot b { color: var(--brand-navy); font-weight: 700; }
   .home-hero-kicker {
-    font-size: 12px; font-weight: 700; color: var(--brand-blue); margin-bottom: 8px;
+    font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); margin-bottom: 8px;
     display: inline-flex; align-items: center; gap: 6px;
-    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: 999px;
+    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: var(--radius-chip);
   }
-  .home-hero h1 { font-size: 23px; font-weight: 800; color: var(--brand-navy); letter-spacing: -0.03em; line-height: 1.3; }
-  .home-hero p { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+  .home-hero h1 { font-size: var(--fs-h1); font-weight: 800; color: var(--brand-navy); letter-spacing: -0.03em; line-height: 1.3; }
+  .home-hero p { font-size: var(--fs-body); color: var(--muted); margin-top: 6px; }
   .home-search-bar {
     display: flex; gap: 8px; margin-top: 18px;
   }
   .home-search-input {
-    flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 11px;
+    flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: var(--radius-btn);
     border: 1.5px solid var(--line); background: var(--bg);
-    font-size: 14px; font-weight: 600; color: var(--ink);
+    font-size: var(--fs-h3); font-weight: 600; color: var(--ink);
     outline: none; transition: border-color .15s, background .15s;
   }
   .home-search-input:focus { border-color: var(--brand-blue); background: #fff; }
   .home-search-btn {
-    height: 46px; padding: 0 20px; border-radius: 11px; border: none;
-    background: var(--brand-navy); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+    height: 46px; padding: 0 20px; border-radius: var(--radius-btn); border: none;
+    background: var(--brand-navy); color: #fff; font-size: var(--fs-h3); font-weight: 700; cursor: pointer;
     flex-shrink: 0;
   }
   .home-search-btn:hover { background: var(--brand-blue); }
@@ -53,61 +53,68 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px;
   }
   .home-msg {
-    margin-top: 8px; font-size: 12.5px; font-weight: 700; color: #8f2b21;
-    background: #fdf1f0; border: 1px solid #f1cdc9; border-radius: 9px; padding: 8px 11px;
+    margin-top: 8px; font-size: var(--fs-body); font-weight: 700; color: #8f2b21;
+    background: #fdf1f0; border: 1px solid #f1cdc9; border-radius: var(--radius-btn); padding: 8px 11px;
   }
-  .home-db-note { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
-  .home-examples span { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .home-db-note { font-size: var(--fs-label); color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .db-info {
+    display: none; margin-left: 4px; border: 1px solid var(--line); background: var(--paper);
+    color: var(--muted); font-size: var(--fs-caption); font-weight: 700; line-height: 1;
+    width: 18px; height: 18px; border-radius: var(--radius-chip); cursor: pointer; vertical-align: middle;
+  }
+  .db-note-more { font-size: var(--fs-caption); color: var(--muted); margin-top: 3px; }
+  .home-examples span { font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
   .home-ex-chip {
-    font-size: 12px; font-weight: 600; color: var(--brand-blue);
+    font-size: var(--fs-label); font-weight: 600; color: var(--brand-blue);
     background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
-    padding: 4px 11px; border-radius: 999px; cursor: pointer;
+    padding: 4px 11px; border-radius: var(--radius-chip); cursor: pointer;
   }
   .home-ex-chip:hover { background: var(--brand-blue); color: #fff; }
 
   /* 규모검토 밴드 */
   .vol-band {
     display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-    background: linear-gradient(120deg, #112b23 0%, #0b4d2e 62%, #006839 100%);
-    border-radius: 18px; padding: 20px 22px; box-shadow: var(--shadow); margin-top: 14px;
+    background: var(--paper); border: 1.5px solid var(--brand-blue);
+    border-radius: var(--radius-card); padding: 20px 22px; box-shadow: var(--shadow-sm); margin-top: 14px;
   }
+  .vol-band:hover { border-color: var(--brand-navy); box-shadow: var(--shadow); }
   .vol-band-ico {
-    width: 54px; height: 54px; border-radius: 14px; flex-shrink: 0;
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2);
-    display: flex; align-items: center; justify-content: center; color: #cce3d6;
+    width: 54px; height: 54px; border-radius: var(--radius-card); flex-shrink: 0;
+    background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
+    display: flex; align-items: center; justify-content: center; color: var(--brand-blue);
   }
   .vol-band-txt { flex: 1 1 320px; min-width: 0; }
-  .vol-band-kicker { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: #7ec9a2; }
-  .vol-band h2 { font-size: 19px; font-weight: 800; color: #fff; letter-spacing: -0.03em; margin-top: 3px; }
-  .vol-band p { font-size: 12.5px; color: #cce3d6; margin-top: 5px; line-height: 1.5; }
+  .vol-band-kicker { font-size: var(--fs-label); font-weight: 800; letter-spacing: .1em; color: var(--brand-blue); }
+  .vol-band h2 { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); letter-spacing: -0.03em; margin-top: 3px; }
+  .vol-band p { font-size: var(--fs-body); color: var(--muted); margin-top: 5px; line-height: 1.5; }
   .vol-band ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; list-style: none; }
   .vol-band li {
-    font-size: 11px; font-weight: 600; color: #e6f2ec;
-    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
-    padding: 3px 9px; border-radius: 999px;
+    font-size: var(--fs-label); font-weight: 600; color: var(--fc-label);
+    background: #eef3ef; border: 1px solid var(--line);
+    padding: 3px 9px; border-radius: var(--radius-chip);
   }
   .vol-band-go {
     flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
-    height: 40px; padding: 0 18px; border-radius: 11px;
-    background: #e6f2ec; color: #112b23; font-size: 13px; font-weight: 800;
+    height: 40px; padding: 0 18px; border-radius: var(--radius-btn);
+    background: #e6f2ec; color: #112b23; font-size: var(--fs-body); font-weight: 800;
   }
   @media (max-width: 640px) {
-    .vol-band { padding: 14px; gap: 12px; border-radius: 14px; margin-top: 10px; }
-    .vol-band-ico { width: 38px; height: 38px; border-radius: 10px; }
+    .vol-band { padding: 14px; gap: 12px; border-radius: var(--radius-card); margin-top: 10px; }
+    .vol-band-ico { width: 38px; height: 38px; border-radius: var(--radius-btn); }
     .vol-band-ico svg { width: 20px; height: 20px; }
-    .vol-band h2 { font-size: 15px; }
-    .vol-band p { font-size: 11px; }
+    .vol-band h2 { font-size: var(--fs-h3); }
+    .vol-band p { font-size: var(--fs-label); }
     .vol-band ul { gap: 4px; }
-    .vol-band li { font-size: 9.5px; padding: 2px 7px; }
-    .vol-band-go { height: 34px; padding: 0 14px; font-size: 12px; width: 100%; justify-content: center; }
+    .vol-band li { font-size: var(--fs-caption); padding: 2px 7px; }
+    .vol-band-go { height: 34px; padding: 0 14px; font-size: var(--fs-label); width: 100%; justify-content: center; }
   }
 
   .sec-head {
     display: flex; align-items: flex-end; justify-content: space-between;
     margin: 24px 0 12px; gap: 8px;
   }
-  .sec-head h2 { font-size: 17.5px; font-weight: 800; color: var(--brand-navy); }
-  .sec-head a { font-size: 12.5px; font-weight: 700; color: var(--brand-blue); white-space: nowrap; }
+  .sec-head h2 { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); }
+  .sec-head a { font-size: var(--fs-body); font-weight: 700; color: var(--brand-blue); white-space: nowrap; }
 
   /* Always 3 columns horizontally even on mobile */
   .feat-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
@@ -124,46 +131,46 @@
   }
 
   .feat-card {
-    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card);
     padding: 16px; box-shadow: var(--shadow-sm);
     display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
     transition: border-color .15s, transform .15s; min-width: 0;
   }
   .feat-card:hover { border-color: var(--brand-blue); transform: translateY(-2px); }
   .feat-icon {
-    width: 36px; height: 36px; border-radius: 10px;
+    width: 36px; height: 36px; border-radius: var(--radius-btn);
     background: var(--brand-blue-soft); color: var(--brand-blue);
     display: flex; align-items: center; justify-content: center;
   }
-  .feat-card h3 { font-size: 14.5px; font-weight: 800; color: var(--brand-navy); margin-top: 8px; line-height: 1.25; }
-  .feat-card p { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
-  .feat-go { font-size: 12px; font-weight: 700; color: var(--brand-blue); }
+  .feat-card h3 { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); margin-top: 8px; line-height: 1.25; }
+  .feat-card p { font-size: var(--fs-label); color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .feat-go { font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); }
 
   @media (max-width: 640px) {
     .home-hero { padding: 18px 14px; }
-    .home-hero h1 { font-size: 17.5px; white-space: nowrap; }
-    .sec-head h2 { font-size: 15.5px; white-space: nowrap; }
-    .feat-card { padding: 13px 12px; border-radius: 11px; gap: 8px; flex-direction: row; align-items: center; justify-content: flex-start; }
-    .feat-icon { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+    /* 모바일: 상단 메뉴 로고와 중복되는 히어로 로고는 숨긴다 */
+    .home-brand { display: none; }
+    .home-db-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .db-info { display: inline-block; }
+    .home-db-note.open { white-space: normal; }
+    .home-hero h1 { font-size: var(--fs-h2); white-space: nowrap; }
+    .sec-head h2 { font-size: var(--fs-h3); white-space: nowrap; }
+    .feat-card { padding: 13px 12px; border-radius: var(--radius-btn); gap: 8px; flex-direction: row; align-items: center; justify-content: flex-start; }
+    .feat-icon { width: 32px; height: 32px; border-radius: var(--radius-btn); flex-shrink: 0; }
     .feat-icon svg { width: 16px; height: 16px; }
-    .feat-card h3 { font-size: 13px; margin-top: 0; white-space: normal; }
-    .feat-card p { font-size: 11px; font-weight: 300; line-height: 1.4; display: block; -webkit-line-clamp: unset; overflow: visible; }
+    .feat-card h3 { font-size: var(--fs-body); margin-top: 0; white-space: normal; }
+    .feat-card p { font-size: var(--fs-label); font-weight: 300; line-height: 1.4; display: block; -webkit-line-clamp: unset; overflow: visible; }
     .feat-card > div { flex: 1; min-width: 0; }
-    .feat-go { font-size: 11px; white-space: nowrap; }
+    .feat-go { font-size: var(--fs-label); white-space: nowrap; }
   }
 
   .market-box {
     background: linear-gradient(135deg, #112b23 0%, #006839 100%);
-    color: #fff; border-radius: 16px; padding: 22px; box-shadow: var(--shadow);
+    color: #fff; border-radius: var(--radius-card); padding: 22px; box-shadow: var(--shadow);
   }
   .market-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
   @media (max-width: 720px) { .market-kpis { grid-template-columns: repeat(2, 1fr); } }
-  .market-kpi {
-    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16);
-    border-radius: 12px; padding: 14px;
-  }
-  .market-kpi span { display: block; font-size: 11.5px; color: #cce3d6; font-weight: 600; }
-  .market-kpi strong { display: block; font-size: 20px; font-weight: 800; margin-top: 4px; }
+  .market-kpis .kpi { padding: 14px; }
 </style>
 </head>
 <body>
@@ -181,11 +188,11 @@
     <div class="home-hero-kicker">수도권 상업용 부동산 · 10억 원 이상 실거래</div>
     <h1>실거래·적정가격을 바로 확인하세요</h1>
     <p>국토교통부 실거래 공개자료(서울·경기·인천, 10억 원 이상)를 바탕으로 주변 500m 거래와 사례로 보정한 적정가(비준가격)를 바로 검토합니다.</p>
-    <p class="home-db-note" id="home-db-note">실거래·가격검토 DB: 2022.01~2026.12 · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</p>
+    <p class="home-db-note" id="home-db-note"><span id="home-db-text">실거래·가격검토 DB: 2022.01~2026.12</span><button type="button" class="db-info" id="home-db-info" aria-label="DB 기간 자세히" aria-expanded="false">ⓘ</button></p><div class="db-note-more" id="home-db-more" hidden>시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</div>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
-        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 신사동 548-5)" autocomplete="off" />
-        <button type="submit" class="home-search-btn">가격검토</button>
+        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 입력 (예: 강남구 신사동 548-5)" autocomplete="off" />
+        <button type="submit" class="home-search-btn">검색</button>
       </form>
       <div class="dc-suggest" id="home-suggest" hidden></div>
     </div>
@@ -202,36 +209,36 @@
         <div class="feat-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z"/><path d="M9 3v15M15 6v15"/></svg>
         </div>
-        <h3>실거래 지도</h3>
+        <h3>실거래</h3>
         <p>서울·경기·인천 시군구 버블과 개별 필지 핀, 지적도, 반경 원을 지도에서 확인합니다.</p>
       </div>
-      <span class="feat-go">지도 열기 →</span>
+      <span class="feat-go">바로가기 →</span>
     </a>
     <a class="feat-card" href="address.html?address=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%EC%8B%A0%EC%82%AC%EB%8F%99%20548-5&tab=dealcheck">
       <div>
         <div class="feat-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
         </div>
-        <h3>주변 가격검토</h3>
+        <h3>가격검토</h3>
         <p>대상지 주변 유사 거래 사례를 비교·보정해 적정가(비준가격)와 리포트를 산출합니다.</p>
       </div>
-      <span class="feat-go">가격검토 →</span>
+      <span class="feat-go">바로가기 →</span>
     </a>
     <a class="feat-card" href="stats.html">
       <div>
         <div class="feat-icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
         </div>
-        <h3>시장 흐름 분석</h3>
+        <h3>시장분석</h3>
         <p>최근 1~5년 수도권·시군구별 거래량, 거래금액, 중위 평당가 추이를 비교합니다.</p>
       </div>
-      <span class="feat-go">시장분석 →</span>
+      <span class="feat-go">바로가기 →</span>
     </a>
   </section>
 
   <div class="sec-head">
     <h2>서울 최근 실거래</h2>
-    <a href="transactions.html">실거래 전체 보기 →</a>
+    <a href="transactions.html">바로가기 →</a>
   </div>
   <section class="grid-3" id="recent-deals">
     <div class="dc-card" style="padding:20px;color:var(--muted)">실거래 데이터를 불러오는 중입니다...</div>
@@ -249,20 +256,20 @@
         <li>건축 가능 규모</li><li>주차 배치</li><li>3D 매스</li><li>사업수지</li>
       </ul>
     </div>
-    <span class="vol-band-go">규모 검토하기 →</span>
+    <span class="vol-band-go">바로가기 →</span>
   </a>
 
   <div class="sec-head">
     <h2>최근 시장 현황</h2>
-    <a href="stats.html">시장분석 자세히 보기 →</a>
+    <a href="stats.html">바로가기 →</a>
   </div>
   <section class="market-box" id="home-market-box">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div>
-        <span style="font-size:12px;color:#cce3d6;font-weight:600" id="mkt-period">최근 집계 기준</span>
-        <h3 style="font-size:19px;font-weight:700;margin-top:2px">수도권 상업·업무용 부동산</h3>
+        <span class="fs-label" style="color:#cce3d6; font-weight:600" id="mkt-period">최근 집계 기준</span>
+        <h3 class="fs-h2" style="font-weight:700; margin-top:2px">수도권 상업·업무용 부동산</h3>
       </div>
-      <a href="stats.html" class="dc-btn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">상세 통계 →</a>
+      <a href="stats.html" class="dc-btn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">바로가기 →</a>
     </div>
     <div class="market-kpis" id="mkt-kpis"></div>
   </section>
@@ -301,6 +308,18 @@
     if (msg && !msg.hidden && input.value.trim()) msg.hidden = true;
   });
 
+  var dbInfo = DC.$("#home-db-info");
+  if (dbInfo) {
+    dbInfo.addEventListener("click", function () {
+      var more = DC.$("#home-db-more");
+      var note = DC.$("#home-db-note");
+      var open = more.hidden;
+      more.hidden = !open;
+      note.classList.toggle("open", open);
+      dbInfo.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
   DC.$$(".home-ex-chip").forEach(function (btn) {
     btn.addEventListener("click", function () {
       goAddress(btn.getAttribute("data-addr"));
@@ -316,10 +335,10 @@
       footDate.textContent = "기준일 " + latest + " · 데이터 " + DC.num(DC.deals.length) + "건";
     }
 
-    var dbNote = DC.$("#home-db-note");
-    if (dbNote) {
-      dbNote.textContent = "실거래·가격검토 DB: " + (DC.meta.meta.period || "2022.01~2026.12") +
-        " (" + DC.num(DC.deals.length) + "건) · 시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)";
+    var dbText = DC.$("#home-db-text");
+    if (dbText) {
+      dbText.textContent = "실거래·가격검토 DB: " + (DC.meta.meta.period || "2022.01~2026.12") +
+        " (" + DC.num(DC.deals.length) + "건)";
     }
 
     var top6 = DC.deals.filter(function (d) {
@@ -330,19 +349,24 @@
       return DC.renderDealCard(d, { hideSummaryLink: false });
     }).join("");
 
+    function openFromCard(card) {
+      var pnu = card.getAttribute("data-pnu");
+      var dt = card.getAttribute("data-d");
+      var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
+      if (deal) DC.openDetailModal(deal);
+    }
     container.addEventListener("click", function (e) {
       var card = e.target.closest(".deal-card");
       if (!card) return;
       if (e.target.closest("a")) return;
-      var pnu = card.getAttribute("data-pnu");
-      var dt = card.getAttribute("data-d");
-      var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
-      if (!deal) return;
-      if (e.target.closest('[data-action="detail"]')) {
-        DC.openDetailModal(deal);
-      } else {
-        goAddress(deal.addr);
-      }
+      openFromCard(card);
+    });
+    container.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      var card = e.target.closest(".deal-card");
+      if (!card) return;
+      e.preventDefault();
+      openFromCard(card);
     });
 
     var latestYm = DC.deals.length ? DC.deals[0].ym : "";
@@ -352,10 +376,10 @@
     var seoulMed = DC.median(seoulYm.map(function (d) { return d.lppp; }));
     DC.$("#mkt-period").textContent = "최신 월(" + latestYm + ") 기준 · 실거래 DB " + DC.meta.meta.period;
     DC.$("#mkt-kpis").innerHTML =
-      '<div class="market-kpi"><span>' + latestYm + ' 수도권 거래</span><strong class="num">' + DC.num(ymDeals.length) + '건</strong></div>' +
-      '<div class="market-kpi"><span>' + latestYm + ' 총 거래금액</span><strong class="num">' + DC.fmtEokFull(totalSum) + '</strong></div>' +
-      '<div class="market-kpi"><span>' + latestYm + ' 서울 중위 평당가</span><strong class="num">' + DC.fmtPppShort(seoulMed) + '</strong></div>' +
-      '<div class="market-kpi"><span>전체 누적 DB (10억+)</span><strong class="num">' + DC.num(DC.deals.length) + '건</strong></div>';
+      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(ymDeals.length) + '건</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(totalSum) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 서울 중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(seoulMed) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">전체 누적 DB (10억+)</span><strong class="kpi-val num">' + DC.num(DC.deals.length) + '건</strong></div>';
   });
 })();
 </script>
