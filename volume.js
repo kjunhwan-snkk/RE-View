@@ -1150,19 +1150,23 @@
          ③ 동일 시군구 토지 실거래 5건 이상 중위
          ④ 동일 시군구 전체 거래(건물 포함) 대지 평당가 5건 이상 중위
          ⑤ 시·도 토지 실거래 8건 이상 중위
-         ⑥ 개별공시지가 평당가 × 2.0
+         ⑥ 개별공시지가 평당가 × 지역 배수(구 → 시·도 → 전국 기본값)
          ⑦ 자료 없음 → 종전 용도별 기본단가(연면적 × 단가)
+       · 지역 배수 = 구별 토지 실거래 평당가 ÷ 같은 필지 개별공시지가 평당가의 중위 (data/land_ppp.json > jigaFactor)
+       · ①~⑤ 지역 실거래 값과 ⑥ 공시지가×배수 값이 30% 이상 벌어지면 자동 재검토로 두 값의 기하평균을 적용하고,
+         화면·리포트에 `[괴리 30%↑ 자동 재검토]`와 두 값·사유를 함께 적는다.
        · 하한 = 개별공시지가 평가액 + 건축공사비 (어떤 경우에도 이보다 낮게 역전되지 않게)
        · 사용자가 예상 매각가를 직접 입력하면 그 값이 우선하고, 입력을 비우면 자동값으로 돌아온다.
      실거래 좌표는 국토부 공개자료에 필지 좌표가 없어 법정동 중심으로 제공되므로, 반경 검색은
      ‘법정동 중심까지의 거리’로 근사한다(표시 문구에도 근거를 그대로 적는다). */
   var SELL_PREMIUM = 1.10;      // 신축 프리미엄(공사비 대비)
-  var SELL_JIGA_FACTOR = 2.0;   // 실거래 표본이 전혀 없을 때 공시지가 → 시세 환산 배율
+  var SELL_JIGA_FACTOR = 2.1;   // 지역 배수를 못 쓸 때의 전국 기본 배수
+  var REVIEW_GAP = 0.30;        // 지역 실거래값 ↔ 공시지가×배수 괴리 자동 재검토 기준
   var LAND = null, LAND_P = null;   // data/land_ppp.json (지역 토지 평당가 지수)
 
   function loadLandIndex() {
     if (LAND_P) return LAND_P;
-    LAND_P = fetch("data/land_ppp.json", { cache: "force-cache" })
+    LAND_P = fetch("data/land_ppp.json", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (j) {
@@ -1273,6 +1277,23 @@
     return null;
   }
 
+  // 공시지가 → 시세 환산 배수 (구 → 시·도 → 전국 기본값)
+  function jigaFactor(sc) {
+    var jf = (LAND && LAND.jigaFactor) || null;
+    var dflt = (jf && jf.default) || SELL_JIGA_FACTOR;
+    if (!jf) return { f: dflt, scope: "all", n: 0, label: "전국 기본" };
+    var sg = sc && sc.sg;
+    if (sg && jf.sgg && jf.sgg[sg]) {
+      return { f: jf.sgg[sg][0], n: jf.sgg[sg][1], scope: "sgg",
+               label: ((LAND.sgg[sg] || [])[0] || "해당 구") + " 배수" + (jf.sgg[sg][1] ? " " + jf.sgg[sg][1] + "건" : "") };
+    }
+    var sido = sidoOf(S.addr, sc && sc.sgEntry);
+    if (sido && jf.sido && jf.sido[sido]) {
+      return { f: jf.sido[sido][0], n: jf.sido[sido][1], scope: "sido", label: sido + " 배수 " + jf.sido[sido][1] + "건" };
+    }
+    return { f: dflt, scope: "all", n: 0, label: "전국 기본" };
+  }
+
   // 자동 매각대금 계산 (S.M·S.params 필요). 만원 단위로 계산하고 억원으로 반올림해 돌려준다.
   function autoSaleParts() {
     var M = S.M, p = S.params;
@@ -1290,19 +1311,39 @@
       landValue: 0, buildValue: 0, floorLand: (S.jiga && S.la) ? (S.jiga * S.la / 1e4) : 0
     };
     var lv = landLevel();
-    if (lv && lv.ppp > 0 && landP > 0) {
+    var jf = jigaFactor(landScope());
+    out.jf = jf;
+    var rPpp = (lv && lv.ppp > 0) ? lv.ppp : 0;          // 지역 실거래 기반 평당가
+    var jPpp = jigaPpp > 0 ? jigaPpp * jf.f : 0;          // 공시지가 × 지역 배수
+    var usePpp = 0;
+    if (rPpp && jPpp) {
+      var gap = Math.abs(rPpp - jPpp) / Math.max(rPpp, jPpp);
+      if (gap >= REVIEW_GAP) {
+        // 재검토: 두 기준이 30% 이상 벌어지면 어느 한쪽도 신뢰하기 어려우므로
+        //       두 값의 기하평균(비율의 중간)으로 보정한다. 낮은 쪽에 가깝게 붙어 보수적이다.
+        var ratio = Math.max(rPpp, jPpp) / Math.min(rPpp, jPpp);
+        usePpp = Math.sqrt(rPpp * jPpp);
+        out.tier = "review";
+        out.review = { gap: gap, region: rPpp, jiga: jPpp, factor: jf.f, scope: jf.label, base: lv.tier, n: lv.n, ratio: ratio };
+        out.label = "지역 실거래 " + pppText(rPpp) + " · 공시지가×" + jf.f + " " + pppText(jPpp);
+        out.n = lv.n; out.radius = lv.radius || 0; out.dongs = lv.dongs || 0;
+      } else {
+        usePpp = rPpp;
+        out.tier = lv.tier; out.label = lv.label; out.n = lv.n; out.radius = lv.radius || 0; out.dongs = lv.dongs || 0;
+      }
+    } else if (rPpp) {
+      usePpp = rPpp;
       out.tier = lv.tier; out.label = lv.label; out.n = lv.n; out.radius = lv.radius || 0; out.dongs = lv.dongs || 0;
-      out.lppp = lv.ppp;
-      out.landValue = landP * lv.ppp;
+    } else if (jPpp) {
+      usePpp = jPpp;
+      out.tier = "jiga";
+      out.label = "공시지가 " + DC.fmtPpp(jigaPpp) + " × " + jf.f;
+    }
+    if (usePpp > 0 && landP > 0) {
+      out.lppp = usePpp;
+      out.landValue = landP * usePpp;
       out.buildValue = buildMan * SELL_PREMIUM;
       out.auto = Math.round((out.landValue + out.buildValue) / 1e4);   // 억원
-      out.mode = "region";
-    } else if (jigaPpp > 0 && landP > 0) {
-      out.tier = "jiga"; out.lppp = jigaPpp * SELL_JIGA_FACTOR;
-      out.label = "공시지가 " + DC.fmtPpp(jigaPpp) + " × " + SELL_JIGA_FACTOR;
-      out.landValue = landP * out.lppp;
-      out.buildValue = buildMan * SELL_PREMIUM;
-      out.auto = Math.round((out.landValue + out.buildValue) / 1e4);
       out.mode = "region";
     } else {
       out.areaP = pyeong(plannedFarArea(p));
@@ -1343,7 +1384,14 @@
     if (r.floorApplied) return "자동: 하한(공시지가+공사비) " + n0(r.floor) + "억 적용";
     var pm = r.premium.toFixed(2).replace(/0$/, "");
     if (r.mode === "region") {
-      var head = (r.tier === "jiga") ? "공시지가×" + SELL_JIGA_FACTOR + " " + pppText(r.lppp) : "토지 " + pppText(r.lppp) + "(" + r.label + ")";
+      var head;
+      if (r.tier === "review") {
+        head = "[괴리 30%↑ 자동 재검토] 지역 실거래 " + pppText(r.review.region) + " ↔ 공시지가×" + r.review.factor + " " + pppText(r.review.jiga) + " 기하평균 " + pppText(r.lppp);
+      } else if (r.tier === "jiga") {
+        head = "공시지가×" + (r.jf ? r.jf.f : SELL_JIGA_FACTOR) + " " + pppText(r.lppp) + (r.jf ? " (" + r.jf.label + ")" : "");
+      } else {
+        head = "토지 " + pppText(r.lppp) + "(" + r.label + ")";
+      }
       return "자동: " + head + " + 공사비 " + n0(Math.round(r.buildMan / 1e4)) + "억×" + pm;
     }
     return "자동: 연면적 " + n0(r.areaP) + "평 × " + n0(MAIN_USE[S.params.mainUse].sale) + "만/평";
@@ -1355,7 +1403,14 @@
     if (!r) return "";
     var pm = r.premium.toFixed(2).replace(/0$/, "");
     if (r.mode === "region") {
-      var src = (r.tier === "jiga") ? (r.label + " · 토지 실거래 없음") : (r.label + " · 최근 3년 중위");
+      var src;
+      if (r.tier === "review") {
+        src = "[괴리 30%↑ 자동 재검토] 지역 실거래 " + pppText(r.review.region) + "(" + r.review.base + " 근거)와 공시지가×지역배수 " + pppText(r.review.jiga) + "(" + r.review.scope + ")가 " + n0(r.review.gap * 100) + "% 벌어져 두 값의 기하평균 " + pppText(r.lppp) + " 적용";
+      } else if (r.tier === "jiga") {
+        src = "공시지가×" + (r.jf ? r.jf.f : SELL_JIGA_FACTOR) + " (" + (r.jf ? r.jf.label : "전국 기본") + ") · 토지 실거래 표본 없음";
+      } else {
+        src = r.label + " · 최근 3년 중위";
+      }
       return "대지 " + n1(r.landP) + "평 × " + pppText(r.lppp) + "(" + src + ") = " + eok(r.landValue) +
         " + 신축 건물 공사비 " + eok(r.buildMan) + " × " + pm + " = " + eok(r.buildValue) + " → " + n0(r.auto) + "억" +
         (r.floorApplied ? " (공시지가 평가액+공사비 하한 " + n0(r.floor) + "억보다 낮아 하한 적용)" : " (하한 " + n0(r.floor) + "억보다 높음)");
@@ -3452,7 +3507,10 @@
         var rr = autoSaleParts();
         basisEl.innerHTML = '<b>직접 입력</b> 중입니다. 입력을 지우면 자동값 ' + (rr ? eok(rr.sell * 1e4) : "-") + '으로 돌아갑니다.';
       } else {
-        basisEl.innerHTML = '<b>자동 산출 ' + eok(B.sell) + '</b> · ' + esc(sellDetailText());
+        var rv = S.sellInfo && S.sellInfo.review;
+        basisEl.innerHTML = '<b>자동 산출 ' + eok(B.sell) + '</b> · ' +
+          (rv ? '<span class="vs-gap-tag">괴리 ' + n0(rv.gap * 100) + '% 자동 재검토</span> ' : '') +
+          esc(sellDetailText());
       }
     }
   }
@@ -4221,7 +4279,7 @@
             '</tbody></table>' +
           '</div>' +
         '</div>' +
-        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. 예상 매각대금은 ' + (p.biz.sellAuto ? '지역 토지 실거래 중위 평당가 × 대지면적 + 신축 공사비 × ' + SELL_PREMIUM.toFixed(2).replace(/0$/, '') + '로 자동 산출했으며(하한: 공시지가 평가액+공사비), ' : '직접 입력한 값을 ') + '매입가와 함께 넣으면 사업이익·수익률이 계산됩니다.</p>' +
+        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. 예상 매각대금은 ' + (p.biz.sellAuto ? '지역 토지 실거래 중위 평당가 × 대지면적 + 신축 공사비 × ' + SELL_PREMIUM.toFixed(2).replace(/0$/, '') + '로 자동 산출했으며, 실거래 표본이 없는 지역은 개별공시지가 × 지역 배수(구 → 시·도 → 전국)를 씁니다(하한: 공시지가 평가액+공사비). 지역 실거래값과 공시지가×배수 값이 30% 이상 벌어지면 자동 재검토로 두 값의 평균을 적용하고 그 사실을 적었습니다. ' : '직접 입력한 값을 ') + '매입가와 함께 넣으면 사업이익·수익률이 계산됩니다.</p>' +
         rpPageFoot(5, total) + '</section>');
 
     /* ---- 6. 적용 기준 ---- */

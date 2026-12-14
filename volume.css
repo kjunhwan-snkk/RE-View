@@ -192,6 +192,7 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 .vs-sec-title { font-size: var(--fs-label); font-weight: 800; color: var(--brand-navy); margin: 13px 0 6px; display: flex; align-items: center; gap: 6px; }
 .vs-sec-title:first-child { margin-top: 0; }
 .vs-note { font-size: var(--fs-caption); color: var(--muted); line-height: 1.5; margin-top: 6px; }
+.vs-gap-tag { display: inline-block; font-size: var(--fs-caption); font-weight: 700; color: #8a4b00; background: #fdf1d8; border: 1px solid #eddcb0; border-radius: 4px; padding: 0 5px; margin-right: 2px; vertical-align: 1px; }
 
 .vs-zone { border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 8px 10px; margin-bottom: 6px; background: #fbfdfc; }
 .vs-zone b { font-size: var(--fs-label); font-weight: 700; color: var(--brand-navy); }

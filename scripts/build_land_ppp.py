@@ -11,6 +11,12 @@
   - 중위값: 표본 5건 이상이면 상·하위 10%를 절사한 중위값(이상치 완화)
   - 동 항목에는 원 표본값을 그대로 담아, 화면에서 반경 검색 시 인근 동 표본을 합산할 수 있게 한다.
 
+같이 계산하는 것: **지역 공시지가 배수**(jigaFactor)
+  - 배수 = 해당 필지 실거래 토지 평당가 ÷ (같은 필지 개별공시지가 평당가 × 시점보정)
+  - 표본은 data/jiga_cache.json(VWorld 개별공시지가 조회 결과)에 있는 필지로 한정한다.
+  - 구(시군구) 중위 → 표본 3~4건은 시·도 중위와 반반 보정 → 표본 2건 이하는 시·도 → 시·도도 없으면 전국.
+    규모검토의 공시지가 폴백은 이 순서로 배수를 적용한다.
+
 사용: python3 scripts/build_land_ppp.py
 """
 import datetime
@@ -21,6 +27,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 META_PATH = os.path.join(DATA_DIR, "meta.json")
+INDEX_PATH = os.path.join(DATA_DIR, "land_index.json")
+JIGA_PATH = os.path.join(DATA_DIR, "jiga_cache.json")
 OUT_PATH = os.path.join(DATA_DIR, "land_ppp.json")
 PY = 3.305785
 YEARS_BACK = 3
@@ -49,12 +57,123 @@ def trim_median(vals):
     return round(a[m] if len(a) % 2 else (a[m - 1] + a[m]) / 2)
 
 
+def trim_median_f(vals):
+    """trim_median 과 같은 규칙이되 반올림하지 않는다(배수 계산용)."""
+    a = sorted(v for v in vals if v and v > 0)
+    n = len(a)
+    if not n:
+        return 0
+    k = int(n * 0.1)
+    if n >= 5 and k >= 1:
+        a = a[k:n - k]
+    m = len(a) // 2
+    return a[m] if len(a) % 2 else (a[m - 1] + a[m]) / 2
+
+
 def ppp(rec):
     la = rec[8] or 0
     price = rec[7] or 0
     if la <= 0 or price <= 0:
         return 0
     return price / (la / PY)
+
+
+def cum_index():
+    """시·도 월별 지가변동률 → 2022-01=100 누적지수 (공시지가 기준일 → 거래월 시점보정)."""
+    d = load_json(INDEX_PATH, None) or {}
+    out = {}
+    for nm, months in (d.get("regions") or {}).items():
+        base, c = None, {}
+        for ym in sorted(months):
+            base = 100.0 if base is None else base * (1 + months[ym] / 100.0)
+            c[ym] = base
+        out[nm] = c
+    return out
+
+
+def build_jiga_factor(deals, dong_info, sgg_name, cut, latest):
+    """구별·시도별 공시지가 배수(실거래 평당가 ÷ 공시지가 평당가)를 계산한다."""
+    cache = load_json(JIGA_PATH, None) or {}
+    jiga = cache.get("pnu") or {}
+    if not jiga:
+        return None
+    cum = cum_index()
+    by_sgg, by_sido = {}, {}
+    for r in deals:
+        if (r[3] or "") < cut:
+            continue
+        if r[4] != "토지":
+            continue
+        info = dong_info.get(r[0])
+        pnu = str(r[1] or "")
+        years = jiga.get(pnu)
+        if not info or not years:
+            continue
+        v = ppp(r)
+        if not v:
+            continue
+        y = (r[3] or "")[:4]
+        if y not in years:
+            cand = [k for k in years if k <= y]
+            if not cand:
+                continue
+            y = max(cand)
+        jp = years[y] * PY / 10000.0                 # 만원/평
+        sido = sgg_name.get(info[1], ("", ""))[1]
+        c = cum.get(sido) or {}
+        m0, m1 = y + "01", (r[3] or "")[:7]
+        adj = (c[m1] / c[m0]) if (m0 in c and m1 in c and m1 >= m0) else 1.0
+        jp *= adj
+        if jp <= 0:
+            continue
+        ratio = v / jp
+        if not (0.8 <= ratio <= 12):                 # 개발기대·지분·특수관계 등 제외
+            continue
+        by_sgg.setdefault(info[1], {})[pnu] = ratio  # 같은 필지 반복거래는 1건으로
+
+    for sg, d in by_sgg.items():
+        sido = sgg_name.get(sg, ("", ""))[1]
+        by_sido.setdefault(sido, []).extend(d.values())
+
+    sgg_f, sido_f = {}, {}
+    for sg, d in by_sgg.items():
+        vals = list(d.values())
+        sgg_f[sg] = [len(vals), trim_median_f(vals)]
+    for nm, vals in by_sido.items():
+        if vals:
+            sido_f[nm] = [len(vals), trim_median_f(vals)]
+    allr = [v for vals in by_sido.values() for v in vals]
+    if not allr:
+        return None
+    dflt = trim_median_f(allr)
+
+    out_sgg, out_sido = {}, {}
+    for nm, (n, med) in sido_f.items():
+        out_sido[nm] = [round(med, 2), n]
+    for sg, (n, med) in sgg_f.items():
+        sido = sgg_name.get(sg, ("", ""))[1]
+        sd = sido_f.get(sido)
+        if n >= 5:
+            f = med
+        elif n >= 3 and sd:
+            f = med * 0.5 + sd[1] * 0.5            # 표본이 얇으면 시·도 중위와 반반 보정
+        elif sd:
+            f = sd[1]
+        else:
+            f = dflt
+        out_sgg[sg] = [round(f, 2), n]
+    return {
+        "meta": {
+            "src": "VWorld 개별공시지가(data/jiga_cache.json) × 국토부 상업·업무용 토지 실거래",
+            "unit": "배", "default": round(dflt, 2), "from": cut, "to": latest,
+            "rule": "토지 실거래 평당가 ÷ (동일 필지 개별공시지가 평당가 × 시점보정). 구 중위, 표본 3~4건은 시·도와 반반, 2건 이하는 시·도 → 전국",
+            "samples": sum(len(d) for d in by_sgg.values()),
+            "fields": {"sgg": "[배수, 표본수]", "sido": "[배수, 표본수]"},
+        },
+        "default": round(dflt, 2),
+        "sido": out_sido,
+        "sgg": out_sgg,
+    }
 
 
 def main():
@@ -143,6 +262,8 @@ def main():
     for nm, lv in land_by_sido.items():
         sido[nm] = [len(lv), trim_median(lv), len(all_by_sido.get(nm, [])), trim_median(all_by_sido.get(nm, []))]
 
+    jf = build_jiga_factor(deals, dong_info, sgg_name, cut, latest)
+
     out = {
         "meta": {
             "src": "국토교통부 상업·업무용 부동산 매매 실거래가(토지) · 대지면적 기준 평당가",
@@ -159,6 +280,7 @@ def main():
         "dongs": dongs,
         "sgg": sgg,
         "sido": sido,
+        "jigaFactor": jf,
     }
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
@@ -167,6 +289,8 @@ def main():
         "out": OUT_PATH, "bytes": size, "from": cut, "to": latest,
         "landSamples": sum(len(v) for v in land_by_dong.values()),
         "dongs": len(dongs), "sgg": len(sgg),
+        "jigaDefault": (jf or {}).get("default"), "jigaSgg": len((jf or {}).get("sgg", {})),
+        "jigaSamples": ((jf or {}).get("meta") or {}).get("samples"),
     }, ensure_ascii=False))
     return 0
 

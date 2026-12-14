@@ -39,6 +39,12 @@ PROBE = r"""
     S: S, MAIN_USE: MAIN_USE, landLevel: landLevel, autoSaleParts: autoSaleParts, trimMedian: trimMedian,
     sellBasisText: sellBasisText, sellDetailText: sellDetailText,
     setLand: function (j) { LAND = j; }, setM: function (m) { S.M = m; },
+    jigaFactor: jigaFactor, landScope: landScope,
+    jfFor: function (addr) {
+      S.addr = addr; S.pnu = ""; S.lat = 0; S.lng = 0;
+      var j = jigaFactor(landScope());
+      return JSON.stringify({ f: j.f, scope: j.scope, label: j.label });
+    },
     run: function (o) {
       S.pnu = o.pnu; S.addr = o.addr; S.la = o.la; S.jiga = o.jiga; S.lat = o.lat; S.lng = o.lng;
       S.params = { mainUse: o.use || "mixed", floors: 6, basement: 2, bcrLimit: 60, farLimit: 250, lowZone: 2, upperRatio: 82,
@@ -49,10 +55,12 @@ PROBE = r"""
       S.sellInfo = r;
       return JSON.stringify({
         tier: lv && lv.tier, label: lv && lv.label, sampleN: lv && lv.n,
-        ppp: lv ? Math.round(lv.ppp) : null,
+        ppp: lv ? Math.round(lv.ppp) : null, applied: Math.round(r.lppp || 0),
         landP: Math.round(r.landP * 10) / 10,
         landEok: Math.round(r.landValue / 1e4), buildEok: Math.round(r.buildMan / 1e4),
         auto: r.auto, floor: r.floor, floorApplied: r.floorApplied, sell: r.sell,
+        tier2: r.tier, jf: r.jf && { f: r.jf.f, scope: r.jf.scope, label: r.jf.label, n: r.jf.n },
+        review: r.review || null,
         basis: sellBasisText(), detail: sellDetailText()
       });
     }
@@ -66,6 +74,13 @@ ctx.eval(common_js)
 ctx.eval("var DC = window.DC;")
 ctx.eval(volume_js.replace('  window.addEventListener("DOMContentLoaded", init);', PROBE, 1))
 ctx.eval("window.__VS.setLand(" + land_json + ")")
+
+JG = {
+    "서울특별시 강남구 테스트동 1-1": "11680",
+    "서울특별시 성동구 테스트동 1-1": "11200",
+    "경기도 하남시 테스트동 1-1": "41450",
+    "부산광역시 부산진구 부전동 1-1": None,
+}
 
 CASES = [
     # 이름, PNU, 주소, 대지㎡, 공시지가(원/㎡), lat, lng, 지상연면적㎡, 지하연면적㎡
@@ -93,6 +108,32 @@ def main():
         if out["sell"] != max(out["auto"], out["floor"]):
             ok = False
             print("  !! 하한 규칙 위반")
+    # 공시지가 지역 배수: 구 → 시·도 → 전국 순 적용
+    for addr, sg in JG.items():
+        got = json.loads(ctx.eval("window.__VS.jfFor(%s)" % json.dumps(addr, ensure_ascii=False)))
+        if sg:
+            want = json.load(open(os.path.join(HERE, "data", "land_ppp.json"), encoding="utf-8"))["jigaFactor"]["sgg"][sg][0]
+            okf = abs(got["f"] - want) < 0.001 and got["scope"] == "sgg"
+        else:
+            want = json.load(open(os.path.join(HERE, "data", "land_ppp.json"), encoding="utf-8"))["jigaFactor"]["default"]
+            okf = got["scope"] in ("all", "sido")
+        print("  배수 %-28s → %s배 (%s) 기대 %s ⇒ %s" % (addr, got["f"], got["label"], want, "OK" if okf else "FAIL"))
+        if not okf:
+            ok = False
+
+    # 괴리 30%↑ 자동 재검토: 중간값 / 3배 이상은 공시지가 기준
+    for name, jiga in (("괴리 재검토(기하평균)", 7400000), ("괴리 재검토(큰 괴리)", 1500000)):
+        out = json.loads(ctx.eval(
+            "window.__VS.run(%s)" % json.dumps({"pnu": "", "addr": "서울특별시 강남구 테스트동 1-1", "la": 500.0, "jiga": jiga,
+                                                "lat": 0, "lng": 0, "farArea": 1500, "bTotal": 400}, ensure_ascii=False)))
+        rv = out.get("review") or {}
+        want = (rv.get("region", 0) * rv.get("jiga", 0)) ** 0.5
+        print("[%s] 재검토=%s gap=%.2f 지역 %s ↔ 공시지가 %s → 적용 %s만/평(기하 %.0f)" % (
+            name, bool(rv), rv.get("gap") or 0, out["ppp"], round(rv.get("jiga") or 0), out["applied"], want))
+        if not rv or abs(out["applied"] - want) > max(2, want * 0.01):
+            ok = False
+            print("  !! 재검토 규칙 불일치")
+
     # 신사동 표본의 절사 중위값이 파이썬 규칙과 같은지
     med = ctx.eval("window.__VS.trimMedian([5354,12907,15579,16545,21649,24269,25586,26397,28459,28459])")
     print("신사동 절사 중위: %s만/평" % med)
