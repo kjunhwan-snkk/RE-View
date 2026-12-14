@@ -1142,32 +1142,237 @@
     var low = clamp(p.lowZone, 1, Math.max(1, p.floors));
     return low * foot + Math.max(0, p.floors - low) * foot * p.upperRatio / 100;
   }
-  // 용도 기준 자동 매각대금: 연면적(지상) × 용도별 평당 매각단가
-  // 하한: 공시지가 평가액 + 건축공사비 (신축 후 최소 회수선) — 매각대금이 대지가치보다 낮게 나오는 것을 막는다
-  function saleFloor(p, u) {
-    var areaP = pyeong(plannedFarArea(p));
-    var land = (S.jiga && S.la) ? (S.jiga * S.la / 1e8) : 0;      // 억원
-    var build = (areaP * (u.cost || 0)) / 10000;                  // 억원 (만원/평 × 평)
-    return Math.round(land + build);
+  /* ---------------- 예상 매각대금 자동 산식 (지역 실거래 반영 · 2026-12-15 개정) -------------
+     예상 매각대금(자동) = 대지면적(평) × 지역 토지 평당가 + 건축공사비 × 신축 프리미엄(1.10)
+       · 지역 토지 평당가 결정 순서
+         ① 동일 법정동 토지 실거래(최근 3년) 3건 이상 → 절사 중위
+         ② 반경 500m(3건)·1km(5건)·1.5km(7건) 안 법정동 토지 표본 합산 중위 (대상 동 표본은 거리와 무관하게 포함)
+         ③ 동일 시군구 토지 실거래 5건 이상 중위
+         ④ 동일 시군구 전체 거래(건물 포함) 대지 평당가 5건 이상 중위
+         ⑤ 시·도 토지 실거래 8건 이상 중위
+         ⑥ 개별공시지가 평당가 × 2.0
+         ⑦ 자료 없음 → 종전 용도별 기본단가(연면적 × 단가)
+       · 하한 = 개별공시지가 평가액 + 건축공사비 (어떤 경우에도 이보다 낮게 역전되지 않게)
+       · 사용자가 예상 매각가를 직접 입력하면 그 값이 우선하고, 입력을 비우면 자동값으로 돌아온다.
+     실거래 좌표는 국토부 공개자료에 필지 좌표가 없어 법정동 중심으로 제공되므로, 반경 검색은
+     ‘법정동 중심까지의 거리’로 근사한다(표시 문구에도 근거를 그대로 적는다). */
+  var SELL_PREMIUM = 1.10;      // 신축 프리미엄(공사비 대비)
+  var SELL_JIGA_FACTOR = 2.0;   // 실거래 표본이 전혀 없을 때 공시지가 → 시세 환산 배율
+  var LAND = null, LAND_P = null;   // data/land_ppp.json (지역 토지 평당가 지수)
+
+  function loadLandIndex() {
+    if (LAND_P) return LAND_P;
+    LAND_P = fetch("data/land_ppp.json", { cache: "force-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (j) {
+        LAND = j;
+        // 지수가 늦게 도착하면 자동 매각대금을 다시 계산해 화면에 반영한다
+        if (j && S.ready && S.M && S.params && S.params.biz && S.params.biz.sellAuto) {
+          renderBiz(); syncBizInputs();
+        }
+        return j;
+      });
+    return LAND_P;
   }
-  function sellBasisText() {
-    var b = S.sellBasis;
-    if (!b) return "용도 기준 자동";
-    if (b.mode === "floor") {
-      return "자동: 공시지가+건축비 하한 적용 (" + b.floor + "억)";
+
+  // 표본 5건 이상이면 상·하위 10%를 절사한 중위값 (scripts/build_land_ppp.py 와 같은 규칙)
+  function trimMedian(vals) {
+    var a = (vals || []).filter(function (v) { return v > 0; }).sort(function (x, y) { return x - y; });
+    var n = a.length;
+    if (!n) return 0;
+    var k = Math.floor(n * 0.1);
+    if (n >= 5 && k >= 1) a = a.slice(k, n - k);
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  function sidoOf(addr, sgEntry) {
+    if (sgEntry && sgEntry[1]) return sgEntry[1];
+    var a = String(addr || "");
+    if (/서울/.test(a)) return "서울";
+    if (/인천/.test(a)) return "인천";
+    if (/경기/.test(a)) return "경기";
+    return "";
+  }
+
+  // 대상지의 법정동·시군구를 지수에서 찾는다 (PNU 우선, 없으면 주소 문자열)
+  function landScope() {
+    var out = { dong: "", dongEntry: null, sg: "", sgEntry: null };
+    if (!LAND) return out;
+    var addr = String(S.addr || "");
+    var code = (S.pnu && String(S.pnu).length >= 10) ? String(S.pnu).slice(0, 10) : "";
+    if (code && LAND.dongs[code]) {
+      out.dong = code; out.dongEntry = LAND.dongs[code];
+    } else {
+      // 주소에 동명이 있으면 그 동으로 (같은 시군구 우선)
+      var keys = Object.keys(LAND.dongs);
+      for (var i = 0; i < keys.length && !out.dongEntry; i++) {
+        var e = LAND.dongs[keys[i]];
+        var sgN = (LAND.sgg[e[1]] || [])[0] || "";
+        if (e[0] && addr.indexOf(e[0]) >= 0 && (!sgN || addr.indexOf(sgN) >= 0)) {
+          out.dong = keys[i]; out.dongEntry = e;
+        }
+      }
     }
-    return "자동: 연면적 " + b.areaP + "평 × " + n0(b.unit) + "만/평";
+    if (out.dongEntry) out.sg = out.dongEntry[1];
+    else if (code.length >= 5 && LAND.sgg[code.slice(0, 5)]) out.sg = code.slice(0, 5);
+    if (!out.sg || !LAND.sgg[out.sg]) {
+      // 시군구명으로 보정
+      var sk = Object.keys(LAND.sgg);
+      for (var j = 0; j < sk.length && !LAND.sgg[out.sg]; j++) {
+        if (LAND.sgg[sk[j]][0] && addr.indexOf(LAND.sgg[sk[j]][0]) >= 0) out.sg = sk[j];
+      }
+    }
+    out.sgEntry = (out.sg && LAND.sgg[out.sg]) || null;
+    return out;
   }
+
+  // 지역 토지 평당가(만원/평)와 그 근거
+  function landLevel() {
+    if (!LAND) return null;
+    var sc = landScope(), d = sc.dongEntry;
+    // ① 동일 법정동 토지 3건 이상
+    if (d && d[4] && d[4].length >= 3) {
+      return { ppp: trimMedian(d[4]), tier: "dong", n: d[4].length, label: d[0] + " 토지 " + d[4].length + "건" };
+    }
+    // ② 반경 확장 (대상 동 표본은 거리와 무관하게 포함)
+    if (S.lat && S.lng) {
+      var ladder = [[500, 3], [1000, 5], [1500, 7]];
+      for (var i = 0; i < ladder.length; i++) {
+        var R = ladder[i][0], need = ladder[i][1];
+        var pool = (d && d[4]) ? d[4].slice() : [], cnt = pool.length ? 1 : 0;
+        Object.keys(LAND.dongs).forEach(function (k) {
+          if (k === sc.dong) return;
+          var e = LAND.dongs[k];
+          if (!e[4] || !e[4].length) return;
+          if (DC.haversine(S.lat, S.lng, e[2], e[3]) <= R) { pool = pool.concat(e[4]); cnt++; }
+        });
+        if (pool.length >= need) {
+          return {
+            ppp: trimMedian(pool), tier: "radius", n: pool.length, radius: R, dongs: cnt,
+            label: "반경 " + (R < 1000 ? R + "m" : (R / 1000) + "km") + " 내 법정동 " + cnt + "곳 토지 " + pool.length + "건"
+          };
+        }
+      }
+    }
+    // ③ 시군구 토지
+    if (sc.sgEntry && sc.sgEntry[2] >= 5) {
+      return { ppp: sc.sgEntry[3], tier: "sgg", n: sc.sgEntry[2], label: sc.sgEntry[0] + " 토지 " + sc.sgEntry[2] + "건" };
+    }
+    // ④ 시군구 전체 거래(건물 포함) 대지 평당가
+    if (sc.sgEntry && sc.sgEntry[4] >= 5) {
+      return { ppp: sc.sgEntry[5], tier: "sggAll", n: sc.sgEntry[4], label: sc.sgEntry[0] + " 전체 거래 " + sc.sgEntry[4] + "건" };
+    }
+    // ⑤ 시·도 토지
+    var sido = sidoOf(S.addr, sc.sgEntry);
+    var sd = (sido && LAND.sido[sido]) || null;
+    if (sd && sd[0] >= 8) {
+      return { ppp: sd[1], tier: "sido", n: sd[0], label: sido + " 토지 " + sd[0] + "건" };
+    }
+    return null;
+  }
+
+  // 자동 매각대금 계산 (S.M·S.params 필요). 만원 단위로 계산하고 억원으로 반올림해 돌려준다.
+  function autoSaleParts() {
+    var M = S.M, p = S.params;
+    if (!M || !p || !p.biz) return null;
+    var prof = MAIN_USE[p.mainUse] || MAIN_USE.mixed;
+    var groundP = pyeong(M.farArea || 0);
+    var underP = pyeong(M.bTotal || 0) * 0.85;    // 지하 굴착 환산(층고 4m 기준 근사) — 사업수지 공사비와 같은 기준
+    var totalP = groundP + underP;
+    var buildMan = totalP * (p.biz.unit || 0);    // 만원
+    var landP = pyeong(M.A || S.la || 0);         // 평
+    var jigaPpp = (S.jiga && S.la) ? (S.jiga * PY / 10000) : 0;   // 만원/평
+    var out = {
+      groundP: groundP, underP: underP, totalP: totalP, buildMan: buildMan, landP: landP,
+      jigaPpp: jigaPpp, premium: SELL_PREMIUM, tier: "", label: "", n: 0, radius: 0, dongs: 0,
+      landValue: 0, buildValue: 0, floorLand: (S.jiga && S.la) ? (S.jiga * S.la / 1e4) : 0
+    };
+    var lv = landLevel();
+    if (lv && lv.ppp > 0 && landP > 0) {
+      out.tier = lv.tier; out.label = lv.label; out.n = lv.n; out.radius = lv.radius || 0; out.dongs = lv.dongs || 0;
+      out.lppp = lv.ppp;
+      out.landValue = landP * lv.ppp;
+      out.buildValue = buildMan * SELL_PREMIUM;
+      out.auto = Math.round((out.landValue + out.buildValue) / 1e4);   // 억원
+      out.mode = "region";
+    } else if (jigaPpp > 0 && landP > 0) {
+      out.tier = "jiga"; out.lppp = jigaPpp * SELL_JIGA_FACTOR;
+      out.label = "공시지가 " + DC.fmtPpp(jigaPpp) + " × " + SELL_JIGA_FACTOR;
+      out.landValue = landP * out.lppp;
+      out.buildValue = buildMan * SELL_PREMIUM;
+      out.auto = Math.round((out.landValue + out.buildValue) / 1e4);
+      out.mode = "region";
+    } else {
+      out.areaP = pyeong(plannedFarArea(p));
+      out.byUse = Math.round(out.areaP * prof.sale / 1e4);
+      out.auto = out.byUse;
+      out.mode = "use";
+      out.tier = "use";
+      out.label = "용도별 기본단가";
+    }
+    out.floor = Math.round((out.floorLand + buildMan) / 1e4);
+    out.floorApplied = out.floor > out.auto;
+    out.sell = out.floorApplied ? out.floor : out.auto;
+    return out;
+  }
+
+  // 자동값을 S.params.biz.sell 에 반영 (직접 입력 중이면 손대지 않는다)
+  function refreshAutoSale() {
+    if (!S.M || !S.params || !S.params.biz || !S.params.biz.sellAuto) return S.sellInfo || null;
+    var r = autoSaleParts();
+    if (!r) return null;
+    S.sellInfo = r;
+    S.params.biz.sell = r.sell;
+    return r;
+  }
+
+  // 평당가 표기 — 억 단위는 소수 둘째 자리까지 (자동 산식 근거용)
+  function pppText(v) {
+    if (!v || isNaN(v) || v <= 0) return "-";
+    if (v >= 10000) return (v / 10000).toFixed(2) + "억/평";
+    return n0(v) + "만/평";
+  }
+
+  function sellBasisText() {
+    var r = S.sellInfo;
+    var auto = !(S.params && S.params.biz && !S.params.biz.sellAuto);
+    if (!auto) return "직접 입력";
+    if (!r) return "자동 산출 중";
+    if (r.floorApplied) return "자동: 하한(공시지가+공사비) " + n0(r.floor) + "억 적용";
+    var pm = r.premium.toFixed(2).replace(/0$/, "");
+    if (r.mode === "region") {
+      var head = (r.tier === "jiga") ? "공시지가×" + SELL_JIGA_FACTOR + " " + pppText(r.lppp) : "토지 " + pppText(r.lppp) + "(" + r.label + ")";
+      return "자동: " + head + " + 공사비 " + n0(Math.round(r.buildMan / 1e4)) + "억×" + pm;
+    }
+    return "자동: 연면적 " + n0(r.areaP) + "평 × " + n0(MAIN_USE[S.params.mainUse].sale) + "만/평";
+  }
+
+  // 리포트·안내문에 쓰는 상세 산출 근거
+  function sellDetailText() {
+    var r = S.sellInfo;
+    if (!r) return "";
+    var pm = r.premium.toFixed(2).replace(/0$/, "");
+    if (r.mode === "region") {
+      var src = (r.tier === "jiga") ? (r.label + " · 토지 실거래 없음") : (r.label + " · 최근 3년 중위");
+      return "대지 " + n1(r.landP) + "평 × " + pppText(r.lppp) + "(" + src + ") = " + eok(r.landValue) +
+        " + 신축 건물 공사비 " + eok(r.buildMan) + " × " + pm + " = " + eok(r.buildValue) + " → " + n0(r.auto) + "억" +
+        (r.floorApplied ? " (공시지가 평가액+공사비 하한 " + n0(r.floor) + "억보다 낮아 하한 적용)" : " (하한 " + n0(r.floor) + "억보다 높음)");
+    }
+    if (r.floorApplied) return "공시지가 평가액 + 건축공사비 하한 " + n0(r.floor) + "억을 적용했습니다.";
+    return "지역 실거래 표본이 없어 종전 방식(연면적 " + n0(r.areaP) + "평 × 용도별 단가)으로 산출했습니다.";
+  }
+
   function saleFromProfile(u, p) {
+    // 초기값(필지 로딩 직후) — S.M 이 아직 없으면 종전 방식으로 임시 산출하고, renderAll에서 자동값으로 대체된다
+    if (S.M) { var r = refreshAutoSale(); if (r) return r.sell; }
     var areaP = pyeong(plannedFarArea(p));
     var byUse = Math.round(areaP * u.sale / 10000);
-    var floor = saleFloor(p, u);
-    if (floor > byUse) {
-      S.sellBasis = { mode: "floor", byUse: byUse, floor: floor, areaP: Math.round(areaP), unit: u.sale, cost: u.cost };
-      return floor;
-    }
-    S.sellBasis = { mode: "use", byUse: byUse, floor: floor, areaP: Math.round(areaP), unit: u.sale, cost: u.cost };
-    return byUse;
+    var land = (S.jiga && S.la) ? (S.jiga * S.la / 1e8) : 0;
+    var floor = Math.round(land + (areaP * (u.cost || 0)) / 10000);
+    S.sellInfo = { mode: "use", tier: "use", label: "용도별 기본단가", areaP: areaP, auto: byUse, floor: floor, floorApplied: floor > byUse, sell: Math.max(byUse, floor), landP: pyeong(S.la || 0), lppp: 0, buildMan: areaP * (u.cost || 0), landValue: 0, buildValue: 0, premium: SELL_PREMIUM, n: 0, floorLand: land * 1e4, groundP: areaP, underP: 0, totalP: areaP, jigaPpp: 0 };
+    return S.sellInfo.sell;
   }
   function fitFloors(p) {
     var A = S.la || 0;
@@ -1763,7 +1968,15 @@
     var u = $("#biz-unit");
     if (u && document.activeElement !== u) u.value = b.unit;
     var s = $("#biz-sell");
-    if (s && document.activeElement !== s) s.value = (b.sell || "");
+    if (s && document.activeElement !== s) {
+      if (b.sellAuto) {
+        s.value = (b.sell || "");
+        s.placeholder = "자동";
+      } else {
+        var r = autoSaleParts();
+        s.placeholder = r ? "자동 " + n0(r.sell) : "자동";
+      }
+    }
   }
 
   function renderLand() {
@@ -3159,6 +3372,7 @@
   function bizCalc() {
     var M = S.M, p = S.params.biz;
     if (!M) return null;
+    refreshAutoSale();   // 매각가 자동 모드면 바뀐 규모·단가·지역 기준을 먼저 반영
     var groundP = pyeong(M.farArea);
     var underP = pyeong(M.bTotal) * 0.85;   // 지하 굴착 환산(층고 4m 기준 근사)
     var totalP = groundP + underP;
@@ -3229,7 +3443,18 @@
       '<div class="vs-def"><dt>자기자본 수익률</dt><dd>' + (B.roe == null ? (B.hasBuy ? "—" : "매입가 입력 필요") : n1(B.roe) + "%") + '</dd></div>';
 
     $("#vs-biz-note").textContent = "공사비 산정 " + n0(B.totalP) + "평 (지상 " + n0(B.groundP) + "평 " + n0(M.farArea) +
-      "㎡ / 지하 굴착 환산 " + n0(B.underP) + "평). 매입가·매각가는 억원 단위 입력이며, 부가세·소득·법인세는 반영하지 않았습니다.";
+      "㎡ / 지하 굴착 환산 " + n0(B.underP) + "평). 매입가·매각가는 억원 단위 입력이며, 부가세·소득·법인세는 반영하지 않았습니다." +
+      " 예상 매각대금은 지역 실거래로 자동 산출하고, 입력을 비우면 자동값으로 돌아갑니다.";
+
+    var basisEl = $("#biz-sell-basis");
+    if (basisEl) {
+      if (!S.params.biz.sellAuto) {
+        var rr = autoSaleParts();
+        basisEl.innerHTML = '<b>직접 입력</b> 중입니다. 입력을 지우면 자동값 ' + (rr ? eok(rr.sell * 1e4) : "-") + '으로 돌아갑니다.';
+      } else {
+        basisEl.innerHTML = '<b>자동 산출 ' + eok(B.sell) + '</b> · ' + esc(sellDetailText());
+      }
+    }
   }
 
   function bindBiz() {
@@ -3238,8 +3463,9 @@
       var el = $("#biz-" + k);
       if (!el) return;
       el.addEventListener("input", function () {
+        var raw = String(el.value || "").trim();
         S.params.biz[k] = parseFloat(el.value) || 0;
-        if (k === "sell") S.params.biz.sellAuto = false;
+        if (k === "sell") S.params.biz.sellAuto = raw === "";   // 비우면 자동 산출로 복귀
         renderBiz();
       });
     });
@@ -3987,11 +4213,12 @@
               '<tr><th>공사 예비비</th><td>' + p.biz.reserve + '%</td></tr>' +
               '<tr><th>대출</th><td>' + eok(B.loan) + ' · 금리 ' + p.biz.rate + '% · ' + (p.biz.months / 12).toFixed(1) + '년</td></tr>' +
               '<tr><th>매각 비용</th><td>' + p.biz.sellCost + '%</td></tr>' +
+              '<tr><th>예상 매각대금</th><td>' + (p.biz.sellAuto ? esc(sellDetailText()) : '직접 입력 ' + eok(B.sell)) + '</td></tr>' +
               '<tr><th>수익률</th><td>총투자 ' + (B.roi == null ? "미산정" : n1(B.roi) + "%") + ' · 자기자본 ' + (B.roe == null ? "미산정" : n1(B.roe) + "%") + '</td></tr>' +
             '</tbody></table>' +
           '</div>' +
         '</div>' +
-        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. 매입가와 매각가를 입력하면 사업이익·수익률이 함께 계산됩니다.</p>' +
+        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. 예상 매각대금은 ' + (p.biz.sellAuto ? '지역 토지 실거래 중위 평당가 × 대지면적 + 신축 공사비 × ' + SELL_PREMIUM.toFixed(2).replace(/0$/, '') + '로 자동 산출했으며(하한: 공시지가 평가액+공사비), ' : '직접 입력한 값을 ') + '매입가와 함께 넣으면 사업이익·수익률이 계산됩니다.</p>' +
         rpPageFoot(5, total) + '</section>');
 
     /* ---- 6. 적용 기준 ---- */
@@ -4011,6 +4238,7 @@
           '<tr><th>높이 제한</th><td>' + (M.daylight && M.daylight.applies ? '일조권 사선제한 적용 · 필요 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm <em class="rp-em">확보 ' + n1(M.daylightGap == null ? 0 : M.daylightGap) + 'm</em>' : '용도지역 높이 제한 없음 · 가로구역별 최고높이 별도 확인') + '</td></tr>' +
           '<tr><th>일조권</th><td>건축법 제61조 (정북방향 이격거리 9m 이하 구간의 높이 제한)</td></tr>' +
           '<tr><th>주차 기준</th><td>서울특별시 주차장 설치 및 관리 조례 별표 2 · 건축법 시행령 제27조</td></tr>' +
+          '<tr><th>예상 매각대금 산출</th><td>' + (p.biz.sellAuto ? '대지면적(평) × 지역 토지 실거래 중위 평당가 + 건축공사비 × ' + SELL_PREMIUM.toFixed(2).replace(/0$/, '') + ' <em class="rp-em">' + esc(sellDetailText()) + '</em>' : '직접 입력 · 자동 산식을 쓰지 않았습니다') + '</td></tr>' +
         '</tbody></table>' +
         '<h3 class="rp-h3">용도지역별 상한 비교</h3>' +
         '<table class="rp-tbl"><thead><tr><th>용도지역</th><th>편입 면적(㎡ · 평)</th><th>법정 상한 (건폐/용적)</th><th>이번 적용 (건폐/용적)</th></tr></thead><tbody>' + zoneCmp + '</tbody></table>' +
@@ -4027,6 +4255,7 @@
             '<h3 class="rp-h3">검토 전제</h3>' +
             '<ul class="rp-dots">' +
               '<li>대지면적은 공부상 면적(' + n0(S.la) + '㎡)을 기준으로 하며, 지적도 형상과의 차이는 반영하지 않았습니다.</li>' +
+              '<li>예상 매각대금의 지역 토지 평당가는 국토교통부 상업·업무용 토지 실거래(최근 3년) 중위값이고, 실거래 좌표는 법정동 단위로만 공개되어 반경은 법정동 중심까지의 거리로 근사했습니다.</li>' +
               '<li>용도지역별 면적 배분은 VWorld 도형과 필지 경계의 교차 면적입니다.</li>' +
               '<li>건폐율·용적률은 대표 용도지역 면적 가중평균이며, 지구단위계획·정비구역 기준은 별도 확인이 필요합니다.</li>' +
               '<li>높이는 1층 ' + n1(p.f1Height) + 'm·기준층 ' + n1(p.floorHeight) + 'm 가정이며, 옥탑·설비층은 제외했습니다.</li>' +
@@ -5472,6 +5701,7 @@
     DC.renderNav("volume");
     S.params = null;
     bindStatic();
+    loadLandIndex();       // 지역 토지 평당가 지수(예상 매각대금 자동 산식용) 미리 내려받기
     renderKpis();          // 주소 입력 전: KPI 대신 안내 카드, 상단 저장/출력 버튼 숨김
 
     var q = new URLSearchParams(location.search);

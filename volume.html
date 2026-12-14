@@ -191,8 +191,9 @@
               <div class="vs-row" style="margin-bottom:8px">
                 <div class="vs-field"><label>토지·건물 매입가 <span class="unit">억원</span></label><input type="number" id="biz-buy" step="1" min="0" placeholder="0" /></div>
                 <div class="vs-field"><label>건축공사비 <span class="unit">만원/평</span></label><input type="number" id="biz-unit" step="50" min="0" value="1200" /></div>
-                <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="0" /></div>
+                <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="자동" /></div>
               </div>
+              <p class="vs-note" id="biz-sell-basis" style="margin:-2px 0 8px"></p>
               <div class="vs-row" style="margin-bottom:8px">
                 <div class="vs-field"><label>대출금액 <span class="unit">억원</span></label><input type="number" id="biz-loan" step="1" min="0" value="0" /></div>
                 <div class="vs-field"><label>대출금리 <span class="unit">%</span></label><input type="number" id="biz-rate" step="0.1" min="0" value="5.0" /></div>
@@ -248,8 +249,8 @@
   <button type="button" data-act="brief">브리핑</button>
 </nav>
 
-<script src="common.js?v=202612142030"></script>
+<script src="common.js?v=202612150800"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="volume.js?v=202612142030"></script>
+<script src="volume.js?v=202612150800"></script>
 </body>
 </html>

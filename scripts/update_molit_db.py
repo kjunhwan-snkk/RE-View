@@ -555,6 +555,18 @@ def main():
             print("HISTORY_WARN:", e, file=sys.stderr)
 
     resolved_now = bool(resolve_stats and resolve_stats.get("resolved"))
+
+    # 규모검토 예상 매각대금 자동 산식이 쓰는 지역 토지 평당가 지수(data/land_ppp.json) 갱신
+    try:
+        import subprocess
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_land_ppp.py")],
+                           capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            print("LANDPPP_WARN:", (r.stderr or "").strip()[:400], file=sys.stderr)
+        else:
+            print("LANDPPP:", (r.stdout or "").strip()[:400])
+    except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
+        print("LANDPPP_WARN:", e, file=sys.stderr)
     if added or args.export_excel or args.export_only or resolved_now:
         try:
             import openpyxl
