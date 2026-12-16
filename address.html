@@ -11,7 +11,7 @@
 <title>가격검토 · 알이뷰 REview</title>
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
-<meta property="og:description" content="대상지 실거래 내역, 반경 500m 비교 및 비준가격 산출" />
+<meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
 <link rel="stylesheet" href="styles.css?v=202612140030" />
 <style>
   html, body { height: 100%; overflow: hidden; }
@@ -39,6 +39,32 @@
     background: rgba(255,255,255,.94); border: 1px solid var(--line);
     padding: 5px 11px; border-radius: var(--radius-btn); font-size: var(--fs-label); font-weight: 600; color: var(--fc-label);
     box-shadow: var(--shadow-sm);
+  }
+  .dc-rad-lbl {
+    background: rgba(255,255,255,.94); border: 1.5px solid #006839; color: #0b4d31;
+    font-size: 10.5px; font-weight: 800; line-height: 1.25; padding: 1px 6px; border-radius: 999px;
+    box-shadow: 0 1px 3px rgba(17,43,35,.18); white-space: nowrap; pointer-events: none;
+  }
+  .dc-rad-lbl.dc-rad-750 { border-color: #7a8f85; color: #4f6359; }
+  /* 필지 추가 모드(지도 클릭 선택) 안내 배너 */
+  .ad-pick-banner {
+    position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 38;
+    display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 28px);
+    background: #112b23; color: #fff; border-radius: var(--radius-btn);
+    padding: 8px 9px 8px 13px; box-shadow: var(--shadow);
+    font-size: var(--fs-label); font-weight: 700; line-height: 1.4;
+  }
+  .ad-pick-banner[hidden] { display: none; }
+  .ad-pick-banner .ad-pick-dot {
+    flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: #6fe3a8;
+    box-shadow: 0 0 0 4px rgba(111,227,168,.22); animation: adPickPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes adPickPulse { 50% { opacity: .35; } }
+  .ad-pick-banner .ad-pick-txt { flex: 1; min-width: 0; }
+  .ad-pick-banner button {
+    flex-shrink: 0; height: 28px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff;
+    font-size: var(--fs-caption); font-weight: 700; cursor: pointer;
   }
 
   .ad-panel {
@@ -208,8 +234,11 @@
 
   /* ===== 대상 필지 (다필지 합산) ===== */
   .ad-parcel-box { background: #f7fbf9; border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 9px 10px; }
-  .ad-parcel-addbox { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); display: flex; gap: 6px; align-items: flex-start; }
+  .ad-parcel-addbox { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
   .ad-parcel-addbox[hidden] { display: none; }
+  .ad-parcel-addrow { display: flex; gap: 6px; align-items: flex-start; }
+  .ad-parcel-addhint { margin-top: 5px; font-size: var(--fs-caption); color: var(--muted); font-weight: 600; line-height: 1.45; }
+  .ad-parcel-addhint b { color: var(--brand-blue); font-weight: 800; }
   .ad-parcel-addbox .dc-search-wrap { flex: 1; min-width: 0; }
   .ad-parcel-addbox input[type=text] {
     width: 100%; height: 34px; padding: 0 9px; border-radius: var(--radius-btn);
@@ -248,12 +277,13 @@
   }
   .ad-parcel-note { font-size: var(--fs-caption); color: var(--muted); margin-top: 5px; line-height: 1.5; }
   @media (max-width: 430px) {
-    .ad-parcel-addbox { flex-direction: column; }
+    .ad-parcel-addrow { flex-direction: column; }
     .ad-parcel-addact { width: 100%; }
     .ad-parcel-addact .dc-btn { flex: 1; }
   }
   @media (max-width: 900px) {
     .ad-map-hint { display: none !important; }
+    .ad-pick-banner { top: 58px; bottom: auto; left: 10px; right: 10px; transform: none; width: auto; max-width: none; }
     .ad-map-wrap { height: 38vh; min-height: 250px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
     .ad-search-box { top: 10px; left: 10px; width: calc(100% - 96px); }
@@ -332,6 +362,11 @@
       <button type="button" class="dc-map-tool-btn on" id="btn-rad">반경 원</button>
       <button type="button" class="dc-map-tool-btn" id="btn-unit">총액</button>
     </div>
+    <div class="ad-pick-banner" id="ad-pick-banner" role="status" hidden>
+      <span class="ad-pick-dot" aria-hidden="true"></span>
+      <span class="ad-pick-txt" id="ad-pick-banner-txt">지도를 클릭해 추가할 필지를 선택하세요</span>
+      <button type="button" id="ad-pick-banner-cancel">취소</button>
+    </div>
     <button type="button" class="dc-map-layer-btn" id="btn-layer">위성지도</button>
     <button type="button" class="ad-map-collapse" id="btn-map-collapse" aria-expanded="true">지도 접기</button>
   </section>
@@ -378,6 +413,7 @@
     nearbyAll: [],
     radiusM: 500,
     dcRadiusM: 500,
+    dcRadiusOptions: [250, 500, 750],   // 사례비교 반경 선택지(m)
     dcYears: 3,
     selectedPicks: {},
     dcCalculated: false,
@@ -388,7 +424,8 @@
     parcels: [],          // 다필지 구성 ([0] = 대표 필지)
     sheetFor: "",         // 모바일 지도 정보 시트를 자동으로 연 대상지 (같은 대상지에서 다시 열지 않음)
     parcelMsg: "",        // 필지 추가/삭제 안내
-    parcelBusy: false
+    parcelBusy: false,
+    parcelPickMode: false // ‘＋ 필지 추가’ 후 지도 클릭으로 필지를 고르는 중
   };
 
   var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [] };
@@ -610,10 +647,11 @@
     return { name: best.n, dist: bestD, inside: bestD <= best.r, r: best.r };
   }
 
-  // 주변 토지가격 흐름: 500m·3년(지도표시)과 500m·5년(장기 표본) 두 층으로 요약 — 반경은 250m·500m 두 가지만 쓴다
-  function landFlow() {
-    var near = nearbyWithin(500, 3).filter(function (x) { return x.deal.lppp > 0; });
-    var wide = nearbyWithin(500, 5).filter(function (x) { return x.deal.lppp > 0; });
+  // 주변 토지가격 흐름: 선택 반경·3년(현재 흐름)과 선택 반경·5년(장기 표본) 두 층으로 요약 — 반경은 250m·500m·750m
+  function landFlow(radiusM) {
+    var R = radiusM || S.dcRadiusM || 500;
+    var near = nearbyWithin(R, 3).filter(function (x) { return x.deal.lppp > 0; });
+    var wide = nearbyWithin(R, 5).filter(function (x) { return x.deal.lppp > 0; });
     var ppps = near.map(function (x) { return x.deal.lppp; });
     var lat = DC.deals.length ? DC.deals[0].d : "2026-12-01";
     var cut1 = (function () { var d2 = new Date(lat + "T00:00:00"); d2.setFullYear(d2.getFullYear() - 1); return d2.toISOString().slice(0, 10); })();
@@ -1129,15 +1167,18 @@
         '<button type="button" class="dc-btn fs-label" id="ad-parcel-add" style="padding:5px 10px">＋ 필지 추가</button>' +
       '</div>' +
       '<div class="ad-parcel-box">' +
-        '<div class="ad-parcel-addbox" id="ad-parcel-addbox" hidden>' +
-          '<div class="dc-search-wrap">' +
-            '<input type="text" id="ad-parcel-input" placeholder="추가할 필지 주소 (지번·도로명)" autocomplete="off" />' +
-            '<div class="dc-suggest" id="ad-parcel-suggest" hidden></div>' +
+        '<div class="ad-parcel-addbox" id="ad-parcel-addbox"' + (S.parcelPickMode ? '' : ' hidden') + '>' +
+          '<div class="ad-parcel-addrow">' +
+            '<div class="dc-search-wrap">' +
+              '<input type="text" id="ad-parcel-input" placeholder="추가할 필지 주소 (지번·도로명)" autocomplete="off" />' +
+              '<div class="dc-suggest" id="ad-parcel-suggest" hidden></div>' +
+            '</div>' +
+            '<div class="ad-parcel-addact">' +
+              '<button type="button" class="dc-btn dc-btn-navy fs-label" id="ad-parcel-ok">추가</button>' +
+              '<button type="button" class="dc-btn fs-label" id="ad-parcel-cancel">취소</button>' +
+            '</div>' +
           '</div>' +
-          '<div class="ad-parcel-addact">' +
-            '<button type="button" class="dc-btn dc-btn-navy fs-label" id="ad-parcel-ok">추가</button>' +
-            '<button type="button" class="dc-btn fs-label" id="ad-parcel-cancel">취소</button>' +
-          '</div>' +
+          '<div class="ad-parcel-addhint">주소를 입력하거나 <b>지도를 클릭(탭)</b>해 추가할 필지를 선택하세요.</div>' +
         '</div>' +
         '<div class="ad-parcel-list">' + rows.map(parcelItemHtml).join("") + '</div>' +
         '<div class="ad-parcel-sum">' + sum.join(' · ') + '</div>' +
@@ -1154,15 +1195,49 @@
     var box = DC.$("#ad-parcel-addbox");
     var inp = DC.$("#ad-parcel-input");
     var sug = DC.$("#ad-parcel-suggest");
-    function closeAdd() { if (!box) return; box.hidden = true; if (inp) inp.value = ""; if (sug) sug.hidden = true; }
+    function closeAdd() {
+      var was = !!S.parcelPickMode;
+      if (box) box.hidden = true;
+      if (inp) inp.value = "";
+      if (sug) sug.hidden = true;
+      S.parcelPickMode = false;
+      updatePickBanner();
+      if (was) renderMap();
+    }
+    function openAdd() {
+      if (!box) return;
+      S.parcelPickMode = true;
+      S.parcelMsg = "";
+      box.hidden = false;
+      closeInfoPanel();          // 모바일 하단 시트가 지도 선택·필지 목록을 가리지 않게
+      renderMap();               // 거래 핀을 숨기고 지도에 ‘필지 추가 모드’ 배너 표시
+      if (isNarrow()) {
+        // 모바일: 지도가 접혀 있으면 펴고, 지도가 보이도록 화면 맨 위로 스크롤
+        var wrap = document.querySelector(".ad-map-wrap");
+        var wasCollapsed = !!(wrap && wrap.classList.contains("map-collapsed"));
+        if (wasCollapsed) {
+          wrap.classList.remove("map-collapsed");
+          var cb = document.getElementById("btn-map-collapse");
+          if (cb) { cb.textContent = "지도 접기"; cb.setAttribute("aria-expanded", "true"); }
+          setTimeout(function () {
+            if (window.naver && naver.maps && MAP.map) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
+            fitTargetView();
+          }, 160);
+        }
+        try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+      } else {
+        setTimeout(function () { if (inp) inp.focus(); }, 30);
+      }
+    }
     addBtn.onclick = function () {
       if (!box) return;
-      if (!box.hidden) { closeAdd(); return; }
-      box.hidden = false;
-      setTimeout(function () { if (inp) inp.focus(); }, 30);
+      if (S.parcelPickMode || !box.hidden) { closeAdd(); return; }
+      openAdd();
     };
     var cancel = DC.$("#ad-parcel-cancel");
     if (cancel) cancel.onclick = closeAdd;
+    var bannerCancel = DC.$("#ad-pick-banner-cancel");
+    if (bannerCancel) bannerCancel.onclick = closeAdd;
     var ok = DC.$("#ad-parcel-ok");
     if (ok) ok.onclick = function () {
       var v = (inp && inp.value || "").trim();
@@ -1254,25 +1329,90 @@
     });
   }
 
+  // 필지 1개를 조회 결과(hit)로 목록에 붙인다 (주소 검색·지도 클릭·URL 복원이 함께 쓴다)
+  function pushParcelByHit(hit, lat, lng) {
+    var dup = (S.parcels || []).some(function (p, i) {
+      return (i === 0 ? (S.targetPnu || p.pnu) : p.pnu) === hit.pnu;
+    });
+    if (dup) return Promise.resolve({ ok: false, reason: "dup" });
+    return withTimeout(fetchNedAttrs(hit.pnu), PARCEL_LOOKUP_MS).then(function (a) {
+      a = a || {};
+      S.parcels.push({
+        addr: hit.addr, pnu: hit.pnu,
+        la: a.la || 0, gongsiPpp: a.gongsiPpp || 0, gongsiYear: a.gongsiYear || "",
+        jimok: a.jimok || "", landUse: a.landUse || "",
+        lat: (lat != null ? lat : hit.lat) || 0, lng: (lng != null ? lng : hit.lng) || 0, checked: true
+      });
+      return { ok: true };
+    });
+  }
+
   // 필지 1개를 조회해 목록에 붙인다 (URL 복원·필지 추가가 함께 쓴다)
   function pushParcelByAddr(addr) {
     return lookupParcelDetail(addr).then(function (hit) {
       if (!hit) return { ok: false, reason: "notfound" };
-      var dup = (S.parcels || []).some(function (p, i) {
-        return (i === 0 ? (S.targetPnu || p.pnu) : p.pnu) === hit.pnu;
-      });
-      if (dup) return { ok: false, reason: "dup" };
-      return withTimeout(fetchNedAttrs(hit.pnu), PARCEL_LOOKUP_MS).then(function (a) {
-        a = a || {};
-        S.parcels.push({
-          addr: hit.addr, pnu: hit.pnu,
-          la: a.la || 0, gongsiPpp: a.gongsiPpp || 0, gongsiYear: a.gongsiYear || "",
-          jimok: a.jimok || "", landUse: a.landUse || "",
-          lat: hit.lat || 0, lng: hit.lng || 0, checked: true
-        });
-        return { ok: true };
-      });
+      return pushParcelByHit(hit);
     }).catch(function () { return { ok: false, reason: "error" }; });
+  }
+
+  // 지도 클릭 좌표 → 그 위치가 속한 필지. 연속지적도(LP_PA_CBND_BUBUN) 우선, 실패하면 역지오코딩 지번 → 필지검색
+  function lookupParcelAtPoint(lat, lng) {
+    return vwPointParcel(lat, lng, PARCEL_LOOKUP_MS).then(function (pp) {
+      if (pp && pp.pnu && pp.addr && /\d/.test(pp.addr)) {
+        return { pnu: pp.pnu, addr: pp.addr, lat: lat, lng: lng };
+      }
+      return new Promise(function (resolve) {
+        var done = false;
+        function finish(v) { if (done) return; done = true; resolve(v); }
+        function fromPp(jibun) {
+          finish(pp && pp.pnu ? { pnu: pp.pnu, addr: pp.addr || jibun || "", lat: lat, lng: lng } : null);
+        }
+        try {
+          DC.reverseGeocode(lat, lng, function (res) {
+            var jibun = res && (res.jibun || res.addr) || "";
+            if (res && res.pnu && jibun) { finish({ pnu: res.pnu, addr: jibun, lat: lat, lng: lng }); return; }
+            if (!jibun || !/\d/.test(jibun)) { fromPp(jibun); return; }
+            lookupParcelDetail(jibun).then(function (hit) {
+              if (hit && hit.pnu) finish(hit); else fromPp(jibun);
+            }).catch(function () { fromPp(jibun); });
+          });
+        } catch (e) { fromPp(""); }
+        setTimeout(function () { fromPp(""); }, PARCEL_LOOKUP_MS + 4000);
+      });
+    }).catch(function () { return null; });
+  }
+
+  // 지도 클릭(탭)으로 추가 필지 선택
+  function addParcelByPoint(lat, lng) {
+    if (S.parcelBusy) return;
+    S.parcelBusy = true;
+    S.parcelMsg = "";
+    updatePickBanner();
+    lookupParcelAtPoint(lat, lng).then(function (hit) {
+      if (!hit || !hit.pnu) return { ok: false, reason: "notfound" };
+      return pushParcelByHit(hit, lat, lng);
+    }).then(function (res) {
+      if (res.ok) {
+        S.parcelMsg = parcelAddedMessage();
+        S.parcelPickMode = false;   // 추가되면 선택 모드 종료(결과 문구는 패널에 표시)
+        syncParcelUrl();
+      } else if (res.reason === "dup") {
+        S.parcelMsg = "이미 대상 필지에 포함된 필지입니다. 다른 필지를 지도에서 클릭해 주세요.";
+      } else if (res.reason === "notfound") {
+        S.parcelMsg = "지도에서 선택한 위치의 필지를 찾지 못했습니다. 다른 위치를 클릭하거나 지번을 직접 입력해 주세요.";
+      } else {
+        S.parcelMsg = "필지를 추가하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.";
+      }
+      S.parcelBusy = false;
+      computeNearby();
+      renderPanel();
+      renderMap();
+    }).catch(function () {
+      S.parcelBusy = false;
+      S.parcelMsg = "필지를 추가하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.";
+      renderPanel();
+      renderMap();
+    });
   }
 
   function parcelAddedMessage() {
@@ -1589,6 +1729,64 @@
     if (MAP.iw) MAP.iw.close();
   }
 
+  // 750m 반경 원까지 화면에 들어오도록 대상지 중심 ±830m 경계로 지도 시야를 맞춘다
+  function fitTargetView() {
+    if (!MAP.ready || !(S.targetLat && S.targetLng)) return;
+    var cosLat = Math.cos(S.targetLat * Math.PI / 180) || 1;
+    var m = 830;
+    var dLat = m / 111320, dLng = m / (111320 * cosLat);
+    try {
+      MAP.map.fitBounds(new naver.maps.LatLngBounds(
+        new naver.maps.LatLng(S.targetLat - dLat, S.targetLng - dLng),
+        new naver.maps.LatLng(S.targetLat + dLat, S.targetLng + dLng)
+      ));
+    } catch (e) {}
+  }
+  // 반경 원 위 라벨 위치(deg: 0=북, 90=동, 135=남동)
+  function circleLabelLatLng(lat, lng, r, deg) {
+    var rad = (deg || 0) * Math.PI / 180;
+    var cosLat = Math.cos(lat * Math.PI / 180) || 1;
+    return new naver.maps.LatLng(
+      lat + Math.cos(rad) * r / 111320,
+      lng + Math.sin(rad) * r / (111320 * cosLat)
+    );
+  }
+  // 반경 원 3개(750m·500m·250m): 바깥으로 갈수로 성긴 점선·옅은 색, 각 원에 m 라벨
+  var RAD_CIRCLES = [
+    { r: 750, cls: "dc-rad-750", stroke: "#7a8f85", so: 0.8, sw: 1.5, ss: "shortdash", fo: 0.03 },
+    { r: 500, cls: "", stroke: "#006839", so: 0.85, sw: 2, ss: "shortdash", fo: 0.05 },
+    { r: 250, cls: "", stroke: "#0a8f5a", so: 0.95, sw: 1.5, ss: "dash", fo: 0.04 }
+  ];
+  function drawRadiusCircles(centerLL, lat, lng) {
+    RAD_CIRCLES.forEach(function (o) {
+      MAP.circles.push(new naver.maps.Circle({
+        map: MAP.map, center: centerLL, radius: o.r,
+        strokeColor: o.stroke, strokeOpacity: o.so, strokeWeight: o.sw, strokeStyle: o.ss,
+        fillColor: "#2e7d5b", fillOpacity: o.fo, zIndex: 10
+      }));
+      MAP.markers.push(new naver.maps.Marker({
+        position: circleLabelLatLng(lat, lng, o.r, 135), map: MAP.map, zIndex: 12, clickable: false,
+        icon: { content: '<div class="dc-rad-lbl ' + o.cls + '">' + o.r + 'm</div>', anchor: new naver.maps.Point(17, 9) }
+      }));
+    });
+  }
+
+  // 필지 추가 모드 안내 배너(지도 위) · 지도 힌트 문구를 현재 모드에 맞춘다
+  function updatePickBanner() {
+    var b = document.getElementById("ad-pick-banner");
+    var show = !!(S.parcelPickMode && S.hasTarget && S.lookupState === "ok" && S.targetDeal);
+    if (b) b.hidden = !show;
+    if (!show) return;
+    var t = document.getElementById("ad-pick-banner-txt");
+    if (t) t.textContent = S.parcelBusy
+      ? "선택한 위치의 필지를 확인하고 있습니다…"
+      : (isNarrow() ? "지도를 탭해 추가할 필지를 선택하세요 (주소 입력도 가능)" : "지도를 클릭해 추가할 필지를 선택하세요 (주소 입력도 가능)");
+    var hint = document.getElementById("ad-map-hint");
+    if (hint) hint.textContent = S.parcelBusy
+      ? "필지 추가 · 위치 확인 중…"
+      : "필지 추가 중 · 지도를 클릭하세요";
+  }
+
   function renderMap() {
     if (!MAP.ready) return;
     clearMap();
@@ -1608,20 +1806,7 @@
     });
     MAP.markers.push(tMk);
 
-    if (S.radiusOn) {
-      // 반경은 250m·500m 두 개를 함께 그린다(바깥 500m 성긴 점선 · 안쪽 250m 촘촘한 점선)
-      [500, 250].forEach(function (r) {
-        var c = new naver.maps.Circle({
-          map: MAP.map, center: tLL, radius: r,
-          strokeColor: r === 500 ? "#006839" : "#0a8f5a",
-          strokeOpacity: r === 500 ? 0.85 : 0.95,
-          strokeWeight: r === 500 ? 2 : 1.5,
-          strokeStyle: r === 500 ? "shortdash" : "dash",
-          fillColor: "#2e7d5b", fillOpacity: r === 500 ? 0.05 : 0.04, zIndex: 10
-        });
-        MAP.circles.push(c);
-      });
-    }
+    if (S.radiusOn) drawRadiusCircles(tLL, S.targetLat, S.targetLng);
 
     if (S.tab === "overview") {
       DC.$("#ad-map-hint").textContent = "대상지 요약과 주변 시장 정보를 확인하세요";
@@ -1645,7 +1830,7 @@
         // 같은 대상지에서는 자동으로 다시 열지 않는다 (필지 추가·삭제 후 재렌더링 때 시트가 덮지 않도록)
         var shEl = document.getElementById("ad-sheet");
         var sheetOpen = !!(shEl && shEl.classList.contains("on"));
-        if (sheetOpen || S.sheetFor !== S.addr) {
+        if (!S.parcelPickMode && (sheetOpen || S.sheetFor !== S.addr)) {
           S.sheetFor = S.addr;
           openInfoPanel(iwHtml, bindTargetIw);
         }
@@ -1657,7 +1842,8 @@
       }
     } else if (S.tab === "deals") {
       DC.$("#ad-map-hint").textContent = "실거래 탭 · 지도 번호와 아래 거래가 연결됩니다";
-      var list = nearbyWithin(500, 3).slice(0, 60);
+      // 필지 추가 모드에서는 거래 핀을 그리지 않는다(지도 클릭 = 필지 선택)
+      var list = S.parcelPickMode ? [] : nearbyWithin(S.dcRadiusM, 3).slice(0, 60);
       list.forEach(function (x, i) {
         addNumberedPin(x, i + 1, false);
       });
@@ -1665,13 +1851,13 @@
       DC.$("#ad-map-hint").textContent = (S.targetDeal.sgName || "") + " 최근 1년 시장 통계";
     } else if (S.tab === "report") {
       DC.$("#ad-map-hint").textContent = "리포트 · 인쇄하거나 PDF로 저장하세요";
-      var listDcR = nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40);
+      var listDcR = S.parcelPickMode ? [] : nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40);
       var pinNoR = 0;
       listDcR.forEach(function (x) {
         if (S.selectedPicks[dealKey(x.deal)]) { pinNoR++; addNumberedPin(x, pinNoR, true); }
       });
     } else if (S.tab === "dealcheck") {
-      var listDc = S.dcCalculated ? nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40) : (S.dcShownList || nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 30));
+      var listDc = S.parcelPickMode ? [] : (S.dcCalculated ? nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40) : (S.dcShownList || nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 30)));
       var cntPick = selectedPickCount();
       DC.$("#ad-map-hint").textContent = "사례 " + cntPick + "/7개 선택 · 반경 " + S.dcRadiusM + "m";
       var pinNo = 0;
@@ -1682,6 +1868,7 @@
         addNumberedPin(x, S.dcCalculated ? pinNo : i + 1, isPicked);
       });
     }
+    updatePickBanner();
   }
 
   // 모바일(≤900px): 지도 정보창은 화면 하단 시트로 표시 (겹침 해소)
@@ -1738,6 +1925,8 @@
   function switchTab(tab) {
     // 탭을 바꾸면 이전 탭의 지도 정보 시트가 새 내용 위에 남지 않게 닫는다 (모바일)
     closeInfoPanel();
+    S.parcelPickMode = false;
+    updatePickBanner();
     S.tab = tab;
     DC.$$(".ad-tab").forEach(function (el) { el.classList.toggle("on", el.getAttribute("data-tab") === tab); });
     renderPanel();
@@ -1825,9 +2014,9 @@
       return;
     }
     if (S.tab === "overview") {
-      var near500 = nearbyWithin(500, 3);
+      var nearR = nearbyWithin(S.dcRadiusM, 3);
       var near250 = nearbyWithin(250, 3);
-      var med500 = DC.median(near500.map(function (x) { return x.deal.lppp; }));
+      var medR = DC.median(nearR.map(function (x) { return x.deal.lppp; }));
       var med250 = DC.median(near250.map(function (x) { return x.deal.lppp; }));
       var curVKey = getVworldKey();
       var laPyVal = d.la ? (d.la / DC.PY).toFixed(1) : "";
@@ -1858,7 +2047,8 @@
         : (d.yb ? d.yb + '년 준공' : '');
 
       var sang = nearestSangwon(S.targetLat, S.targetLng);
-      var flow = landFlow();
+      var flow = landFlow(S.dcRadiusM);
+      var ovR = S.dcRadiusM;
       var sangHtml =
         '<div class="ad-sec">' +
           '<div class="ad-sec-head"><h3>입지 · 상권</h3><span class="dc-chip gray">참고자료</span></div>' +
@@ -1879,14 +2069,14 @@
       var gapTxt = '';
       if (d.p > 0 && d.lppp > 0 && flow.med > 0) {
         var g2 = (d.lppp - flow.med) / flow.med * 100;
-        gapTxt = '대상지 본건 평당가는 반경 500m 중위 ' + DC.fmtPppShort(flow.med) + ' 대비 <b>' + (g2 >= 0 ? '+' : '') + g2.toFixed(0) + '%</b> ' + (g2 >= 0 ? '높습니다' : '낮습니다') + '.';
+        gapTxt = '대상지 본건 평당가는 반경 ' + ovR + 'm 중위 ' + DC.fmtPppShort(flow.med) + ' 대비 <b>' + (g2 >= 0 ? '+' : '') + g2.toFixed(0) + '%</b> ' + (g2 >= 0 ? '높습니다' : '낮습니다') + '.';
       }
       var yearRows = flow.yearMeds.length
         ? flow.yearMeds.map(function (y) {
             return '<tr><td class="num">' + y.y + '</td><td class="num">' + DC.num(y.n) + '건</td><td class="num">' + DC.fmtPpp(y.med) + '</td></tr>';
           }).join("")
         : '<tr><td colspan="3" class="is-empty">표본 없음</td></tr>';
-      var flowBasis = "반경 500m · 최근 3년";
+      var flowBasis = "반경 " + ovR + "m · 최근 3년";
       var flowLine = "거래 <b class=\"num\">" + DC.num(flow.n) + "건</b> · 중위 <b class=\"num\">" +
         (flow.med ? DC.fmtPpp(flow.med) : "-") + "</b> · 3년 흐름 <b>" + trendLbl +
         "</b> <span class=\"sum-basis\">(기준: " + flowBasis + ")</span>";
@@ -1904,9 +2094,9 @@
             '<summary>근거 보기 ▾</summary>' +
             '<div class="ad-details-body">' +
               '<ul class="fs-label">' +
-                '<li>비교사례를 보정하기 위해 주변 <b>반경 500m·최근 3년</b> 범위로 넓혀 반영했습니다.</li>' +
-                '<li>장기 표본(반경 500m·최근 5년)은 거래 시점이 달라 참고값으로 보아야 합니다.' + (flow.wideQ25 ? ' (장기 중위 범위 ' + DC.fmtPppShort(flow.wideQ25) + '~' + DC.fmtPppShort(flow.wideQ75) + ')' : '') + '</li>' +
-                (flow.n ? '<li>반경 500m 유효거래 <b>' + flow.n + '건</b> 중 최근 1년은 ' + flow.recentN + '건이며, 최근 거래는 ' + DC.fmtPppShort(flow.q25) + '~' + DC.fmtPppShort(flow.q75) + '에 주로 형성되어 있습니다.</li>' : '<li>반경 500m에 비교할 토지 거래가 없습니다. 반경을 넓혀 확인해 주세요.</li>') +
+                '<li>비교사례를 보정하기 위해 주변 <b>반경 ' + ovR + 'm·최근 3년</b> 범위로 넓혀 반영했습니다.</li>' +
+                '<li>장기 표본(반경 ' + ovR + 'm·최근 5년)은 거래 시점이 달라 참고값으로 보아야 합니다.' + (flow.wideQ25 ? ' (장기 중위 범위 ' + DC.fmtPppShort(flow.wideQ25) + '~' + DC.fmtPppShort(flow.wideQ75) + ')' : '') + '</li>' +
+                (flow.n ? '<li>반경 ' + ovR + 'm 유효거래 <b>' + flow.n + '건</b> 중 최근 1년은 ' + flow.recentN + '건이며, 최근 거래는 ' + DC.fmtPppShort(flow.q25) + '~' + DC.fmtPppShort(flow.q75) + '에 주로 형성되어 있습니다.</li>' : '<li>반경 ' + ovR + 'm에 비교할 토지 거래가 없습니다. 반경을 넓혀 확인해 주세요.</li>') +
                 (gapTxt ? '<li>' + gapTxt + '</li>' : '') +
               '</ul>' +
             '</div>' +
@@ -1958,12 +2148,12 @@
         '</div>' +
         '<div class="ad-sec">' +
           '<div class="ad-sec-head">' +
-            '<div><div class="fs-label" style="color:var(--muted); font-weight:700">반경 500m · 최근 3년</div><h3>주변 실거래 요약</h3></div>' +
+            '<div><div class="fs-label" style="color:var(--muted); font-weight:700">반경 ' + ovR + 'm · 최근 3년</div><h3>주변 실거래 요약</h3></div>' +
             '<button type="button" class="dc-btn fs-label" id="ov-go-deals" style="padding:6px 12px">지도에서 보기 →</button>' +
           '</div>' +
           '<div class="ad-kpi-row">' +
-            '<div class="kpi"><span class="kpi-label">최근 거래</span><strong class="kpi-val num">' + near500.length + '건</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(med500) + '</strong></div>' +
+            '<div class="kpi"><span class="kpi-label">최근 거래</span><strong class="kpi-val num">' + nearR.length + '건</strong></div>' +
+            '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(medR) + '</strong></div>' +
             '<div class="kpi"><span class="kpi-label">250m 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med250) + '</strong></div>' +
           '</div>' +
         '</div>' +
@@ -2005,17 +2195,17 @@
       var flowGo = DC.$("#ov-flow-go");
       if (flowGo) flowGo.onclick = function () { switchTab("dealcheck"); };
     } else if (S.tab === "deals") {
-      var list = nearbyWithin(500, 3).slice(0, 60);
+      var list = nearbyWithin(S.dcRadiusM, 3).slice(0, 60);
       var ppps = list.map(function (x) { return x.deal.lppp; }).filter(Boolean);
       var med = DC.median(ppps);
       var q25 = DC.quantile(ppps, 0.25), q75 = DC.quantile(ppps, 0.75);
       body.innerHTML =
         '<div class="ad-sec">' +
-          '<div class="fs-label" style="color:var(--muted); font-weight:700">반경 500m · 최근 3년</div>' +
+          '<div class="fs-label" style="color:var(--muted); font-weight:700">반경 ' + S.dcRadiusM + 'm · 최근 3년</div>' +
           '<h2 class="fs-h2" style="font-weight:800; color:var(--brand-navy); margin-top:2px">주변 실거래</h2>' +
           '<div class="ad-summary-line num">거래 <b>' + DC.num(list.length) + '건</b> · 합계 <b>' +
             DC.fmtEok(list.reduce(function (a, x) { return a + (x.deal.p || 0); }, 0)) + '</b> · 중위 <b>' + DC.fmtPpp(med) +
-            '</b> <span class="sum-basis">(기준: 반경 500m · 최근 3년)</span></div>' +
+            '</b> <span class="sum-basis">(기준: 반경 ' + S.dcRadiusM + 'm · 최근 3년)</span></div>' +
           '<div class="ad-kpi-row">' +
             '<div class="kpi"><span class="kpi-label">최근 거래</span><strong class="kpi-val num">' + list.length + '건</strong></div>' +
             '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(med) + '</strong></div>' +
@@ -2129,7 +2319,7 @@
             '<h2 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
             '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다.</p>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:12px">' +
-              '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option></select>' +
+              '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' +
               '<select id="dc-yr-sel" class="tx-sel"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' +
               '<button type="button" class="dc-btn dc-btn-navy" id="dc-requery" style="height:34px;padding:0 12px">조회</button>' +
             '</div>' +
@@ -2171,7 +2361,7 @@
         DC.$("#dc-yr-sel").value = String(S.dcYears);
         DC.$("#dc-requery").onclick = function () {
           var rSel = Number(DC.$("#dc-rad-sel").value);
-          S.dcRadiusM = (rSel === 250 || rSel === 500) ? rSel : 500;
+          S.dcRadiusM = (S.dcRadiusOptions.indexOf(rSel) >= 0) ? rSel : 500;
           S.dcYears = Number(DC.$("#dc-yr-sel").value);
           prunePicks();
           if (selectedPickCount() < 1) autoPick();
@@ -2210,9 +2400,9 @@
 
         body.innerHTML =
           parcelBoxHtml() +
-          '<div style="display:flex;justify-content:space-between;align-items:center">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">' +
             '<button type="button" class="dc-btn fs-label" id="dc-repick" style="padding:6px 11px">← 비교사례 다시 선택</button>' +
-            '<span class="fs-label" style="color:var(--muted); font-weight:600">선택 ' + val.picks.length + '건 · 반영 ' + val.usedCount + '건</span>' +
+            '<span class="fs-label" style="color:var(--muted); font-weight:600; text-align:right">선택 ' + val.picks.length + ' · 반영 ' + val.usedCount + '건 · 반경 ' + S.dcRadiusM + 'm · ' + S.dcYears + '년</span>' +
           '</div>' +
           (val.recentGapPct != null && Math.abs(val.recentGapPct) >= 30 && !aggActive()
             ? '<div class="ad-warn">본건 최근 거래(' + d.d + ' ' + DC.fmtEokFull(val.recentP) + ') 대비 <b>' + (val.recentGapPct >= 0 ? '+' : '') + val.recentGapPct.toFixed(1) + '%</b> 차이 — 큰 차이입니다. 사례와 보정 기준을 재검토하세요.</div>'
@@ -2273,7 +2463,8 @@
       }
     } else if (S.tab === "report") {
       var valR = computeValuation();
-      var nearList = nearbyWithin(500, 3);
+      var repR = S.dcRadiusM;
+      var nearList = nearbyWithin(repR, 3);
       var med500R = DC.median(nearList.map(function (x) { return x.deal.lppp; }));
       var nearTableRows = nearList.filter(function (x) { return !isSameParcel(x.deal); }).slice(0, 8);
 
@@ -2310,7 +2501,7 @@
               '<div class="kpi"><span class="kpi-label">대상 대지' + (aggActive() ? ' (합산)' : '') + '</span><strong class="kpi-val num">' + DC.fmtArea(aggLa()) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">보정 토지단가</span><strong class="kpi-val num">' + DC.fmtPppShort(valR.estLandPpp) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">단가 범위</span><strong class="num fs-body" >' + DC.fmtPppShort(valR.minAdj) + '~' + DC.fmtPppShort(valR.maxAdj) + '</strong></div>' +
-              '<div class="kpi"><span class="kpi-label">주변 500m 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med500R) + '</strong></div>' +
+              '<div class="kpi"><span class="kpi-label">주변 ' + repR + 'm 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med500R) + '</strong></div>' +
             '</div>' :
             '<div class="rep-callout rep-avoid-break">가격검토 탭에서 주변 유사 사례를 3~7건 선택해 주시면 정밀 비준가격이 산출됩니다.</div>') +
 
@@ -2348,10 +2539,10 @@
           '<div class="rep-sec-title" style="margin-top:14px"><span>입지도 및 토지이용계획</span></div>' +
           '<div class="rep-loc-grid rep-avoid-break">' +
             '<div class="rep-loc-card">' +
-              '<div class="rep-loc-card-t">대상지 입지도 (반경 250m, 500m)</div>' +
+              '<div class="rep-loc-card-t">대상지 입지도 (반경 250m·500m·750m)</div>' +
               '<div class="rep-loc-card-s">' + DC.esc(d.shortAddr) + ' 중심</div>' +
               '<div id="rep-mini-map" class="rep-mini-map"></div>' +
-              '<div class="fs-caption" style="color:var(--muted); margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 250m, 500m</div>' +
+              '<div class="fs-caption" style="color:var(--muted); margin-top:6px">※ 네이버 지도 실측 좌표 · 반경 250m·500m·750m</div>' +
             '</div>' +
             '<div class="rep-loc-card">' +
               '<div class="rep-loc-card-t">토지이용계획</div>' +
@@ -2418,7 +2609,7 @@
               '</div>' +
             '</div>' : '') +
 
-          '<div class="rep-sec-title" style="margin-top:16px"><span>주변 주요 실거래 (반경 500m 내)</span></div>' +
+          '<div class="rep-sec-title" style="margin-top:16px"><span>주변 주요 실거래 (반경 ' + repR + 'm 내)</span></div>' +
           '<div class="rep-tbl-scroll"><table class="rep-tbl rep-avoid-break">' +
             '<tr><th>구분</th><th>계약일</th><th>소재지</th><th style="text-align:right">거래금액</th><th style="text-align:right">토지면적</th><th style="text-align:right">평당가</th><th style="text-align:right">거리</th></tr>' +
             '<tr class="is-target"><td>대상지</td><td>' + (d.d || '-') + '</td><td>' + DC.esc(d.shortAddr) + '</td><td class="num" style="text-align:right">' + (d.p ? DC.fmtEok(d.p) : '-') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggActive() ? aggLa() : d.la) + '</td><td class="num" style="text-align:right">' + (d.lppp ? DC.fmtPppShort(d.lppp) : '-') + '</td><td class="num" style="text-align:right">0m</td></tr>' +
@@ -2437,19 +2628,24 @@
       var miniEl = document.getElementById("rep-mini-map");
       if (miniEl && typeof naver !== "undefined" && naver.maps) {
         var rLL = new naver.maps.LatLng(S.targetLat, S.targetLng);
-        // 두 반경(250m·500m)이 모두 들어오도록 고정 줌 대신 경계 맞춤(중심에서 560m 여유)
+        // 세 반경(250m·500m·750m)이 모두 들어오도록 고정 줌 대신 경계 맞춤(중심에서 820m 여유)
         var rm = new naver.maps.Map(miniEl, { center: rLL, zoom: 14, mapDataControl: false, scaleControl: false });
         new naver.maps.Marker({
           position: rLL, map: rm,
           icon: { content: '<div class="dc-target-pin"></div>', anchor: new naver.maps.Point(14, 28) }
         });
         var cosLat = Math.cos(S.targetLat * Math.PI / 180);
-        var dLat = 560 / 111320, dLng = 560 / (111320 * (cosLat || 1));
+        var dLat = 820 / 111320, dLng = 820 / (111320 * (cosLat || 1));
         rm.fitBounds(new naver.maps.LatLngBounds(
           new naver.maps.LatLng(S.targetLat - dLat, S.targetLng - dLng),
           new naver.maps.LatLng(S.targetLat + dLat, S.targetLng + dLng)
         ));
-        // 500m 바깥 점선(열은 회색·성긴 점선) · 250m 안쪽 점선(진한 초록·촘촘한 점선)으로 구분
+        // 750m 바깥(옅은 회색 성긴 점선) · 500m 가운데(회색 성긴 점선) · 250m 안쪽(진한 초록·촘촘한 점선)
+        new naver.maps.Circle({
+          map: rm, center: rLL, radius: 750,
+          strokeColor: "#9aa9a1", strokeOpacity: 0.8, strokeWeight: 1.1, strokeStyle: "shortdash",
+          fillColor: "#006839", fillOpacity: 0.02, zIndex: 8
+        });
         new naver.maps.Circle({
           map: rm, center: rLL, radius: 500,
           strokeColor: "#5d746a", strokeOpacity: 0.75, strokeWeight: 1.3, strokeStyle: "shortdash",
@@ -2475,6 +2671,7 @@
     if (!addr) return;
     S.addr = addr;
     S.hasTarget = true;
+    S.parcelPickMode = false;
     S.explicitLat = (lat && lng) ? lat : null;
     S.explicitLng = (lat && lng) ? lng : null;
     S.selectedPicks = {};
@@ -2483,7 +2680,7 @@
     var qs = "address=" + encodeURIComponent(addr) + (S.explicitLat ? "&lat=" + S.explicitLat.toFixed(6) + "&lng=" + S.explicitLng.toFixed(6) : "") + "&tab=" + S.tab;
     window.history.replaceState(null, "", "address.html?" + qs);
     resolveTarget().then(function () {
-      if (MAP.ready) MAP.map.morph(new naver.maps.LatLng(S.targetLat, S.targetLng), 16);
+      if (MAP.ready) fitTargetView();
       renderPanel();
       renderMap();
     });
@@ -2553,6 +2750,11 @@
       MAP.ready = true;
       naver.maps.Event.addListener(MAP.map, "click", function (e) {
         var lat = e.coord.lat(), lng = e.coord.lng();
+        // ‘＋ 필지 추가’ 모드: 지도 클릭(탭)으로 그 위치의 필지를 추가 필지로 선택한다
+        if (S.parcelPickMode && S.hasTarget && S.lookupState === "ok") {
+          addParcelByPoint(lat, lng);
+          return;
+        }
         if (!S.hasTarget) {
           DC.$("#ad-map-hint").textContent = "클릭한 위치 주소를 확인하고 있습니다...";
           DC.reverseGeocode(lat, lng, function (res) {
@@ -2602,7 +2804,7 @@
       });
     }
     resolveTarget().then(function () {
-      if (MAP.ready) MAP.map.setCenter(new naver.maps.LatLng(S.targetLat, S.targetLng));
+      if (MAP.ready) fitTargetView();
       switchTab(S.tab);
       loadParcelsFromUrl();
     });
