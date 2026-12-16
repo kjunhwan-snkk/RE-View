@@ -669,7 +669,7 @@
     try { localStorage.setItem(VWORLD_LS_KEY, (k || "").trim()); } catch (e) {}
   }
 
-  function jsonp(url) {
+  function jsonp(url, timeoutMs) {
     return new Promise(function (resolve, reject) {
       var cb = "_vwcb_" + Math.random().toString(36).slice(2);
       var sc = document.createElement("script");
@@ -677,7 +677,7 @@
       var timer = setTimeout(function () {
         if (done) return; done = true;
         cleanup(); reject(new Error("timeout"));
-      }, 6500);
+      }, timeoutMs || 6500);
       function cleanup() {
         clearTimeout(timer);
         if (sc.parentNode) sc.parentNode.removeChild(sc);
@@ -1194,20 +1194,61 @@
     });
   }
 
+  // 필지 추가는 응답이 느릴 때를 감안해 기본(5초)보다 길게 기다린다
+  var PARCEL_LOOKUP_MS = 10000;
+  function vwSearchParcel(addr, ms) {
+    var vKey = getVworldKey();
+    if (!vKey || !/\d/.test(addr)) return Promise.resolve(null);
+    var url = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326" +
+      "&size=1&page=1&type=address&category=parcel&format=json&errorFormat=json&key=" + encodeURIComponent(vKey) +
+      "&query=" + encodeURIComponent(addr);
+    return jsonp(url, ms).then(function (r) {
+      var it = r && r.response && r.response.status === "OK" && r.response.result &&
+        r.response.result.items && r.response.result.items[0];
+      if (!it || !it.point) return null;
+      return {
+        pnu: it.id || "", addr: (it.address && it.address.parcel) || addr,
+        lat: parseFloat(it.point.y), lng: parseFloat(it.point.x)
+      };
+    }).catch(function () { return null; });
+  }
+  function vwSearchRoad(addr, ms) {
+    var vKey = getVworldKey();
+    if (!vKey) return Promise.resolve(null);
+    var url = "https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326" +
+      "&size=1&page=1&type=address&category=road&format=json&errorFormat=json&key=" + encodeURIComponent(vKey) +
+      "&query=" + encodeURIComponent(addr);
+    return jsonp(url, ms).then(function (r) {
+      var it = r && r.response && r.response.status === "OK" && r.response.result &&
+        r.response.result.items && r.response.result.items[0];
+      if (!it || !it.point) return null;
+      return { lat: parseFloat(it.point.y), lng: parseFloat(it.point.x) };
+    }).catch(function () { return null; });
+  }
+  function vwPointParcel(lat, lng, ms) {
+    var vKey = getVworldKey();
+    if (!vKey) return Promise.resolve(null);
+    var domain = location.hostname || "kjunhwan-snkk.github.io";
+    var url = "https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LP_PA_CBND_BUBUN&key=" +
+      encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) +
+      "&geomFilter=POINT(" + encodeURIComponent(lng + " " + lat) + ")&format=json&size=1&page=1";
+    return jsonp(url, ms).then(function (r) {
+      var f = r && r.response && r.response.result && r.response.result.featureCollection &&
+        r.response.result.featureCollection.features && r.response.result.featureCollection.features[0];
+      var pr = f && f.properties;
+      if (!pr || !pr.pnu) return null;
+      return { pnu: pr.pnu, addr: pr.addr || "" };
+    }).catch(function () { return null; });
+  }
   // 주소 → 필지(PNU) → 면적·공시지가·용도지역. 지번이면 필지검색, 도로명이면 좌표 경유.
   function lookupParcelDetail(addr) {
-    return new Promise(function (resolve) {
-      DC.vworldParcelLookup(addr, function (hit) {
-        if (hit && hit.status === "ok" && hit.pnu) {
-          resolve({ pnu: hit.pnu, addr: hit.parcel || addr, lat: hit.lat, lng: hit.lng });
-          return;
-        }
-        DC.vworldRoadLookup(addr, function (rd) {
-          if (!rd || rd.status !== "ok") { resolve(null); return; }
-          DC.vworldPointParcel(rd.lat, rd.lng, function (pp) {
-            if (!pp || !pp.pnu) { resolve(null); return; }
-            resolve({ pnu: pp.pnu, addr: pp.addr || addr, lat: rd.lat, lng: rd.lng });
-          });
+    return vwSearchParcel(addr, PARCEL_LOOKUP_MS).then(function (hit) {
+      if (hit && hit.pnu) return hit;
+      return vwSearchRoad(addr, PARCEL_LOOKUP_MS).then(function (pt) {
+        if (!pt) return null;
+        return vwPointParcel(pt.lat, pt.lng, PARCEL_LOOKUP_MS).then(function (pp) {
+          if (!pp || !pp.pnu) return null;
+          return { pnu: pp.pnu, addr: pp.addr || addr, lat: pt.lat, lng: pt.lng };
         });
       });
     });
@@ -1221,7 +1262,7 @@
         return (i === 0 ? (S.targetPnu || p.pnu) : p.pnu) === hit.pnu;
       });
       if (dup) return { ok: false, reason: "dup" };
-      return withTimeout(fetchNedAttrs(hit.pnu), 9000).then(function (a) {
+      return withTimeout(fetchNedAttrs(hit.pnu), PARCEL_LOOKUP_MS).then(function (a) {
         a = a || {};
         S.parcels.push({
           addr: hit.addr, pnu: hit.pnu,
