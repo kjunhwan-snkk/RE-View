@@ -205,11 +205,61 @@
   .ad-vol-banner span { font-size: var(--fs-label); color: #cce3d6; font-weight: 600; }
   .ad-vol-banner:hover { filter: brightness(1.06); }
   .ad-sub-warn { font-size: var(--fs-label); color: #8c5412; margin-top: 6px; font-weight: 600; }
+
+  /* ===== 대상 필지 (다필지 합산) ===== */
+  .ad-parcel-box { background: #f7fbf9; border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 9px 10px; }
+  .ad-parcel-addbox { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); display: flex; gap: 6px; align-items: flex-start; }
+  .ad-parcel-addbox[hidden] { display: none; }
+  .ad-parcel-addbox .dc-search-wrap { flex: 1; min-width: 0; }
+  .ad-parcel-addbox input[type=text] {
+    width: 100%; height: 34px; padding: 0 9px; border-radius: var(--radius-btn);
+    border: 1.5px solid var(--brand-blue-line); background: #fff;
+    font-size: 12.5px; font-weight: 600; color: var(--ink); outline: none;
+  }
+  .ad-parcel-addact { display: flex; gap: 4px; flex-shrink: 0; }
+  .ad-parcel-addact .dc-btn { height: 34px; padding: 0 11px; }
+  .ad-parcel-list { display: flex; flex-direction: column; gap: 4px; }
+  .ad-parcel-item {
+    display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px;
+    border: 1px solid var(--line); border-radius: var(--radius-btn); background: #fff;
+  }
+  .ad-parcel-item.on { border-color: var(--brand-blue-line); background: #f2f8f4; }
+  .ad-parcel-item input { margin-top: 3px; accent-color: var(--brand-blue); width: 14px; height: 14px; flex-shrink: 0; }
+  .ad-parcel-tag {
+    flex-shrink: 0; margin-top: 1px; font-size: var(--fs-caption); font-weight: 800; color: #fff;
+    background: var(--brand-navy); border-radius: var(--radius-chip); padding: 2px 6px; line-height: 1.3;
+  }
+  .ad-parcel-txt { min-width: 0; flex: 1; }
+  .ad-parcel-txt b { display: block; font-size: var(--fs-label); font-weight: 700; color: var(--ink); word-break: keep-all; }
+  .ad-parcel-txt small { display: block; font-size: var(--fs-caption); color: var(--muted); margin-top: 2px; line-height: 1.45; }
+  .ad-parcel-txt small b { display: inline; color: var(--brand-navy); font-weight: 800; }
+  .ad-parcel-del {
+    flex-shrink: 0; border: 1px solid #f1cdc9; background: #fdf1f0; color: #8f2b21;
+    border-radius: var(--radius-chip); font-size: var(--fs-caption); font-weight: 700;
+    padding: 3px 7px; cursor: pointer;
+  }
+  .ad-parcel-sum { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line); font-size: var(--fs-label); color: var(--fc-label); line-height: 1.6; }
+  .ad-parcel-sum b { color: var(--brand-navy); font-weight: 800; }
+  .ad-parcel-sub { color: var(--muted); font-weight: 600; }
+  .ad-parcel-msg {
+    margin-top: 6px; font-size: var(--fs-label); font-weight: 600; color: var(--brand-blue);
+    background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
+    border-radius: var(--radius-btn); padding: 6px 9px; line-height: 1.5;
+  }
+  .ad-parcel-note { font-size: var(--fs-caption); color: var(--muted); margin-top: 5px; line-height: 1.5; }
+  @media (max-width: 430px) {
+    .ad-parcel-addbox { flex-direction: column; }
+    .ad-parcel-addact { width: 100%; }
+    .ad-parcel-addact .dc-btn { flex: 1; }
+  }
   @media (max-width: 900px) {
     .ad-map-hint { display: none !important; }
     .ad-map-wrap { height: 38vh; min-height: 250px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
     .ad-search-box { top: 10px; left: 10px; width: calc(100% - 96px); }
+    /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
+    .ad-search-form input { font-size: 12.5px; padding: 0 7px; letter-spacing: -0.01em; }
+    .ad-search-form button { padding: 0 10px; }
     .ad-map-hint { margin-top: 5px; font-size: var(--fs-caption); padding: 4px 9px; max-width: 100%; }
     .ad-map-wrap .dc-map-tools { top: auto; bottom: 12px; left: 10px; right: auto; }
     .ad-map-wrap .dc-map-layer-btn { bottom: 56px; left: 10px; }
@@ -270,7 +320,7 @@
     <div id="nmap"></div>
     <div class="ad-search-box dc-search-wrap">
       <form class="ad-search-form" id="ad-search-form">
-        <input type="text" id="ad-search-input" placeholder="주소·지번 입력 (예: 강남구 신사동 548-5)" autocomplete="off" />
+        <input type="text" id="ad-search-input" placeholder="주소·지번 (예: 강남구 신사동 548-5)" autocomplete="off" />
         <button type="submit">검색</button>
       </form>
       <div class="dc-suggest" id="ad-suggest" hidden></div>
@@ -307,7 +357,10 @@
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
-  var initAddr = params.get("address") || "";
+  // 다필지: addresses=주소1,주소2,... (첫 번째가 대표 필지) · 기존 address= 링크와 하위 호환
+  var initAddresses = String(params.get("addresses") || "").split(",")
+    .map(function (v) { return v.trim(); }).filter(Boolean);
+  var initAddr = params.get("address") || initAddresses[0] || "";
   var initTab = params.get("tab") || "overview";
   var initLat = parseFloat(params.get("lat"));
   var initLng = parseFloat(params.get("lng"));
@@ -331,7 +384,11 @@
     unit: "total",
     radiusOn: true,
     cadastral: false,
-    satellite: false
+    satellite: false,
+    parcels: [],          // 다필지 구성 ([0] = 대표 필지)
+    sheetFor: "",         // 모바일 지도 정보 시트를 자동으로 연 대상지 (같은 대상지에서 다시 열지 않음)
+    parcelMsg: "",        // 필지 추가/삭제 안내
+    parcelBusy: false
   };
 
   var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [] };
@@ -639,6 +696,47 @@
     });
   }
 
+  // PNU 하나로 토지대장(면적·지목)·개별공시지가·용도지역 속성을 한 번에 조회한다.
+  // 대표 필지(fetchVworldForTarget)와 추가 필지가 같은 응답 기준을 쓰도록 한 곳에 둔다.
+  function fetchNedAttrs(pnu) {
+    var vKey = getVworldKey();
+    if (!vKey || !pnu) return Promise.resolve(null);
+    var domain = location.hostname || "kjunhwan-snkk.github.io";
+    var out = { la: 0, gongsiPpp: 0, gongsiYear: "", jimok: "", landUse: "", roadFlag: "" };
+    var tasks = [
+      jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
+        var f = r && r.ladfrlVOList && r.ladfrlVOList.ladfrlVOList && r.ladfrlVOList.ladfrlVOList[0];
+        if (f) {
+          if (f.lndpclAr) out.la = parseFloat(f.lndpclAr) || 0;
+          if (f.lndcgrCodeNm) out.jimok = f.lndcgrCodeNm;
+        }
+      }).catch(function () {}),
+      jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=50&pageNo=1").then(function (r) {
+        var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
+        if (Array.isArray(arr) && arr.length) {
+          arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
+          var wonSqm = parseFloat(arr[0].pblntfPclnd) || 0;
+          if (wonSqm > 0) out.gongsiPpp = Math.round((wonSqm * DC.PY) / 10000);
+          if (arr[0].stdrYear) out.gongsiYear = String(arr[0].stdrYear);
+        }
+      }).catch(function () {}),
+      jsonp("https://api.vworld.kr/ned/data/getLandUseAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=40&pageNo=1").then(function (r) {
+        var arr = r && r.landUses && r.landUses.field;
+        if (Array.isArray(arr) && arr.length) {
+          var names = [];
+          arr.forEach(function (x) {
+            var nm = x.prposAreaDstrcCodeNm || "";
+            if (nm && names.indexOf(nm) < 0) names.push(nm);
+            if (nm === "도로" && x.cnflcAtNm) out.roadFlag = x.cnflcAtNm;
+          });
+          // 응답 순서 그대로 4개만 자르면 국계법상 용도지역이 잘려 나간다 → 정렬 후 전체 반영
+          out.landUse = orderLandUse(names);
+        }
+      }).catch(function () {})
+    ];
+    return Promise.all(tasks).then(function () { return out; });
+  }
+
   async function fetchVworldForTarget(addr) {
     var vKey = getVworldKey();
     if (!vKey) return null;
@@ -678,34 +776,14 @@
         ? ("https://api.vworld.kr/req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&geomFilter=POINT(" + out.lng + "%20" + out.lat + ")&format=json&size=5&page=1")
         : "";
       var tasks = [
-        jsonp("https://api.vworld.kr/ned/data/ladfrlList?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=1&pageNo=1").then(function (r) {
-          var f = r && r.ladfrlVOList && r.ladfrlVOList.ladfrlVOList && r.ladfrlVOList.ladfrlVOList[0];
-          if (f) {
-            if (f.lndpclAr) out.la = parseFloat(f.lndpclAr) || 0;
-            if (f.lndcgrCodeNm) out.jimok = f.lndcgrCodeNm;
-          }
-        }).catch(function () {}),
-        jsonp("https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=50&pageNo=1").then(function (r) {
-          var arr = r && r.indvdLandPrices && r.indvdLandPrices.field;
-          if (Array.isArray(arr) && arr.length) {
-            arr.sort(function (a, b) { return Number(b.stdrYear || 0) - Number(a.stdrYear || 0); });
-            var wonSqm = parseFloat(arr[0].pblntfPclnd) || 0;
-            if (wonSqm > 0) out.gongsiPpp = Math.round((wonSqm * DC.PY) / 10000);
-            if (arr[0].stdrYear) out.gongsiYear = String(arr[0].stdrYear);
-          }
-        }).catch(function () {}),
-        jsonp("https://api.vworld.kr/ned/data/getLandUseAttr?key=" + encodeURIComponent(vKey) + "&domain=" + encodeURIComponent(domain) + "&pnu=" + pnu + "&format=json&numOfRows=40&pageNo=1").then(function (r) {
-          var arr = r && r.landUses && r.landUses.field;
-          if (Array.isArray(arr) && arr.length) {
-            var names = [];
-            arr.forEach(function (x) {
-              var nm = x.prposAreaDstrcCodeNm || "";
-              if (nm && names.indexOf(nm) < 0) names.push(nm);
-              if (nm === "도로" && x.cnflcAtNm) out.roadFlag = x.cnflcAtNm;
-            });
-            // 응답 순서 그대로 4개만 자르면 국계법상 용도지역이 잘려 나간다 → 정렬 후 전체 반영
-            out.landUse = orderLandUse(names);
-          }
+        fetchNedAttrs(pnu).then(function (a) {
+          if (!a) return;
+          if (a.la > 0) out.la = a.la;
+          if (a.jimok) out.jimok = a.jimok;
+          if (a.gongsiPpp > 0) out.gongsiPpp = a.gongsiPpp;
+          if (a.gongsiYear) out.gongsiYear = a.gongsiYear;
+          if (a.landUse) out.landUse = a.landUse;
+          if (a.roadFlag) out.roadFlag = a.roadFlag;
         }).catch(function () {}),
         bldgUrl ? jsonp(bldgUrl).then(function (r) {
           var feats = r && r.response && r.response.result && r.response.result.featureCollection && r.response.result.featureCollection.features;
@@ -727,6 +805,7 @@
         }).catch(function () {}) : Promise.resolve()
       ];
       await Promise.all(tasks);
+      out.pnu = pnu;
       if (out.la > 0 || out.gongsiPpp > 0 || out.ba > 0 || out.landUse) return out;
     } catch (e) {}
     return null;
@@ -778,6 +857,8 @@
   async function resolveTarget() {
     var q = (S.addr || "").trim();
     S.nearbyAll = [];
+    S.parcels = [];
+    S.parcelMsg = "";
     S.maskedDeal = null;
     S.dcShownList = null;
     S.picksTouched = false;
@@ -912,11 +993,19 @@
       applyVworld(vwRes);
     }
 
+    // 다필지 구성 시작: [0]은 대표 필지, 추가 필지는 [필지 추가]나 ?addresses= 로 붙는다
+    S.parcels = [{
+      addr: S.addr, pnu: S.targetPnu || "", la: td.la || 0,
+      gongsiPpp: td.gongsiPpp || 0, gongsiYear: td.gongsiYear || "",
+      jimok: td.jimok || "", landUse: td.landUse || "",
+      lat: td.lat || 0, lng: td.lng || 0, checked: true
+    }];
+
     DC.$("#ad-h1").textContent = S.addr;
     DC.$("#ad-search-input").value = S.addr;
     var volLink = DC.$("#ad-vol-link");
     if (volLink) {
-      volLink.href = "volume.html?address=" + encodeURIComponent(S.addr) +
+      volLink.href = "volume.html?address=" + encodeURIComponent(S.addr) + parcelUrlQuery() +
         (S.explicitLat && S.explicitLng ? "&lat=" + S.explicitLat + "&lng=" + S.explicitLng : "");
     }
     DC.renderNav("dealcheck", S.addr);
@@ -950,9 +1039,285 @@
     });
   }
 
+
+  /* ================= 다필지 구성 (필지 추가) ================= */
+  // S.parcels[0]은 대표 필지(= S.targetDeal). 지번·면적·공시지가는 항상 targetDeal에서 읽어
+  // 공부 입력(수동 입력)으로 값이 바뀌어도 목록과 합산이 같이 따라오게 한다.
+  function parcelViewRows() {
+    var d = S.targetDeal || {};
+    return (S.parcels || []).map(function (p, i) {
+      var base = i === 0;
+      return {
+        i: i, base: base, checked: p.checked !== false,
+        addr: base ? (S.addr || p.addr || "") : (p.addr || ""),
+        pnu: base ? (S.targetPnu || p.pnu || "") : (p.pnu || ""),
+        la: base ? (d.la || 0) : (p.la || 0),
+        gongsiPpp: base ? (d.gongsiPpp || 0) : (p.gongsiPpp || 0),
+        gongsiYear: base ? (d.gongsiYear || "") : (p.gongsiYear || ""),
+        jimok: base ? (d.jimok || "") : (p.jimok || ""),
+        landUse: base ? (d.landUse || "") : (p.landUse || "")
+      };
+    });
+  }
+  function isMultiParcel() { return (S.parcels || []).length > 1; }
+  function checkedParcelRows() {
+    return parcelViewRows().filter(function (r) { return r.checked; });
+  }
+  // 실제로 2필지 이상을 합산 중인가 (체크 해제 상태 반영)
+  function aggActive() { return checkedParcelRows().length > 1; }
+  // 합산 대지면적(㎡): 1필지면 대표 필지 면적 그대로
+  function aggLa() {
+    var d = S.targetDeal;
+    if (!isMultiParcel()) return (d && d.la) || 0;
+    var tot = checkedParcelRows().reduce(function (a, r) { return a + (r.la || 0); }, 0);
+    return tot > 0 ? tot : ((d && d.la) || 0);
+  }
+  // 합산 공시지가: 평당 단가는 면적가중 평균, 합계는 필지별 (평당 × 면적)의 합
+  function aggGongsi() {
+    var d = S.targetDeal;
+    if (!isMultiParcel()) {
+      var p0 = (d && d.gongsiPpp) || 0, la0 = aggLa();
+      return { ppp: p0, total: (p0 > 0 && la0 > 0) ? p0 * (la0 / DC.PY) : 0, n: p0 > 0 ? 1 : 0 };
+    }
+    var total = 0, py = 0, n = 0;
+    checkedParcelRows().forEach(function (r) {
+      if (!(r.gongsiPpp > 0) || !(r.la > 0)) return;
+      total += r.gongsiPpp * (r.la / DC.PY);
+      py += r.la / DC.PY;
+      n++;
+    });
+    return { ppp: py > 0 ? total / py : 0, total: total, n: n };
+  }
+  // 용도지역만 짧게 (예: "제2종일반주거지역·지구단위계획구역" → "제2종일반주거지역")
+  function useZoneShort(landUse) {
+    var names = String(landUse || "").split(/\s*,\s*/).filter(Boolean);
+    var zones = names.filter(function (n) { return USE_ZONE_RE.test(n); });
+    return (zones.length ? zones : names).slice(0, 2).join("·");
+  }
+
+  function parcelItemHtml(r) {
+    var meta = [];
+    if (r.jimok) meta.push("지목 " + DC.esc(r.jimok));
+    var z = useZoneShort(r.landUse);
+    if (z) meta.push(DC.esc(z));
+    meta.push(r.la > 0 ? "대지 <b class=\"num\">" + DC.fmtArea(r.la) + "</b>" : "면적 미확인");
+    meta.push(r.gongsiPpp > 0 ? "공시지가 <b class=\"num\">" + DC.fmtPpp(r.gongsiPpp) + "</b>" : "공시지가 미확인");
+    return '<div class="ad-parcel-item' + (r.checked ? ' on' : '') + '">' +
+      (r.base
+        ? '<span class="ad-parcel-tag">대표</span>'
+        : '<input type="checkbox" data-parcel="' + r.i + '"' + (r.checked ? ' checked' : '') + ' aria-label="이 필지를 합산에 포함" />') +
+      '<span class="ad-parcel-txt"><b>' + DC.esc(r.addr || "-") + '</b><small>' + meta.join(" · ") + '</small></span>' +
+      (r.base ? '' : '<button type="button" class="ad-parcel-del" data-del="' + r.i + '" aria-label="이 필지 삭제">삭제 ✕</button>') +
+      '</div>';
+  }
+
+  function parcelBoxHtml() {
+    var rows = parcelViewRows();
+    if (!rows.length) return '';
+    var cs = rows.filter(function (r) { return r.checked; });
+    var la = aggLa(), g = aggGongsi();
+    var sum = [];
+    sum.push('<b>' + (cs.length > 1 ? cs.length + '필지 합산' : '1필지') + '</b>');
+    sum.push('대지 <b class="num">' + (la > 0 ? DC.fmtAreaHtml(la) : '-') + '</b>');
+    if (g.total > 0) {
+      sum.push('개별공시지가 합계 <b class="num">' + DC.fmtEok(g.total) + '</b>' +
+        (g.n > 1 ? ' <span class="ad-parcel-sub">(면적가중 평균 ' + DC.fmtPpp(g.ppp) + ')</span>' : ''));
+    }
+    return '<div class="ad-sec" id="ad-parcel-sec">' +
+      '<div class="ad-sec-head" style="margin-bottom:8px">' +
+        '<h3>대상 필지 <span class="fs-caption" style="color:var(--muted); font-weight:600">' + (isMultiParcel() ? '2개 이상 필지 합산 검토' : '필지 1개') + '</span></h3>' +
+        '<button type="button" class="dc-btn fs-label" id="ad-parcel-add" style="padding:5px 10px">＋ 필지 추가</button>' +
+      '</div>' +
+      '<div class="ad-parcel-box">' +
+        '<div class="ad-parcel-addbox" id="ad-parcel-addbox" hidden>' +
+          '<div class="dc-search-wrap">' +
+            '<input type="text" id="ad-parcel-input" placeholder="추가할 필지 주소 (지번·도로명)" autocomplete="off" />' +
+            '<div class="dc-suggest" id="ad-parcel-suggest" hidden></div>' +
+          '</div>' +
+          '<div class="ad-parcel-addact">' +
+            '<button type="button" class="dc-btn dc-btn-navy fs-label" id="ad-parcel-ok">추가</button>' +
+            '<button type="button" class="dc-btn fs-label" id="ad-parcel-cancel">취소</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ad-parcel-list">' + rows.map(parcelItemHtml).join("") + '</div>' +
+        '<div class="ad-parcel-sum">' + sum.join(' · ') + '</div>' +
+        (S.parcelMsg ? '<div class="ad-parcel-msg">' + DC.esc(S.parcelMsg) + '</div>' : '') +
+        '<div class="ad-parcel-note">대표 필지를 기준으로 인근 실거래·상권·지도를 조회하고, 대지면적과 공시지가는 체크한 필지를 합산해 가격을 계산합니다.' +
+          (isMultiParcel() ? ' 건물 잔존가치는 대표 필지 기준입니다.' : '') + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function bindParcelBox() {
+    var addBtn = DC.$("#ad-parcel-add");
+    if (!addBtn) return;
+    var box = DC.$("#ad-parcel-addbox");
+    var inp = DC.$("#ad-parcel-input");
+    var sug = DC.$("#ad-parcel-suggest");
+    function closeAdd() { if (!box) return; box.hidden = true; if (inp) inp.value = ""; if (sug) sug.hidden = true; }
+    addBtn.onclick = function () {
+      if (!box) return;
+      if (!box.hidden) { closeAdd(); return; }
+      box.hidden = false;
+      setTimeout(function () { if (inp) inp.focus(); }, 30);
+    };
+    var cancel = DC.$("#ad-parcel-cancel");
+    if (cancel) cancel.onclick = closeAdd;
+    var ok = DC.$("#ad-parcel-ok");
+    if (ok) ok.onclick = function () {
+      var v = (inp && inp.value || "").trim();
+      if (!v) { if (inp) inp.focus(); return; }
+      closeAdd();
+      addParcelByAddr(v);
+    };
+    if (inp) {
+      inp.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        if (ok) ok.click();
+      });
+      try { DC.attachAutocomplete(inp, sug, function (addr) { closeAdd(); addParcelByAddr(addr); }); } catch (e) {}
+    }
+    DC.$$("#ad-parcel-sec [data-del]").forEach(function (el) {
+      el.onclick = function () { removeParcel(parseInt(el.getAttribute("data-del"), 10)); };
+    });
+    DC.$$("#ad-parcel-sec [data-parcel]").forEach(function (el) {
+      el.onchange = function () {
+        var i = parseInt(el.getAttribute("data-parcel"), 10);
+        var p = (S.parcels || [])[i];
+        if (!p) return;
+        p.checked = el.checked;
+        S.parcelMsg = "";
+        syncParcelUrl();
+        renderPanel(); renderMap();
+      };
+    });
+  }
+
+  // 주소 → 필지(PNU) → 면적·공시지가·용도지역. 지번이면 필지검색, 도로명이면 좌표 경유.
+  function lookupParcelDetail(addr) {
+    return new Promise(function (resolve) {
+      DC.vworldParcelLookup(addr, function (hit) {
+        if (hit && hit.status === "ok" && hit.pnu) {
+          resolve({ pnu: hit.pnu, addr: hit.parcel || addr, lat: hit.lat, lng: hit.lng });
+          return;
+        }
+        DC.vworldRoadLookup(addr, function (rd) {
+          if (!rd || rd.status !== "ok") { resolve(null); return; }
+          DC.vworldPointParcel(rd.lat, rd.lng, function (pp) {
+            if (!pp || !pp.pnu) { resolve(null); return; }
+            resolve({ pnu: pp.pnu, addr: pp.addr || addr, lat: rd.lat, lng: rd.lng });
+          });
+        });
+      });
+    });
+  }
+
+  // 필지 1개를 조회해 목록에 붙인다 (URL 복원·필지 추가가 함께 쓴다)
+  function pushParcelByAddr(addr) {
+    return lookupParcelDetail(addr).then(function (hit) {
+      if (!hit) return { ok: false, reason: "notfound" };
+      var dup = (S.parcels || []).some(function (p, i) {
+        return (i === 0 ? (S.targetPnu || p.pnu) : p.pnu) === hit.pnu;
+      });
+      if (dup) return { ok: false, reason: "dup" };
+      return withTimeout(fetchNedAttrs(hit.pnu), 9000).then(function (a) {
+        a = a || {};
+        S.parcels.push({
+          addr: hit.addr, pnu: hit.pnu,
+          la: a.la || 0, gongsiPpp: a.gongsiPpp || 0, gongsiYear: a.gongsiYear || "",
+          jimok: a.jimok || "", landUse: a.landUse || "",
+          lat: hit.lat || 0, lng: hit.lng || 0, checked: true
+        });
+        return { ok: true };
+      });
+    }).catch(function () { return { ok: false, reason: "error" }; });
+  }
+
+  function parcelAddedMessage() {
+    var la = aggLa(), g = aggGongsi();
+    return "필지를 추가했습니다. " + (aggActive() ? "합산 " : "") + "대지 " +
+      (la > 0 ? DC.fmtArea(la) : "면적 미확인") +
+      (g.total > 0 ? " · 공시지가 합계 " + DC.fmtEok(g.total) : "") + " 기준으로 다시 계산했습니다.";
+  }
+
+  function addParcelByAddr(addrText) {
+    var addr = String(addrText || "").trim();
+    if (!addr || S.parcelBusy) return;
+    S.parcelBusy = true;
+    S.parcelMsg = "'" + addr + "' 필지를 확인하는 중입니다…";
+    renderPanel();
+    pushParcelByAddr(addr).then(function (res) {
+      if (res.ok) S.parcelMsg = parcelAddedMessage();
+      else if (res.reason === "dup") S.parcelMsg = "이미 대상 필지에 포함된 필지입니다.";
+      else if (res.reason === "notfound") S.parcelMsg = "필지를 찾지 못했습니다. 지번(예: 역삼동 825-2)이나 도로명 주소를 다시 확인해 주세요.";
+      else S.parcelMsg = "필지를 추가하지 못했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.";
+      if (res.ok) syncParcelUrl();
+      S.parcelBusy = false;
+      computeNearby();
+      renderPanel();
+      renderMap();
+    });
+  }
+
+  // ?addresses= 로 넘어온 추가 필지를 순서대로 복원한다 (새로고침·규모검토 ↔ 가격검토 이동)
+  function loadParcelsFromUrl() {
+    if (initAddresses.length < 2 || S.lookupState !== "ok") return;
+    var rest = initAddresses.slice(1);
+    (function next() {
+      var a = rest.shift();
+      if (!a) {
+        if (isMultiParcel()) {
+          S.parcelMsg = "주소에 담긴 필지 구성을 불러왔습니다. 합산 대지 " + DC.fmtArea(aggLa()) + " 기준입니다.";
+        }
+        syncParcelUrl();
+        computeNearby();
+        renderPanel();
+        renderMap();
+        return;
+      }
+      pushParcelByAddr(a).then(function () { next(); });
+    })();
+  }
+
+  function removeParcel(i) {
+    if (!(i > 0)) return;
+    if (!(S.parcels || [])[i]) return;
+    S.parcels.splice(i, 1);
+    S.parcelMsg = isMultiParcel()
+      ? "필지를 삭제했습니다. 남은 필지 합산으로 다시 계산했습니다."
+      : "추가 필지를 모두 삭제했습니다. 대표 필지 1필지 기준입니다.";
+    syncParcelUrl();
+    computeNearby();
+    renderPanel();
+    renderMap();
+  }
+
+  // 대표 필지 + 추가 필지를 URL에 남겨 새로고침·규모검토 링크로 이어지게 한다 (기존 ?address= 하위 호환)
+  function parcelUrlQuery() {
+    var list = (S.parcels || []).map(function (p) { return p.addr; }).filter(Boolean);
+    return (list.length > 1 ? "&addresses=" + encodeURIComponent(list.join(",")) : "");
+  }
+  function syncParcelUrl() {
+    if (!S.hasTarget || !S.addr) return;
+    var qs = "address=" + encodeURIComponent(S.addr) +
+      (S.explicitLat && S.explicitLng ? "&lat=" + S.explicitLat.toFixed(6) + "&lng=" + S.explicitLng.toFixed(6) : "") +
+      "&tab=" + S.tab + parcelUrlQuery();
+    try { window.history.replaceState(null, "", "address.html?" + qs); } catch (e) {}
+    updateCrossLinks();
+  }
+  function updateCrossLinks() {
+    if (!S.addr) return;
+    var href = "volume.html?address=" + encodeURIComponent(S.addr) + parcelUrlQuery();
+    var banner = document.querySelector(".ad-vol-banner");
+    if (banner) banner.href = href;
+    var vl = DC.$("#ad-vol-link");
+    if (vl) vl.href = href;
+  }
+
   function computeNearby() {
     var tLat = S.targetLat, tLng = S.targetLng;
-    var tLa = S.targetDeal.la || 0;
+    var tLa = aggLa();
     var list = [];    for (var i = 0; i < DC.deals.length; i++) {
       var d = DC.deals[i];
       if (Math.abs(d.lat - tLat) > 0.022 || Math.abs(d.lng - tLng) > 0.026) continue;
@@ -988,6 +1353,9 @@
   function isSameParcel(d) {
     var t = S.targetDeal;
     if (!t || !d) return false;
+    // 다필지: 추가한 필지의 거래도 대상지 본인으로 본다
+    if (d.pn && (S.parcels || []).some(function (p) { return p.pnu && p.pnu === d.pn; })) return true;
+    if (d.addr && (S.parcels || []).some(function (p) { return p.addr && p.addr === d.addr; })) return true;
     if (t.pn && d.pn && String(t.pn) === String(d.pn)) return true;
     if (t.addr && d.addr && t.addr === d.addr) return true;
     return !!(t.dn && d.dn && t.dn === d.dn && t.j && d.j && t.j === d.j);
@@ -1080,13 +1448,14 @@
     var st = pickOutlierStat(pool);
     var picks = pool.filter(function (x) { return S.selectedPicks[dealKey(x.deal)] && x.deal.lppp > 0; });
     if (!picks.length) return null;
+    var tLa = aggLa();          // 다필지면 합산 대지면적
     var adjusted = picks.map(function (x) {
       var d = x.deal;
       var ta = timeAdjustInfo(d.d, d.sido);
       var timeAdj = ta.factor;
       var sizeAdj = 1.0;
-      if (S.targetDeal.la > 0 && d.la > 0) {
-        var r = S.targetDeal.la / d.la;
+      if (tLa > 0 && d.la > 0) {
+        var r = tLa / d.la;
         if (r > 1.5) sizeAdj = 0.96;
         else if (r < 0.67) sizeAdj = 1.04;
       }
@@ -1115,7 +1484,7 @@
     var sumW = used.reduce(function (s, a) { return s + a.weight; }, 0) || 1;
     used.forEach(function (a) { a.share = (a.weight / sumW) * 100; });
     var rawEstLandPpp = used.reduce(function (s, a) { return s + a.adjPpp * (a.weight / sumW); }, 0);
-    var gongsiPpp = S.targetDeal.gongsiPpp || 0;
+    var gongsiPpp = aggGongsi().ppp || 0;   // 다필지면 면적가중 평균 공시지가
     var gongsiMultApplied = 0;
     var estLandPpp = rawEstLandPpp;
     if (gongsiPpp > 0) {
@@ -1125,8 +1494,8 @@
         estLandPpp = gongsiPpp * minMult;
       }
     }
-    var hasArea = S.targetDeal.la > 0;
-    var targetLandPy = hasArea ? (S.targetDeal.la / DC.PY) : 0;
+    var hasArea = tLa > 0;
+    var targetLandPy = hasArea ? (tLa / DC.PY) : 0;
     var estLandTotal = hasArea ? estLandPpp * targetLandPy : 0;
     // 건물 잔존가치: 연면적·준공연도가 모두 있을 때만 산정
     var hasBldgInfo = !!(S.targetDeal.yb > 0 && S.targetDeal.ba > 0);
@@ -1219,7 +1588,7 @@
         '<div style="padding:12px 14px;min-width:210px;font-family:var(--font-sans)">' +
           '<div class="fs-body" style="font-weight:800; color:#112b23">' + DC.esc(S.targetDeal.shortAddr) + '</div>' +
           '<div class="fs-label" style="color:#5d746a; margin-top:2px">' + DC.esc(S.targetDeal.u || S.targetDeal.k) + '</div>' +
-          (S.targetDeal.la ? '<div style="color:#13251e; margin-top:5px" class="num fs-label">토지 ' + DC.fmtArea(S.targetDeal.la) + '</div>' : '') +
+          (aggLa() ? '<div style="color:#13251e; margin-top:5px" class="num fs-label">토지 ' + DC.fmtArea(aggLa()) + (aggActive() ? ' (합산)' : '') + '</div>' : '') +
           '<div style="display:flex;gap:6px;margin-top:9px">' +
             '<button class="fs-label" type="button" id="t-iw-detail" style="flex:1; height:28px; border-radius:7px; border:1px solid #d3e0d8; background:#fff; font-weight:700; cursor:pointer">상세</button>' +
             '<button class="fs-label" type="button" id="t-iw-dc" style="flex:1; height:28px; border-radius:7px; background:#112b23; color:#fff; border:none; font-weight:700; cursor:pointer">가격검토</button>' +
@@ -1232,7 +1601,13 @@
         if (b2) b2.onclick = function () { closeInfoPanel(); switchTab("dealcheck"); };
       };
       if (isNarrow()) {
-        openInfoPanel(iwHtml, bindTargetIw);
+        // 같은 대상지에서는 자동으로 다시 열지 않는다 (필지 추가·삭제 후 재렌더링 때 시트가 덮지 않도록)
+        var shEl = document.getElementById("ad-sheet");
+        var sheetOpen = !!(shEl && shEl.classList.contains("on"));
+        if (sheetOpen || S.sheetFor !== S.addr) {
+          S.sheetFor = S.addr;
+          openInfoPanel(iwHtml, bindTargetIw);
+        }
       } else {
         closeInfoPanel();
         MAP.iw.setContent(iwHtml);
@@ -1320,6 +1695,8 @@
   }
 
   function switchTab(tab) {
+    // 탭을 바꾸면 이전 탭의 지도 정보 시트가 새 내용 위에 남지 않게 닫는다 (모바일)
+    closeInfoPanel();
     S.tab = tab;
     DC.$$(".ad-tab").forEach(function (el) { el.classList.toggle("on", el.getAttribute("data-tab") === tab); });
     renderPanel();
@@ -1420,12 +1797,13 @@
       var typeTxt = DC.esc(d.k) + (uTxt && uTxt !== d.k ? ' · ' + DC.esc(uTxt) : '');
       if (d.k === "토지") typeTxt = (d.fl || d.ba) ? "토지 (지상 건물 있음)" : "토지";
       var baTxt = d.ba ? DC.fmtArea(d.ba) : (d.fl ? '구조 ' + DC.esc(d.fl) : '');
+      var aggObj = { la: aggLa(), gongsi: aggGongsi() };
       var kvItems = [
         { k: '유형 · 주용도', v: typeTxt },
         { k: '최근 거래가', v: (d.p ? DC.fmtEok(d.p) + ' <span class="fs-label" style="font-weight:500; color:var(--muted)">(' + DC.fmtDate(d.d) + ')</span>' : ''), num: true },
-        { k: '토지 면적', v: (d.la ? DC.fmtAreaHtml(d.la) : ''), num: true },
+        { k: '토지 면적' + (aggActive() ? ' (합산)' : ''), v: (aggObj.la ? DC.fmtAreaHtml(aggObj.la) : ''), num: true },
         { k: '연면적', v: baTxt, num: true },
-        { k: '개별공시지가' + (d.gongsiYear ? ' <span style="font-weight:500">(' + DC.esc(d.gongsiYear) + ')</span>' : ''), v: (d.gongsiPpp ? DC.fmtPpp(d.gongsiPpp) : ''), num: true },
+        { k: '개별공시지가' + (d.gongsiYear ? ' <span style="font-weight:500">(' + DC.esc(d.gongsiYear) + ')</span>' : ''), v: (aggObj.gongsi.ppp ? DC.fmtPpp(aggObj.gongsi.ppp) : ''), num: true },
         { k: '규모', v: scaleTxt }
       ];
       var kvShown = kvItems.filter(function (it) {
@@ -1502,8 +1880,9 @@
         '</div>';
 
       body.innerHTML =
+        parcelBoxHtml() +
         '<a class="ad-vol-banner" href="volume.html?address=' + encodeURIComponent(d.addr) + '">' +
-          '<span class="fs-body" style="color:#fff; font-weight:700">이 필지로 신축 규모·수지 검토하기</span>' +
+          '<span class="fs-body" style="color:#fff; font-weight:700">이 ' + (aggActive() ? checkedParcelRows().length + '필지로' : '필지로') + ' 신축 규모·수지 검토하기</span>' +
           '<span>규모검토 →</span></a>' +
         '<div class="ad-sec">' +
           '<div class="ad-sec-head">' +
@@ -1520,7 +1899,7 @@
         flowHtml +
         '<div class="ad-sec" id="ov-manual-box" style="' + ((d.la > 0 && !S.showManualBox) ? 'display:none;' : '') + 'border-color:var(--brand-blue);background:#f6faf7">' +
           '<div class="ad-sec-head" style="margin-bottom:8px">' +
-            '<h3 class="fs-h3" >미등록 필지 공부 제원 입력 · 자동 조회</h3>' +
+            '<h3 class="fs-h3" >' + (isMultiParcel() ? '대표 필지' : '미등록 필지') + ' 공부 제원 입력 · 자동 조회</h3>' +
             '<span class="fs-label" style="color:var(--muted)">총액 산출용</span>' +
           '</div>' +
           '<p class="fs-label" style="color:var(--muted); margin-bottom:10px">대지면적과 공시지가가 입력되면 가격검토·리포트에서 <b>총액(예상가격)</b>이 바로 계산됩니다.</p>' +
@@ -1704,6 +2083,7 @@
         var outlierCnt = poolDc.filter(function (x) { return isOutlierPick(x.deal, stDc); }).length;
         var targetHist = (d.pn && DC.byPnu[d.pn]) ? DC.byPnu[d.pn].slice() : (d.p ? [d] : []);
         body.innerHTML =
+          parcelBoxHtml() +
           '<div class="ad-sec">' +
             '<h2 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
             '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다.</p>' +
@@ -1788,6 +2168,7 @@
         var posEst = Math.max(8, Math.min(92, (val.estLandPpp - val.minAdj) / span * 80 + 10));
 
         body.innerHTML =
+          parcelBoxHtml() +
           '<div style="display:flex;justify-content:space-between;align-items:center">' +
             '<button type="button" class="dc-btn fs-label" id="dc-repick" style="padding:6px 11px">← 비교사례 다시 선택</button>' +
             '<span class="fs-label" style="color:var(--muted); font-weight:600">선택 ' + val.picks.length + '건 · 반영 ' + val.usedCount + '건</span>' +
@@ -1873,19 +2254,19 @@
                 '<div style="color:#cce3d6; margin-top:2px" class="num fs-label">' + (valR.hasArea
                   ? (valR.gongsiMultApplied > 0
                     ? '공시지가 ' + DC.fmtPpp(valR.gongsiPpp) + ' × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지보정 (사례 단순평균 ' + DC.fmtPppShort(valR.rawEstLandPpp) + ')'
-                    : '반영 사례 범위 ' + DC.fmtEokFull(valR.minAdj * (d.la / DC.PY)) + ' ~ ' + DC.fmtEokFull(valR.maxAdj * (d.la / DC.PY)))
+                    : '반영 사례 범위 ' + DC.fmtEokFull(valR.minAdj * (aggLa() / DC.PY)) + ' ~ ' + DC.fmtEokFull(valR.maxAdj * (aggLa() / DC.PY)))
                   : '보정 단가 범위 ' + DC.fmtPppShort(valR.minAdj) + ' ~ ' + DC.fmtPppShort(valR.maxAdj) + ' (대지면적 미확인)') + '</div>' +
               '</div>' +
               '<div class="fs-label" style="line-height:1.5; color:#e2f0e8">' +
                 '<div><b>검토 조건</b></div>' +
                 '<div>산정 반영: ' + valR.usedCount + '건' + (valR.excludedCount > 0 ? ' (이상치 ' + valR.excludedCount + '건 제외)' : '') + ' · 반경 ' + S.dcRadiusM + 'm · 최근 ' + S.dcYears + '년</div>' +
                 '<div>시점수정: ' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률 (기준 ' + valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) + ')' : '미적용') + '</div>' +
-                '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(d.la) : ' (대지면적 입력 전)') + '</div>' +
+                '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(aggLa()) + (aggActive() ? ' (합산)' : '') : ' (대지면적 입력 전)') + '</div>' +
                 '<div>+ 건물 잔존가치: ' + (valR.hasBldgInfo && valR.estBldgTotal > 0 ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</div>' +
               '</div>' +
             '</div>' +
             '<div class="kpi-row-4 rep-avoid-break">' +
-              '<div class="kpi"><span class="kpi-label">대상 대지</span><strong class="kpi-val num">' + DC.fmtArea(d.la) + '</strong></div>' +
+              '<div class="kpi"><span class="kpi-label">대상 대지' + (aggActive() ? ' (합산)' : '') + '</span><strong class="kpi-val num">' + DC.fmtArea(aggLa()) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">보정 토지단가</span><strong class="kpi-val num">' + DC.fmtPppShort(valR.estLandPpp) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">단가 범위</span><strong class="num fs-body" >' + DC.fmtPppShort(valR.minAdj) + '~' + DC.fmtPppShort(valR.maxAdj) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">주변 500m 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med500R) + '</strong></div>' +
@@ -1897,10 +2278,29 @@
               '대상지 실거래 이력 — 본 필지는 <b>' + d.d + ' ' + DC.fmtEokFull(d.p) + '</b>(' + DC.fmtPpp(d.lppp) + ')에 거래된 이력이 있습니다.' +
             '</div>' : '') +
 
+          (aggActive() ?
+            '<div class="rep-sec-title"><span>대상 필지 구성 (' + checkedParcelRows().length + '필지 합산)</span></div>' +
+            '<table class="rep-tbl rep-avoid-break">' +
+              '<tr><th>지번 · 지목/용도지역</th><th style="width:22%; text-align:right">대지면적</th><th style="width:26%; text-align:right">개별공시지가</th></tr>' +
+              checkedParcelRows().map(function (r) {
+                var zz = [];
+                if (r.jimok) zz.push(DC.esc(r.jimok));
+                var uz = useZoneShort(r.landUse);
+                if (uz) zz.push(DC.esc(uz));
+                return '<tr><td>' + DC.esc(r.addr || '-') + (r.base ? ' <span class="fs-caption" style="color:var(--muted)">(대표)</span>' : '') +
+                  (zz.length ? '<br><span class="fs-caption" style="color:var(--muted); font-weight:500">' + zz.join(' · ') + '</span>' : '') + '</td>' +
+                  '<td class="num" style="text-align:right">' + DC.fmtArea(r.la) + '</td>' +
+                  '<td class="num" style="text-align:right">' + (r.gongsiPpp > 0 ? DC.fmtPpp(r.gongsiPpp) : DC.empty()) + '</td></tr>';
+              }).join("") +
+              '<tr style="background:#f2f8f4"><td><b>합계</b></td><td class="num" style="text-align:right"><b>' + DC.fmtArea(aggLa()) + '</b></td>' +
+                '<td class="num" style="text-align:right"><b>' + (aggGongsi().total > 0 ? DC.fmtEok(aggGongsi().total) : DC.empty()) + '</b></td></tr>' +
+            '</table>' +
+            '<div class="fs-caption" style="margin-top:5px; color:var(--muted); line-height:1.45; font-weight:500">※ 대표 필지를 기준으로 인근 실거래·입지를 조회하고, 대지면적과 공시지가는 위 필지를 합산했습니다. 건물 잔존가치는 대표 필지 기준입니다.</div>'
+            : '') +
           '<div class="rep-sec-title"><span>대상 부동산 개요</span></div>' +
           '<table class="rep-tbl rep-avoid-break">' +
             '<tr><th style="width:17%">유형</th><td style="width:33%">' + DC.esc(typeLabel(d)) + '</td><th style="width:17%">주용도</th><td style="width:33%">' + (purpsLabel(d) ? DC.esc(purpsLabel(d)) : DC.empty()) + '</td></tr>' +
-            '<tr><th>대지면적</th><td class="num">' + DC.fmtArea(d.la) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : DC.empty()) + '</td></tr>' +
+            '<tr><th>대지면적' + (aggActive() ? ' (합산)' : '') + '</th><td class="num">' + DC.fmtArea(aggLa()) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : DC.empty()) + '</td></tr>' +
             '<tr><th>준공연도</th><td>' + (complYearLabel(d.yb) ? '<span class="num">' + complYearLabel(d.yb) + '</span>' : DC.empty()) + '</td><th>규모</th><td>' + (d.fl ? DC.esc(d.fl) : DC.empty()) + '</td></tr>' +
           '</table>' +
 
@@ -1915,13 +2315,16 @@
             '<div class="rep-loc-card">' +
               '<div class="rep-loc-card-t">토지이용계획</div>' +
               '<div class="rep-loc-card-s">' + DC.esc(d.addr) + '</div>' +
-              '<div class="rep-land-row"><span>개별공시지가' + (d.gongsiYear ? ' (' + DC.esc(d.gongsiYear) + ')' : '') + '</span><strong class="kpi-val num">' +
-                ((d.gongsiPpp || (valR && valR.gongsiPpp > 0))
-                  ? DC.fmtPpp(d.gongsiPpp || valR.gongsiPpp) + (d.la > 0 ? ' (계 ' + DC.fmtEok((d.gongsiPpp || valR.gongsiPpp) * (d.la / DC.PY)) + ')' : '')
-                  : DC.empty()) +
-              '</strong></div>' +
+              (function () {
+                var gg = aggGongsi();
+                var gppp = gg.ppp || (valR && valR.gongsiPpp) || 0;
+                var gtot = gg.total || (gppp > 0 && aggLa() > 0 ? gppp * (aggLa() / DC.PY) : 0);
+                return '<div class="rep-land-row"><span>개별공시지가' + (d.gongsiYear ? ' (' + DC.esc(d.gongsiYear) + ')' : '') + (aggActive() ? ' · 합산' : '') + '</span><strong class="kpi-val num">' +
+                  (gppp > 0 ? DC.fmtPpp(gppp) + (gtot > 0 ? ' (계 ' + DC.fmtEok(gtot) + ')' : '') : DC.empty()) +
+                '</strong></div>';
+              })() +
               '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + (d.landUse ? DC.esc(orderLandUse(String(d.landUse).split(/\s*,\s*/))) : DC.empty()) + '</strong></div>' +
-              '<div class="rep-land-row"><span>지목 / 대지면적</span><strong class="kpi-val num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(d.la) + '</strong></div>' +
+              '<div class="rep-land-row"><span>지목 / 대지면적' + (aggActive() ? ' (합산)' : '') + '</span><strong class="kpi-val num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(aggLa()) + '</strong></div>' +
               '<div class="rep-land-row"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
               (function () {
                 var zg = zoneGuide(d.landUse);
@@ -1941,7 +2344,7 @@
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
                 '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 거리 가중 · 시점수정·규모보정 평균</td></tr>' +
                 (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지 프리미엄 하한 반영</td></tr>' : '') +
-                '<tr><td>× 대상 대지면적</td><td class="num" style="text-align:right">' + DC.fmtArea(d.la) + '</td><td>공부상 대지면적</td></tr>' +
+                '<tr><td>× 대상 대지면적' + (aggActive() ? ' (필지 합산)' : '') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggLa()) + '</td><td>' + (aggActive() ? '체크한 ' + checkedParcelRows().length + '필지 공부상 대지면적 합' : '공부상 대지면적') + '</td></tr>' +
                 '<tr><td>= 대상 토지가치</td><td class="num" style="text-align:right"><b>' + DC.fmtEokFull(valR.estLandTotal) + '</b></td><td>토지 단가 × 대지면적</td></tr>' +
                 '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + (valR.hasBldgInfo ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</td><td>' + (valR.hasBldgInfo
                   ? (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/' + valR.bLife + '년)'
@@ -1977,7 +2380,7 @@
           '<div class="rep-sec-title" style="margin-top:16px"><span>주변 주요 실거래 (반경 500m 내)</span></div>' +
           '<div class="rep-tbl-scroll"><table class="rep-tbl rep-avoid-break">' +
             '<tr><th>구분</th><th>계약일</th><th>소재지</th><th style="text-align:right">거래금액</th><th style="text-align:right">토지면적</th><th style="text-align:right">평당가</th><th style="text-align:right">거리</th></tr>' +
-            '<tr class="is-target"><td>대상지</td><td>' + (d.d || '-') + '</td><td>' + DC.esc(d.shortAddr) + '</td><td class="num" style="text-align:right">' + (d.p ? DC.fmtEok(d.p) : '-') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(d.la) + '</td><td class="num" style="text-align:right">' + (d.lppp ? DC.fmtPppShort(d.lppp) : '-') + '</td><td class="num" style="text-align:right">0m</td></tr>' +
+            '<tr class="is-target"><td>대상지</td><td>' + (d.d || '-') + '</td><td>' + DC.esc(d.shortAddr) + '</td><td class="num" style="text-align:right">' + (d.p ? DC.fmtEok(d.p) : '-') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggActive() ? aggLa() : d.la) + '</td><td class="num" style="text-align:right">' + (d.lppp ? DC.fmtPppShort(d.lppp) : '-') + '</td><td class="num" style="text-align:right">0m</td></tr>' +
             nearTableRows.map(function (x) {
               return '<tr><td>주변</td><td>' + x.deal.d + '</td><td>' + DC.esc(x.deal.shortAddr) + '</td><td class="num" style="text-align:right">' + DC.fmtEok(x.deal.p) + '</td><td class="num" style="text-align:right">' + DC.fmtArea(x.deal.la) + '</td><td class="num" style="text-align:right">' + DC.fmtPppShort(x.deal.lppp) + '</td><td class="num" style="text-align:right">' + (x.exact ? '' : '약 ') + Math.round(x.dist) + 'm</td></tr>';
             }).join("") +
@@ -2018,6 +2421,8 @@
         });
       }
     }
+    bindParcelBox();
+    updateCrossLinks();
   }
 
   DC.$$(".ad-tab").forEach(function (btn) {
@@ -2158,6 +2563,7 @@
     resolveTarget().then(function () {
       if (MAP.ready) MAP.map.setCenter(new naver.maps.LatLng(S.targetLat, S.targetLng));
       switchTab(S.tab);
+      loadParcelsFromUrl();
     });
   });
 })();

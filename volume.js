@@ -771,12 +771,19 @@
     });
   }
 
+  // 다필지 구성은 가격검토로 그대로 넘긴다 (address.html?addresses=)
+  function parcelQuery() {
+    var list = (S.parcels || []).map(function (p) { return p.addr; }).filter(Boolean);
+    return list.length > 1 ? "&addresses=" + encodeURIComponent(list.join(",")) : "";
+  }
   function updatePriceLink() {
     var a = $("#vs-price-link");
     if (!a) return;
     if (S.addr) {
-      a.href = "address.html?address=" + encodeURIComponent(S.addr) + "&tab=dealcheck";
-      a.textContent = "이 필지 가격검토 →";
+      a.href = "address.html?address=" + encodeURIComponent(S.addr) + "&tab=dealcheck" + parcelQuery();
+      a.textContent = (S.parcels && S.parcels.length > 1)
+        ? "이 " + S.parcels.length + "필지 가격검토 →"
+        : "이 필지 가격검토 →";
     } else {
       a.href = "address.html?tab=dealcheck";
       a.textContent = "가격검토 →";
@@ -872,34 +879,55 @@
     loadDistricts().then(function () {
       if (!S.params || S.paramsAddr !== S.addr) { S.params = defaultParams(); S.paramsAddr = S.addr; }
       S.ready = true;
+      updatePriceLink();
       renderAll(true);
       setStatus("필지 구성을 반영했습니다. 구성 필지 " + checkedParcels().length + "개 · 대장상 대지 " + m2p(S.la), "ok");
     });
   }
-  function addParcel(addr) {
-    setStatus("필지를 추가하는 중입니다…");
-    lookupPnu(addr, 0, 0).then(function (base) {
+  // 필지 1개 조회(PNU·경계·대장면적) — 재계산은 호출한 쪽에서 한 번만 한다
+  function addParcelAsync(addr) {
+    return lookupPnu(addr, 0, 0).then(function (base) {
       return vwData({
         data: "LP_PA_CBND_BUBUN", geomFilter: "POINT(" + base.lng + " " + base.lat + ")",
         size: 1, page: 1, geometry: "true", attribute: "true"
       }).then(function (r) {
         var f = feats(r)[0];
         var ring = f ? ringOf(f) : [];
-        if (!ring.length) { setStatus("필지 경계를 찾지 못했습니다. 다른 번지로 시도해 주세요.", "err"); return; }
+        if (!ring.length) { var e = new Error("ring"); e.kind = "ring"; throw e; }
         return vwNed("ladfrlList", { pnu: base.pnu, numOfRows: 1, pageNo: 1 }).then(function (lr) {
           var lf = lr && lr.ladfrlVOList && lr.ladfrlVOList.ladfrlVOList && lr.ladfrlVOList.ladfrlVOList[0];
           return lf ? (parseFloat(lf.lndpclAr) || 0) : 0;
         }).catch(function () { return 0; }).then(function (la) {
           if ((S.parcels || []).some(function (p) { return p.pnu === base.pnu; })) {
-            setStatus("이미 추가된 필지입니다.", "err"); return;
+            var e2 = new Error("dup"); e2.kind = "dup"; throw e2;
           }
           S.parcels.push({ pnu: base.pnu, addr: base.addr, la: la, ring: ring, checked: true });
-          applyParcelChange();
+          return true;
         });
       });
-    }).catch(function () {
-      setStatus("필지를 추가하지 못했습니다. 주소를 확인해 주세요.", "err");
     });
+  }
+  function addParcel(addr) {
+    setStatus("필지를 추가하는 중입니다…");
+    return addParcelAsync(addr).then(function () {
+      applyParcelChange();
+    }).catch(function (e) {
+      var kind = e && e.kind;
+      if (kind === "dup") setStatus("이미 추가된 필지입니다.", "err");
+      else if (kind === "ring") setStatus("필지 경계를 찾지 못했습니다. 다른 번지로 시도해 주세요.", "err");
+      else setStatus("필지를 추가하지 못했습니다. 주소를 확인해 주세요.", "err");
+    });
+  }
+  // ?addresses= 로 넘어온 추가 필지를 순서대로 붙이고 마지막에 한 번만 재계산한다
+  function addParcelsFromUrl(list) {
+    var rest = (list || []).slice();
+    var added = 0;
+    (function next() {
+      var a = rest.shift();
+      if (!a) { if (added) applyParcelChange(); return; }
+      setStatus("추가 필지(" + a + ")를 확인하는 중입니다…");
+      addParcelAsync(a).then(function () { added++; }).catch(function () {}).then(next);
+    })();
   }
 
   /* ---------------- 파라미터 ---------------- */
@@ -5779,11 +5807,18 @@
       }, 350);
     }
     var addr = (q.get("address") || "").trim();
+    var extraAddrs = String(q.get("addresses") || "").split(",")
+      .map(function (v) { return v.trim(); }).filter(Boolean);
     var lat = parseFloat(q.get("lat")) || 0;
     var lng = parseFloat(q.get("lng")) || 0;
+    if (!addr && extraAddrs.length) addr = extraAddrs[0];
     if (addr) {
       $("#vs-search-input").value = addr;
-      loadParcel(addr, lat, lng);
+      loadParcel(addr, lat, lng).then(function () {
+        if (!S.pnu || !S.ready) return;   // 대표 필지를 못 찾으면 추가 필지도 붙이지 않는다
+        var rest = extraAddrs.filter(function (a) { return a !== addr; });
+        if (rest.length) addParcelsFromUrl(rest);
+      });
     } else {
       $("#vs-panel-land").innerHTML = '<div class="vs-note">주소를 검색하거나 지도에서 필지를 선택하세요. 예: 서울특별시 강남구 신사동 548-5</div>';
       $("#vs-panel-building").innerHTML = '<div class="vs-note">필지를 선택하면 건축 개요를 계산합니다.</div>';
