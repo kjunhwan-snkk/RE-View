@@ -340,6 +340,60 @@
   }
   .ad-empty-toggle:hover { border-color: var(--brand-blue); color: var(--brand-blue); }
   .kpi-val-sm { display: block; font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); margin-top: 3px; }
+
+  /* ===== 사례비교 지도 핀 — 선택/해제 토글 ===== */
+  .dc-pill-pin.dc-pick-pin { transition: transform .12s, background .12s, border-color .12s, box-shadow .12s, color .12s; }
+  .dc-pill-pin.dc-pick-pin .dc-pick-ck { display: none; }
+  /* 미선택 후보: 연한 회색·낮은 대비 */
+  .dc-pill-pin.dc-pick-pin:not(.selected) {
+    background: rgba(241, 245, 243, .9); border-color: #b9c8c0; color: #5f756b;
+    box-shadow: 0 2px 6px rgba(17, 43, 35, .10); font-weight: 700;
+  }
+  .dc-pill-pin.dc-pick-pin:not(.selected) .dc-pill-badge { background: #a3b5ac; color: #fff; }
+  .dc-pill-pin.dc-pick-pin:not(.selected):hover {
+    background: #e7efea; border-color: #8aa398; color: #112b23; transform: scale(1.04);
+  }
+  /* 선택된 사례: 진한 브랜드 그린 + 체크 뱃지 */
+  .dc-pill-pin.dc-pick-pin.selected {
+    background: #006839; border-color: #fff; color: #fff;
+    box-shadow: 0 4px 12px rgba(0, 104, 57, .40); transform: scale(1.06); z-index: 65;
+  }
+  .dc-pill-pin.dc-pick-pin.selected .dc-pill-badge { background: #fff; color: #006839; }
+  .dc-pill-pin.dc-pick-pin.selected .dc-pick-ck {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%; background: #fff; color: #006839;
+    font-size: 10px; font-weight: 800; line-height: 1; flex-shrink: 0;
+  }
+  /* 핀 선택/해제 안내 토스트 (하단 시트 대신 지도 위 작은 안내) */
+  .ad-map-toast {
+    position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(6px);
+    z-index: 40; max-width: calc(100% - 24px);
+    background: rgba(17, 43, 35, .94); color: #fff; border-radius: var(--radius-chip);
+    padding: 8px 14px; font-size: var(--fs-label); font-weight: 700; line-height: 1.35;
+    box-shadow: 0 6px 18px rgba(17, 43, 35, .28); pointer-events: none;
+    opacity: 0; transition: opacity .16s, transform .16s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ad-map-toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .ad-map-toast[hidden] { display: none; }
+  .ad-map-toast b { color: #8ff0be; font-weight: 800; }
+  @media (max-width: 900px) {
+    .ad-map-toast { bottom: auto; top: 60px; }
+  }
+  /* 선택 0건 안내 */
+  .dc-empty-note {
+    margin-top: 8px; padding: 9px 11px; border-radius: var(--radius-btn);
+    background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
+    color: var(--brand-navy); font-size: var(--fs-label); font-weight: 700; line-height: 1.5;
+  }
+  .dc-hero-empty-t { font-size: var(--fs-h3); font-weight: 800; margin-top: 8px; }
+  .dc-btn:disabled { opacity: .45; cursor: not-allowed; }
+  /* 핀으로 토글된 리스트 행 강조 */
+  @keyframes dcPickFlash {
+    0% { box-shadow: 0 0 0 0 rgba(0, 104, 57, .45); }
+    100% { box-shadow: 0 0 0 9px rgba(0, 104, 57, 0); }
+  }
+  .dc-pick-item.flash { border-color: var(--brand-blue); animation: dcPickFlash .8s ease-out; }
 </style>
 </head>
 <body>
@@ -348,6 +402,7 @@
 <main class="ad-shell">
   <section class="ad-map-wrap">
     <div id="nmap"></div>
+    <div class="ad-map-toast" id="ad-map-toast" role="status" aria-live="polite" hidden></div>
     <div class="ad-search-box dc-search-wrap">
       <form class="ad-search-form" id="ad-search-form">
         <input type="text" id="ad-search-input" placeholder="주소·지번 (예: 강남구 신사동 548-5)" autocomplete="off" />
@@ -416,6 +471,7 @@
     dcRadiusOptions: [250, 500, 750],   // 사례비교 반경 선택지(m)
     dcYears: 3,
     selectedPicks: {},
+    picksTouched: false,   // 사용자가 비교사례를 직접 고르거나 전체 취소함 → 자동 추천으로 덮어쓰지 않음
     dcCalculated: false,
     unit: "total",
     radiusOn: true,
@@ -429,6 +485,8 @@
   };
 
   var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [] };
+  var DC_TOAST_TIMER = 0;
+  var DC_LAST_PIN_CLICK = 0;   // 사례비교 핀 클릭 직후의 지도 click 이벤트 무시용
 
   // ===== 시점수정 · 건물 감가 (감정평가 실무 기준) =====
   // data/land_index.json: 한국부동산원 R-ONE (월) 지역별 지가변동률 2022.01~2026.10 시·도
@@ -1517,7 +1575,7 @@
     list.sort(function (a, b) { return a.dist - b.dist; });
     S.nearbyAll = list;
 
-    if (!Object.keys(S.selectedPicks).length) autoPick();
+    if (!S.picksTouched && !Object.keys(S.selectedPicks).length) autoPick();
   }
 
   function nearbyWithin(radiusM, years) {
@@ -1622,6 +1680,73 @@
       chosen.push(x);
       S.selectedPicks[dealKey(d)] = true;
     });
+  }
+
+  /* ===== 사례비교 지도 핀 ===== */
+  // 지도에 표시할 사례 핀 목록: 목록(dcShownList) 순서 그대로의 번호 + 목록 밖에서 선택된 사례
+  function dcPinList() {
+    var pool = nearbyForDc(S.dcRadiusM, S.dcYears);
+    var shown = (S.dcShownList && S.dcShownList.length) ? S.dcShownList : pool.slice(0, 30);
+    var inList = {};
+    var out = shown.map(function (x, i) { inList[dealKey(x.deal)] = true; return { x: x, num: i + 1 }; });
+    pool.forEach(function (x) {
+      var k = dealKey(x.deal);
+      if (!inList[k] && S.selectedPicks[k]) out.push({ x: x, num: 0 });
+    });
+    return out;
+  }
+
+  function showMapToast(html) {
+    var el = document.getElementById("ad-map-toast");
+    if (!el) return;
+    clearTimeout(DC_TOAST_TIMER);
+    el.innerHTML = html;
+    el.hidden = false;
+    void el.offsetWidth;   // transition 시작용
+    el.classList.add("on");
+    DC_TOAST_TIMER = setTimeout(function () {
+      el.classList.remove("on");
+      setTimeout(function () { if (!el.classList.contains("on")) el.hidden = true; }, 180);
+    }, 1700);
+  }
+
+  function flashPickRow(key) {
+    var rows = document.querySelectorAll(".dc-pick-item");
+    var row = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute("data-k") === key) { row = rows[i]; break; }
+    }
+    if (!row) return;
+    row.classList.add("flash");
+    setTimeout(function () { row.classList.remove("flash"); }, 850);
+    // 모바일은 지도가 화면 위에 있으므로 페이지를 스크롤하지 않는다
+    if (!isNarrow()) { try { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} }
+  }
+
+  // 지도 핀 탭 → 사례 선택 ↔ 해제 (리스트·건수·비준가격 즉시 반영, 지도 시야는 유지)
+  function toggleDcPick(key) {
+    var pool = nearbyForDc(S.dcRadiusM, S.dcYears);
+    var item = null, i;
+    for (i = 0; i < pool.length; i++) { if (dealKey(pool[i].deal) === key) { item = pool[i]; break; } }
+    if (!item) return;
+    var was = !!S.selectedPicks[key];
+    var cnt = selectedPickCount();
+    if (!was && cnt >= 7) {
+      showMapToast("비교사례는 최대 <b>7건</b>까지 선택할 수 있습니다");
+      return;
+    }
+    S.picksTouched = true;
+    if (was) delete S.selectedPicks[key]; else S.selectedPicks[key] = true;
+    var after = was ? cnt - 1 : cnt + 1;
+    var pins = dcPinList();
+    var num = 0;
+    for (i = 0; i < pins.length; i++) { if (dealKey(pins[i].x.deal) === key) { num = pins[i].num; break; } }
+    renderPanel();
+    renderMap();
+    flashPickRow(key);
+    var label = (num > 0 ? num + ". " : "") + DC.esc(item.deal.shortAddr);
+    if (was) showMapToast("선택 해제 · " + label + " <b>" + after + "/7</b>");
+    else showMapToast("<b>✓ 선택</b> · " + label + " <b>" + after + "/7</b>");
   }
 
   function computeValuation() {
@@ -1857,15 +1982,12 @@
         if (S.selectedPicks[dealKey(x.deal)]) { pinNoR++; addNumberedPin(x, pinNoR, true); }
       });
     } else if (S.tab === "dealcheck") {
-      var listDc = S.parcelPickMode ? [] : (S.dcCalculated ? nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40) : (S.dcShownList || nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 30)));
+      // 비교사례 후보 핀: 선택/미선택을 스타일로 구분, 핀 탭으로 선택↔해제(필지 추가 모드에서는 숨김)
+      var pinsDc = S.parcelPickMode ? [] : dcPinList();
       var cntPick = selectedPickCount();
-      DC.$("#ad-map-hint").textContent = "사례 " + cntPick + "/7개 선택 · 반경 " + S.dcRadiusM + "m";
-      var pinNo = 0;
-      listDc.forEach(function (x, i) {
-        var isPicked = !!S.selectedPicks[dealKey(x.deal)];
-        if (S.dcCalculated && !isPicked) return;
-        pinNo++;
-        addNumberedPin(x, S.dcCalculated ? pinNo : i + 1, isPicked);
+      DC.$("#ad-map-hint").textContent = "핀을 눌러 선택·해제 · 사례 " + cntPick + "/7개 선택 · 반경 " + S.dcRadiusM + "m";
+      pinsDc.forEach(function (p) {
+        addDcPickPin(p.x, p.num, !!S.selectedPicks[dealKey(p.x.deal)]);
       });
     }
     updatePickBanner();
@@ -1893,6 +2015,33 @@
   function closeInfoPanel() {
     var sh = document.getElementById("ad-sheet");
     if (sh) sh.classList.remove("on");
+  }
+
+  // 사례비교 전용 핀: 탭하면 하단 시트/정보창 없이 선택 ↔ 해제
+  function addDcPickPin(x, numIdx, selected) {
+    var d = x.deal;
+    var key = dealKey(d);
+    var txt = S.unit === "total" ? DC.fmtEok(d.p) : (d.lppp ? DC.fmtPppShort(d.lppp) : DC.fmtEok(d.p));
+    var mk = new naver.maps.Marker({
+      position: new naver.maps.LatLng(x.lat, x.lng),
+      map: MAP.map,
+      zIndex: selected ? 65 : 40,
+      icon: {
+        content: '<div class="dc-pill-pin dc-pick-pin' + (selected ? ' selected' : '') + '" data-k="' + DC.esc(key) + '">' +
+          '<span class="dc-pill-badge num">' + (numIdx > 0 ? numIdx : '✓') + '</span>' +
+          '<span class="num">' + DC.esc(txt) + '</span>' +
+          (x.exact ? '' : '<span class="dc-pin-approx">약</span>') +
+          '<span class="dc-pick-ck" aria-hidden="true">✓</span>' +
+        '</div>',
+        anchor: new naver.maps.Point(34, 14)
+      }
+    });
+    mk.__dcPickKey = key;
+    naver.maps.Event.addListener(mk, "click", function () {
+      DC_LAST_PIN_CLICK = Date.now();
+      toggleDcPick(key);
+    });
+    MAP.markers.push(mk);
   }
 
   function addNumberedPin(x, numIdx, selected) {
@@ -2317,17 +2466,19 @@
           parcelBoxHtml() +
           '<div class="ad-sec">' +
             '<h2 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
-            '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다.</p>' +
+            '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다. <b style="color:var(--brand-blue)">지도에서 사례 핀을 눌러도 바로 선택·해제</b>됩니다. (선택된 핀은 진한 초록, 미선택은 연회색)</p>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:12px">' +
               '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' +
               '<select id="dc-yr-sel" class="tx-sel"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' +
               '<button type="button" class="dc-btn dc-btn-navy" id="dc-requery" style="height:34px;padding:0 12px">조회</button>' +
             '</div>' +
             '<div class="fs-label" style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; flex-wrap:wrap">' +
-              '<span>후보 <b class="num">' + poolDc.length + '건</b>' + (poolDc.length > listDc.length ? ' 중 <b class="num">' + listDc.length + '건 표시</b>' : '') + ' · <strong class="num" style="color:var(--brand-blue)">' + pickedCnt + '/7건 선택</strong></span>' +
-              '<button type="button" class="dc-btn fs-label" id="dc-auto-pick" style="padding:4px 9px">추천 사례 다시 선택</button>' +
+              '<span>후보 <b class="num">' + poolDc.length + '건</b>' + (poolDc.length > listDc.length ? ' 중 <b class="num">' + listDc.length + '건 표시</b>' : '') + ' · <strong class="num" id="dc-pick-count" style="color:var(--brand-blue)">' + pickedCnt + '/7건 선택</strong></span>' +
+              '<button type="button" class="dc-btn fs-label' + (pickedCnt > 0 ? '' : ' dc-btn-navy') + '" id="dc-auto-pick" style="padding:4px 9px" title="' + (pickedCnt > 0 ? '누르면 선택한 사례가 모두 취소됩니다' : '추천 사례로 다시 채웁니다') + '">' + (pickedCnt > 0 ? '선택 전체 취소' : '추천 사례 선택') + '</button>' +
             '</div>' +
-            (pickedCnt < 3 ? '<div class="ad-sub-warn">선택이 3건 미만이면 표본이 적어 산출 신뢰도가 낮습니다.</div>' : '') +
+            (pickedCnt === 0
+              ? '<div class="dc-empty-note" id="dc-empty-note">사례를 1건 이상 선택하세요 — 목록의 체크박스나 지도 핀을 누르면 선택·해제됩니다.</div>'
+              : (pickedCnt < 3 ? '<div class="ad-sub-warn">선택이 3건 미만이면 표본이 적어 산출 신뢰도가 낮습니다.</div>' : '')) +
             (outlierCnt > 0 ? '<div class="ad-sub-warn">중위 평당가의 1/5 미만·5배 초과 사례 ' + outlierCnt + '건은 추천에서 제외했습니다(최대 7건).</div>' : '') +
             (d.p ? '<div class="fs-label" style="margin-top:10px; padding:9px 11px; background:#f4f8f4; border:1px solid var(--line); border-radius:9px; color:var(--fc-label)">' +
               '<b style="color:var(--brand-navy)">본건 최근 거래</b> · ' + d.d + ' ' + DC.fmtEokFull(d.p) + ' (' + DC.fmtPpp(d.lppp) + ') ' +
@@ -2355,7 +2506,7 @@
               '</div>' +
             '</label>';
           }).join("") +
-          '<button type="button" class="dc-btn dc-btn-navy fs-h3" id="dc-calc-btn" style="width:100%; height:44px; position:sticky; bottom:0">선택한 사례로 가격 확인하기 →</button>';
+          '<button type="button" class="dc-btn dc-btn-navy fs-h3" id="dc-calc-btn" style="width:100%; height:44px; position:sticky; bottom:0"' + (pickedCnt === 0 ? ' disabled' : '') + '>선택한 사례로 가격 확인하기 →</button>';
 
         DC.$("#dc-rad-sel").value = String(S.dcRadiusM);
         DC.$("#dc-yr-sel").value = String(S.dcYears);
@@ -2363,13 +2514,26 @@
           var rSel = Number(DC.$("#dc-rad-sel").value);
           S.dcRadiusM = (S.dcRadiusOptions.indexOf(rSel) >= 0) ? rSel : 500;
           S.dcYears = Number(DC.$("#dc-yr-sel").value);
-          prunePicks();
-          if (selectedPickCount() < 1) autoPick();
+          if (S.picksTouched) {
+            // 직접 고른(또는 전체 취소한) 상태 유지 — 조건 밖으로 밀려난 선택만 정리
+            prunePicks();
+          } else {
+            S.selectedPicks = {};
+            autoPick();
+          }
           renderPanel(); renderMap();
         };
+        // 추천 사례 선택 ↔ 선택 전체 취소 토글
         DC.$("#dc-auto-pick").onclick = function () {
-          S.picksTouched = false;
-          autoPick();
+          if (selectedPickCount() > 0) {
+            // 선택된 사례가 있으면 전체 취소 — 이후 자동 추천이 다시 채우지 않도록 picksTouched 유지
+            S.selectedPicks = {};
+            S.picksTouched = true;
+          } else {
+            S.picksTouched = false;
+            autoPick();
+            S.picksTouched = true;
+          }
           renderPanel(); renderMap();
         };
         DC.$$(".dc-pick-item").forEach(function (el) {
@@ -2381,7 +2545,7 @@
               return;
             }
             S.picksTouched = true;
-            S.selectedPicks[k] = e.target.checked;
+            if (e.target.checked) S.selectedPicks[k] = true; else delete S.selectedPicks[k];
             renderPanel(); renderMap();
           };
         });
@@ -2393,7 +2557,26 @@
         };
       } else {
         var val = computeValuation();
-        if (!val) { S.dcCalculated = false; renderPanel(); return; }
+        if (!val) {
+          // 0건 선택(지도에서 마지막 선택을 해제한 경우 등) — 결과 카드에 안내만 깜끔하게
+          body.innerHTML =
+            parcelBoxHtml() +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">' +
+              '<button type="button" class="dc-btn fs-label" id="dc-repick" style="padding:6px 11px">← 비교사례 다시 선택</button>' +
+              '<span class="fs-label" style="color:var(--muted); font-weight:600; text-align:right">선택 0 · 반경 ' + S.dcRadiusM + 'm · ' + S.dcYears + '년</span>' +
+            '</div>' +
+            '<div class="dc-hero-card" id="dc-empty-card">' +
+              '<div class="fs-label" style="color:#cce3d6; font-weight:600">' + DC.esc(d.shortAddr) + ' · 사례로 보정한 적정가(비준가격)</div>' +
+              '<div class="dc-hero-empty-t">사례를 1건 이상 선택하세요</div>' +
+              '<div class="dc-hero-sub">지도에서 사례 핀을 누르거나 비교사례 목록에서 선택하면 적정가가 바로 계산됩니다.</div>' +
+              '<button type="button" class="dc-btn" id="dc-repick-list" style="margin-top:12px;width:100%;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">비교사례 목록 보기 →</button>' +
+            '</div>';
+          DC.$("#dc-repick").onclick = function () { S.dcCalculated = false; renderPanel(); renderMap(); };
+          DC.$("#dc-repick-list").onclick = function () { S.dcCalculated = false; renderPanel(); renderMap(); };
+          bindParcelBox();
+          updateCrossLinks();
+          return;
+        }
         var span = Math.max(100, val.maxAdj - val.minAdj);
         var posMed = Math.max(8, Math.min(92, (val.medAdj - val.minAdj) / span * 80 + 10));
         var posEst = Math.max(8, Math.min(92, (val.estLandPpp - val.minAdj) / span * 80 + 10));
@@ -2749,6 +2932,9 @@
       MAP.iw = new naver.maps.InfoWindow({ backgroundColor: "#fff", borderColor: "#d3e0d8", borderWidth: 1 });
       MAP.ready = true;
       naver.maps.Event.addListener(MAP.map, "click", function (e) {
+        // 사례비교 핀 클릭(탭)은 선택 토글만 처리한다 — 뒤이어 오는 지도 click은 무시
+        if (e && e.overlay && e.overlay.__dcPickKey) return;
+        if (S.tab === "dealcheck" && Date.now() - DC_LAST_PIN_CLICK < 400) return;
         var lat = e.coord.lat(), lng = e.coord.lng();
         // ‘＋ 필지 추가’ 모드: 지도 클릭(탭)으로 그 위치의 필지를 추가 필지로 선택한다
         if (S.parcelPickMode && S.hasTarget && S.lookupState === "ok") {
