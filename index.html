@@ -153,6 +153,8 @@
     .home-db-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .db-info { display: inline-block; }
     .home-db-note.open { white-space: normal; }
+    /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 지번·도로명 주소가 잘리지 않게 한다 */
+    .home-search-input { font-size: 12.5px; padding: 0 10px; letter-spacing: -0.01em; }
     .home-hero h1 { font-size: var(--fs-h2); white-space: nowrap; }
     .sec-head h2 { font-size: var(--fs-h3); white-space: nowrap; }
     .feat-card { padding: 13px 12px; border-radius: var(--radius-btn); gap: 8px; flex-direction: row; align-items: center; justify-content: flex-start; }
@@ -191,7 +193,7 @@
     <p class="home-db-note" id="home-db-note"><span id="home-db-text">실거래·가격검토 DB: 2022.01~2026.12</span><button type="button" class="db-info" id="home-db-info" aria-label="DB 기간 자세히" aria-expanded="false">ⓘ</button></p><div class="db-note-more" id="home-db-more" hidden>시장분석: 2006~ (2006~2021년은 법정동 단위 공개자료)</div>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
-        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 입력 (예: 강남구 신사동 548-5)" autocomplete="off" />
+        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 강남구 신사동 548-5)" autocomplete="off" />
         <button type="submit" class="home-search-btn">검색</button>
       </form>
       <div class="dc-suggest" id="home-suggest" hidden></div>

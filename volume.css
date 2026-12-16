@@ -807,7 +807,8 @@ body.rp-preview .rp-page {
 @media (max-width: 420px) {
   .vs-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .vs-canvas-wrap { height: 320px; }
-  .vs-search input[type=text] { font-size: var(--fs-body); }
+  /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
+  .vs-search input[type=text] { font-size: 12.5px; padding: 0 9px; letter-spacing: -0.01em; }
   .vs-h1 { font-size: var(--fs-h3); }
   .vs-biz-kpis { grid-template-columns: 1fr; }
 }
