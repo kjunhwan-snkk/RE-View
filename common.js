@@ -537,9 +537,10 @@
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
     var addrParam = extraAddr ? ("?address=" + encodeURIComponent(extraAddr)) : "";
+    // 메뉴 순서: 가격검토(본질) → 실거래 → 규모검토 → 시장분석. 가격검토는 대상지 탭(기본)으로 연다.
     var items = [
+      { id: "dealcheck", href: "address.html" + addrParam, label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
-      { id: "dealcheck", href: "address.html" + addrParam + (addrParam ? "&tab=dealcheck" : "?tab=dealcheck"), label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "volume", href: "volume.html" + addrParam, label: "규모검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>' },
       { id: "stats", href: "stats.html", label: "시장분석", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>' }
     ];
@@ -564,6 +565,33 @@
       '<div class="dc-nav-right">' +
         '<span class="dc-by-credit">by 김준환</span>' +
       '</div>';
+  };
+
+  // 지도 가장자리 접이식 메뉴(밸류맵형): 지도 위 도구를 좌우 가장자리 아이콘으로 접어 두고,
+  // 아이콘 끝의 화살표를 누르면 펼쳐진다.
+  DC.setEdgeDock = function (dock, open) {
+    if (typeof dock === "string") dock = document.getElementById(dock);
+    if (!dock) return;
+    var tg = dock.querySelector(".dc-edge-toggle");
+    dock.setAttribute("data-open", open ? "true" : "false");
+    if (tg) {
+      tg.setAttribute("aria-expanded", open ? "true" : "false");
+      var base = dock.getAttribute("data-label") || "지도 메뉴";
+      tg.setAttribute("aria-label", base + (open ? " 접기" : " 펼치기"));
+    }
+  };
+  DC.initEdgeDocks = function (root) {
+    DC.$$(".dc-edge-dock", root || document).forEach(function (dock) {
+      var tg = dock.querySelector(".dc-edge-toggle");
+      if (!tg) return;
+      tg.addEventListener("click", function () {
+        DC.setEdgeDock(dock, dock.getAttribute("data-open") !== "true");
+      });
+      DC.setEdgeDock(dock, dock.getAttribute("data-open") === "true");
+    });
+  };
+  DC.closeEdgeDocks = function (root) {
+    DC.$$(".dc-edge-dock", root || document).forEach(function (dock) { DC.setEdgeDock(dock, false); });
   };
 
   // Building & Deal Detail Modal:

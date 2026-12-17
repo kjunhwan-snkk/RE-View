@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612140030" />
+<link rel="stylesheet" href="styles.css?v=202612171000" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -206,11 +206,6 @@
     .ad-panel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--line); }
     .ad-body { overflow: visible; }
     .ad-search-box { width: calc(100% - 28px); }
-    .dc-map-tools { top: auto; bottom: 14px; left: auto; right: 14px; transform: none; }
-  }
-  .ad-map-wrap .dc-map-tools { top: 96px; left: 14px; transform: none; z-index: 34; }
-  @media (max-width: 900px) {
-    .ad-map-wrap .dc-map-tools { top: auto; bottom: 14px; left: auto; right: 14px; }
   }
   .ad-kpi strong { white-space: nowrap; }
   .kpi-row-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
@@ -220,6 +215,12 @@
   .kpi-row-4 .kpi-label { white-space: normal; }
   .rep-tbl-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .rep-tbl-scroll .rep-tbl { min-width: 480px; }
+  /* 가격 산정 근거(산식) 표: 상하 패딩·행 간격 축소 + 라벨 1줄 */
+  .rep-calc-tbl th, .rep-calc-tbl td { padding-top: 4px; padding-bottom: 4px; line-height: 1.35; }
+  .rep-calc-tbl td:first-child { white-space: nowrap; }
+  @media (max-width: 640px) {
+    .rep-calc-tbl th, .rep-calc-tbl td { padding: 4px 4px; }
+  }
   .rep-sheet h2.rep-addr { white-space: nowrap; font-size: var(--fs-h2); }
   @media (max-width: 640px) { .rep-sheet h2.rep-addr { white-space: normal; font-size: var(--fs-h3); } }
   .ad-vol-banner {
@@ -286,20 +287,29 @@
     .ad-pick-banner { top: 58px; bottom: auto; left: 10px; right: 10px; transform: none; width: auto; max-width: none; }
     .ad-map-wrap { height: 38vh; min-height: 250px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
-    .ad-search-box { top: 10px; left: 10px; width: calc(100% - 96px); }
+    .ad-search-box { top: 10px; left: 10px; width: calc(100% - 20px); }
     /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
     .ad-search-form input { font-size: 12.5px; padding: 0 7px; letter-spacing: -0.01em; }
     .ad-search-form button { padding: 0 10px; }
     .ad-map-hint { margin-top: 5px; font-size: var(--fs-caption); padding: 4px 9px; max-width: 100%; }
-    .ad-map-wrap .dc-map-tools { top: auto; bottom: 12px; left: 10px; right: auto; }
-    .ad-map-wrap .dc-map-layer-btn { bottom: 56px; left: 10px; }
-    .ad-map-collapse {
-      position: absolute; right: 10px; top: 10px; z-index: 42; height: 32px; padding: 0 10px;
-      border-radius: var(--radius-btn); border: 1px solid var(--line); background: var(--paper);
-      font-size: var(--fs-label); font-weight: 700; color: var(--ink); box-shadow: var(--shadow-sm);
-    }
   }
-  @media (min-width: 901px) { .ad-map-collapse { display: none !important; } }
+  /* 모바일: 지도 접힘 상태 — 가장자리 메뉴는 숨기고 '지도 펼치기'만 남긴다 */
+  .ad-map-expand {
+    display: none; position: absolute; right: 10px; top: 8px; z-index: 42;
+    height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--paper); color: var(--ink); font-size: var(--fs-label); font-weight: 700;
+    box-shadow: var(--shadow-sm); cursor: pointer; white-space: nowrap;
+  }
+  @media (max-width: 900px) {
+    .ad-map-wrap.map-collapsed .dc-edge-dock { display: none; }
+    .ad-map-wrap.map-collapsed .ad-search-box { width: calc(100% - 114px); }
+    .ad-map-wrap.map-collapsed .ad-map-expand { display: inline-flex; align-items: center; }
+  }
+  @media (min-width: 901px) {
+    #btn-map-collapse { display: none !important; }
+    .ad-map-expand { display: none !important; }
+  }
+  @media print { .dc-edge-dock, .ad-map-expand { display: none !important; } }
 
   /* 모바일 하단 시트 (지도 정보창 대체) */
   .ad-sheet {
@@ -378,7 +388,7 @@
   .ad-map-toast[hidden] { display: none; }
   .ad-map-toast b { color: #8ff0be; font-weight: 800; }
   @media (max-width: 900px) {
-    .ad-map-toast { bottom: auto; top: 60px; }
+    .ad-map-toast { bottom: 12px; top: auto; }
   }
   /* 선택 0건 안내 */
   .dc-empty-note {
@@ -412,18 +422,54 @@
       <div class="ad-map-hint" id="ad-map-hint">대상지 요약과 주변 시장 정보를 확인하세요</div>
     </div>
 
-    <div class="dc-map-tools">
-      <button type="button" class="dc-map-tool-btn" id="btn-cad">지적도</button>
-      <button type="button" class="dc-map-tool-btn on" id="btn-rad">반경 원</button>
-      <button type="button" class="dc-map-tool-btn" id="btn-unit">총액</button>
+    <!-- 지도 위 · 좌측 끝 표시 설정(접이식) -->
+    <div class="dc-edge-dock dc-edge-dock-left" id="ad-dock-view" data-open="false" data-label="지도 표시 설정" data-active="true">
+      <div class="dc-edge-items" role="group" aria-label="지도 표시 설정">
+        <button type="button" class="dc-edge-btn" id="btn-unit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 9.5h7M8.5 12.5h7M12 6.5v11"/></svg>
+          <span class="dc-edge-lbl" id="btn-unit-lbl">총액</span>
+        </button>
+        <button type="button" class="dc-edge-btn on" id="btn-rad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+          <span class="dc-edge-lbl">반경 원</span>
+        </button>
+      </div>
+      <button type="button" class="dc-edge-toggle" aria-expanded="false" aria-controls="ad-dock-view" aria-label="지도 표시 설정 펼치기">
+        <svg class="dc-edge-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+        <span class="dc-edge-chev" aria-hidden="true">›</span>
+        <span class="dc-edge-dot" aria-hidden="true"></span>
+      </button>
     </div>
+
+    <!-- 지도 위 · 우측 끝 레이어(접이식) -->
+    <div class="dc-edge-dock dc-edge-dock-right" id="ad-dock-layers" data-open="false" data-label="지도 레이어" data-active="false">
+      <div class="dc-edge-items" role="group" aria-label="지도 레이어">
+        <button type="button" class="dc-edge-btn" id="btn-layer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+          <span class="dc-edge-lbl">위성지도</span>
+        </button>
+        <button type="button" class="dc-edge-btn" id="btn-cad">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16"/></svg>
+          <span class="dc-edge-lbl">지적도</span>
+        </button>
+        <button type="button" class="dc-edge-btn" id="btn-map-collapse" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg>
+          <span class="dc-edge-lbl">지도 접기</span>
+        </button>
+      </div>
+      <button type="button" class="dc-edge-toggle" aria-expanded="false" aria-controls="ad-dock-layers" aria-label="지도 레이어 펼치기">
+        <svg class="dc-edge-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+        <span class="dc-edge-chev" aria-hidden="true">›</span>
+        <span class="dc-edge-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <button type="button" class="ad-map-expand" id="btn-map-expand">지도 펼치기</button>
     <div class="ad-pick-banner" id="ad-pick-banner" role="status" hidden>
       <span class="ad-pick-dot" aria-hidden="true"></span>
       <span class="ad-pick-txt" id="ad-pick-banner-txt">지도를 클릭해 추가할 필지를 선택하세요</span>
       <button type="button" id="ad-pick-banner-cancel">취소</button>
     </div>
-    <button type="button" class="dc-map-layer-btn" id="btn-layer">위성지도</button>
-    <button type="button" class="ad-map-collapse" id="btn-map-collapse" aria-expanded="true">지도 접기</button>
   </section>
 
   <aside class="ad-panel">
@@ -433,9 +479,9 @@
 
       <div class="ad-tabs" role="tablist">
         <button type="button" class="ad-tab on" data-tab="overview">대상지</button>
+        <button type="button" class="ad-tab" data-tab="dealcheck">사례 비교</button>
         <button type="button" class="ad-tab" data-tab="deals">실거래</button>
         <button type="button" class="ad-tab" data-tab="stats">통계</button>
-        <button type="button" class="ad-tab" data-tab="dealcheck">사례 비교</button>
         <button type="button" class="ad-tab" data-tab="report">리포트</button>
       </div>
     </div>
@@ -443,7 +489,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612140030"></script>
+<script src="common.js?v=202612171000"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -1902,6 +1948,8 @@
     var show = !!(S.parcelPickMode && S.hasTarget && S.lookupState === "ok" && S.targetDeal);
     if (b) b.hidden = !show;
     if (!show) return;
+    // 필지 추가 배너가 지도 위쪽을 차지하는 동안에는 가장자리 메뉴를 접어 겹치지 않게 한다
+    if (DC.closeEdgeDocks) DC.closeEdgeDocks();
     var t = document.getElementById("ad-pick-banner-txt");
     if (t) t.textContent = S.parcelBusy
       ? "선택한 위치의 필지를 확인하고 있습니다…"
@@ -2707,7 +2755,7 @@
                   '<td class="num" style="text-align:right">' + DC.fmtArea(r.la) + '</td>' +
                   '<td class="num" style="text-align:right">' + (r.gongsiPpp > 0 ? DC.fmtPpp(r.gongsiPpp) : DC.empty()) + '</td></tr>';
               }).join("") +
-              '<tr style="background:#f2f8f4"><td><b>합계</b></td><td class="num" style="text-align:right"><b>' + DC.fmtArea(aggLa()) + '</b></td>' +
+              '<tr><td><b>합계</b></td><td class="num" style="text-align:right"><b>' + DC.fmtArea(aggLa()) + '</b></td>' +
                 '<td class="num" style="text-align:right"><b>' + (aggGongsi().total > 0 ? DC.fmtEok(aggGongsi().total) : DC.empty()) + '</b></td></tr>' +
             '</table>' +
             '<div class="fs-caption" style="margin-top:5px; color:var(--muted); line-height:1.45; font-weight:500">※ 대표 필지를 기준으로 인근 실거래·입지를 조회하고, 대지면적과 공시지가는 위 필지를 합산했습니다. 건물 잔존가치는 대표 필지 기준입니다.</div>'
@@ -2755,7 +2803,7 @@
           (valR ?
             '<div class="rep-page-break">' +
               '<div class="rep-sec-title"><span>가격 산정 근거 (산식)</span></div>' +
-              '<table class="rep-tbl rep-avoid-break">' +
+              '<table class="rep-tbl rep-calc-tbl rep-avoid-break">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
                 '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 거리 가중 · 시점수정·규모보정 평균</td></tr>' +
                 (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지 프리미엄 하한 반영</td></tr>' : '') +
@@ -2764,7 +2812,7 @@
                 '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + (valR.hasBldgInfo ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</td><td>' + (valR.hasBldgInfo
                   ? (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/' + valR.bLife + '년)'
                   : '건물 연면적·준공연도 미확인으로 미반영') + '</td></tr>' +
-                '<tr class="fs-body" style="background:#f2f8f4"><td><b>최종 비준 예상가격</b></td><td class="num" style="text-align:right"><b style="color:var(--brand-blue)">' + DC.fmtEokFull(valR.totalEst) + '</b></td><td><b>토지가치 + 건물가치</b></td></tr>' +
+                '<tr class="fs-body"><td><b>예상가격</b></td><td class="num" style="text-align:right"><b style="color:var(--brand-blue)">' + DC.fmtEokFull(valR.totalEst) + '</b></td><td><b>토지가치 + 건물가치</b></td></tr>' +
               '</table>' +
               '<div class="rep-sec-title" style="margin-top:16px"><span>선택 비교사례 상세 및 보정내역</span></div>' +
               (valR.recentGapPct != null && Math.abs(valR.recentGapPct) >= 30 && !aggActive()
@@ -2874,6 +2922,16 @@
     navigateNewAddr(DC.$("#ad-search-input").value);
   });
 
+  // 지도 가장자리 접이식 메뉴(밸류맵형) — 좌: 표시 설정 / 우: 레이어
+  if (DC.initEdgeDocks) DC.initEdgeDocks();
+  function updateDockDots() {
+    var v = document.getElementById("ad-dock-view");
+    var l = document.getElementById("ad-dock-layers");
+    if (v) v.setAttribute("data-active", (S.radiusOn || S.unit === "ppp") ? "true" : "false");
+    if (l) l.setAttribute("data-active", (S.satellite || S.cadastral) ? "true" : "false");
+  }
+  updateDockDots();
+
   DC.$("#btn-cad").onclick = function () {
     if (!MAP.ready) return;
     S.cadastral = !S.cadastral;
@@ -2882,38 +2940,55 @@
       if (!MAP.cad) MAP.cad = new naver.maps.CadastralLayer();
       MAP.cad.setMap(MAP.map);
     } else if (MAP.cad) { MAP.cad.setMap(null); }
+    updateDockDots();
   };
   DC.$("#btn-rad").onclick = function () {
     S.radiusOn = !S.radiusOn;
     this.classList.toggle("on", S.radiusOn);
+    updateDockDots();
     renderMap();
   };
   DC.$("#btn-unit").onclick = function () {
     S.unit = S.unit === "total" ? "ppp" : "total";
-    this.textContent = S.unit === "total" ? "총액" : "평당가";
+    var lbl = document.getElementById("btn-unit-lbl");
+    if (lbl) lbl.textContent = S.unit === "total" ? "총액" : "평당가";
     this.classList.toggle("on", S.unit === "ppp");
+    updateDockDots();
     renderMap();
   };
   DC.$("#btn-layer").onclick = function () {
     if (!MAP.ready) return;
     S.satellite = !S.satellite;
     this.classList.toggle("on", S.satellite);
-    this.textContent = S.satellite ? "일반지도" : "위성지도";
+    var lbl = this.querySelector(".dc-edge-lbl");
+    if (lbl) lbl.textContent = S.satellite ? "일반지도" : "위성지도";
     MAP.map.setMapTypeId(S.satellite ? naver.maps.MapTypeId.HYBRID : naver.maps.MapTypeId.NORMAL);
+    updateDockDots();
   };
 
   // 모바일: 지도 접기/펼치기 (결과까지 빨리 도달)
+  function setMapCollapsed(on) {
+    var wrap = document.querySelector(".ad-map-wrap");
+    var collapseBtn = DC.$("#btn-map-collapse");
+    if (!wrap) return;
+    wrap.classList.toggle("map-collapsed", !!on);
+    if (collapseBtn) {
+      var lbl = collapseBtn.querySelector(".dc-edge-lbl");
+      if (lbl) lbl.textContent = on ? "지도 펼치기" : "지도 접기";
+      collapseBtn.setAttribute("aria-expanded", on ? "false" : "true");
+    }
+    if (on && DC.closeEdgeDocks) DC.closeEdgeDocks();
+    setTimeout(function () {
+      if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
+    }, 120);
+  }
   var collapseBtn = DC.$("#btn-map-collapse");
   if (collapseBtn) {
-    collapseBtn.onclick = function () {
-      var wrap = document.querySelector(".ad-map-wrap");
-      var on = wrap.classList.toggle("map-collapsed");
-      collapseBtn.textContent = on ? "지도 펼치기" : "지도 접기";
-      collapseBtn.setAttribute("aria-expanded", on ? "false" : "true");
-      setTimeout(function () {
-        if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
-      }, 120);
-    };
+    collapseBtn.onclick = function () { setMapCollapsed(true); };
+  }
+  var mapExpandBtn = DC.$("#btn-map-expand");
+  if (mapExpandBtn) {
+    mapExpandBtn.onclick = function () { setMapCollapsed(false); };
   }
 
   Promise.all([

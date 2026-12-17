@@ -172,7 +172,6 @@ button, input, select { font-family: inherit; }
   :root { --nav-h: 50px; --fs-h1: 19px; }
   .dc-nav { height: var(--nav-h); }
   .dc-menu a { height: 38px; padding: 0 7px; font-size: var(--fs-label); }
-  .dc-map-tool-btn { height: 38px; padding: 0 12px; }
   .ad-tab { height: 40px; }
   .st-pill { height: 38px; }
   .tx-sel { height: 38px; }
@@ -375,30 +374,56 @@ button, input, select { font-family: inherit; }
   content: ""; width: 9px; height: 9px; border-radius: 50%; background: #fff;
 }
 
-/* ========== Map Floating Controls ========== */
-.dc-map-tools {
-  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-  z-index: 30; max-width: calc(100% - 20px); overflow-x: auto; scrollbar-width: none;
-  display: flex; align-items: center; gap: 2px;
-  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-btn);
-  padding: 4px; box-shadow: var(--shadow);
+/* ========== Map Edge Docks (밸류맵형 좌우 끝 접이식 메뉴) ========== */
+.dc-edge-dock {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  z-index: 36; display: flex; flex-direction: column; gap: 6px;
+  align-items: center; pointer-events: none;
 }
-.dc-map-tools::-webkit-scrollbar { display: none; }
-.dc-map-tool-btn {
-  height: 30px; padding: 0 10px; border-radius: var(--radius-btn); border: none;
-  background: transparent; color: var(--fc-label); font-size: var(--fs-label); font-weight: 700;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+.dc-edge-dock > * { pointer-events: auto; }
+.dc-edge-dock-left { left: 10px; align-items: flex-start; }
+.dc-edge-dock-right { right: 10px; align-items: flex-end; }
+.dc-edge-items { display: flex; flex-direction: column; gap: 6px; align-items: inherit; }
+.dc-edge-dock[data-open="false"] .dc-edge-items { display: none; }
+.dc-edge-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 40px; padding: 0 13px 0 11px; border-radius: 999px;
+  background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+  font-size: var(--fs-label); font-weight: 700; white-space: nowrap;
+  box-shadow: var(--shadow); cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
 }
-.dc-map-tool-btn:hover { background: var(--bg); color: var(--ink); }
-.dc-map-tool-btn.on { background: var(--brand-navy); color: #fff; }
-.dc-map-layer-btn {
-  position: absolute; bottom: 26px; left: 14px; z-index: 30;
-  height: 30px; padding: 0 11px; border-radius: var(--radius-btn);
-  background: var(--paper); border: 1px solid var(--line);
-  font-size: var(--fs-label); font-weight: 700; color: var(--ink);
-  box-shadow: var(--shadow-sm); cursor: pointer;
+.dc-edge-btn svg { width: 17px; height: 17px; flex-shrink: 0; opacity: .85; }
+.dc-edge-btn:hover { background: var(--bg); }
+.dc-edge-btn.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
+.dc-edge-btn.on svg { opacity: 1; }
+.dc-edge-toggle {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px;
+  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+  box-shadow: var(--shadow); cursor: pointer; padding: 0;
+  transition: background .12s, width .15s, height .15s, border-radius .15s;
 }
-.dc-map-layer-btn.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
+.dc-edge-toggle:hover { background: var(--bg); }
+.dc-edge-ico { width: 19px; height: 19px; flex-shrink: 0; }
+.dc-edge-chev { font-size: 15px; font-weight: 800; line-height: 1; color: var(--muted); display: inline-block; transition: transform .15s; }
+.dc-edge-dock[data-open="true"] .dc-edge-ico { display: none; }
+.dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 34px; height: 34px; }
+.dc-edge-dock[data-open="true"] .dc-edge-chev { font-size: 18px; color: var(--ink); }
+/* 화살표 방향: 접힘 = 바깥쪽(› / ‹), 펼침 = 안쪽(‹ / ›) */
+.dc-edge-dock-left .dc-edge-chev { transform: rotate(0deg); }
+.dc-edge-dock-left[data-open="true"] .dc-edge-chev { transform: rotate(180deg); }
+.dc-edge-dock-right .dc-edge-chev { transform: rotate(180deg); }
+.dc-edge-dock-right[data-open="true"] .dc-edge-chev { transform: rotate(0deg); }
+.dc-edge-dot {
+  display: none; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--brand-blue); border: 1.5px solid #fff;
+}
+.dc-edge-dock[data-active="true"][data-open="false"] .dc-edge-dot { display: block; }
+@media (max-width: 900px) {
+  .dc-edge-btn { height: 44px; padding: 0 14px 0 12px; }
+  .dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 44px; height: 44px; }
+}
 
 /* ========== Modal (Building / Deal Detail) ========== */
 .dc-modal-backdrop {
@@ -484,7 +509,14 @@ button, input, select { font-family: inherit; }
 .rep-tbl-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .rep-tbl-scroll .rep-tbl { min-width: 440px; }
 .rep-tbl tr.is-target td { background: #fdf6e9; font-weight: 700; }
-.rep-tbl tr.is-pick td { background: #f2f8f4; }
+.rep-tbl tr.is-pick td { background: transparent; }
+@media (hover: hover) { .rep-tbl tr.is-pick:hover td { background: #f7faf8; } }
+/* 가격 산정 근거(산식) 표: 상하 패딩·행 간격 축소 */
+.rep-calc-tbl th, .rep-calc-tbl td { padding-top: 4px; padding-bottom: 4px; line-height: 1.35; }
+.rep-calc-tbl td:first-child { white-space: nowrap; }
+@media (max-width: 640px) {
+  .rep-calc-tbl th, .rep-calc-tbl td { padding: 4px 4px; }
+}
 .rep-sec-title {
   font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy);
   margin: 18px 0 8px; padding-bottom: 5px; border-bottom: 1.5px solid var(--brand-navy);
