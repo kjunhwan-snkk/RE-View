@@ -140,6 +140,8 @@
     .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
     /* Keep list compact (~8 sgg rows) with inner scroll box */
     .tx-list { max-height: 460px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    /* 모바일: 네이버 지도 확대·축소(좌상단)와 겹치지 않게 가장자리 메뉴를 아래쪽 구석에 둔다 */
+    .tx-map-wrap .dc-edge-dock { top: auto; bottom: 22px; transform: none; }
   }
 </style>
 </head>
