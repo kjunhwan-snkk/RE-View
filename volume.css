@@ -75,7 +75,7 @@
   border: 1px solid #b4362a; background: #fff; color: #8f2b21;
   font-size: var(--fs-label); font-weight: 800; cursor: pointer; font-family: inherit;
 }
-.vs-lb-btn:hover { background: #fbe9e7; }
+@media (hover: hover) { .vs-lb-btn:hover { background: #fbe9e7; } }
 
 /* --- 용도 바 적합 표시 --- */
 .vs-usebar-meta span.vs-fit { font-weight: 800; border-radius: var(--radius-chip); }
@@ -175,9 +175,11 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
 .vs-tabs button {
   flex-shrink: 0; height: 27px; padding: 0 9px; border-radius: var(--radius-btn); border: 1px solid transparent;
   background: transparent; color: var(--fc-label); font-size: var(--fs-label); font-weight: 700; cursor: pointer;
-  white-space: nowrap;
+  white-space: nowrap; -webkit-tap-highlight-color: transparent;
 }
-.vs-tabs button:hover { background: #e8f2ec; }
+.vs-tabs button:focus { outline: none; }
+.vs-tabs button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+@media (hover: hover) { .vs-tabs button:hover { background: #e8f2ec; } }
 .vs-tabs button.on { background: var(--paper); border-color: var(--brand-blue-line); color: var(--brand-blue); box-shadow: var(--shadow-sm); }
 .vs-panel { display: none; }
 .vs-panel.on { display: block; }
@@ -268,7 +270,7 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
   display: flex; align-items: center; justify-content: center; padding: 0;
   box-shadow: 0 1px 4px rgba(4, 16, 12, .35); backdrop-filter: blur(3px);
 }
-.vs-zoomtools button:hover { background: rgba(20,60,46,.9); }
+@media (hover: hover) { .vs-zoomtools button:hover { background: rgba(20,60,46,.9); } }
 .vs-3d-hint {
   position: absolute; left: 10px; bottom: 10px; z-index: 5; pointer-events: none; color: #9fbcaa; font-size: var(--fs-caption); font-weight: 600;
   background: rgba(9,26,21,.6); padding: 4px 8px; border-radius: var(--radius-btn);
@@ -329,7 +331,7 @@ table.vs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-lab
 table.vs-table th, table.vs-table td { padding: 6px 7px; border-bottom: 1px solid #e9f0eb; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.vs-table th { background: #f5f9f7; color: var(--fc-label); font-weight: 700; font-size: var(--fs-caption); border-bottom: 1px solid var(--line); }
 table.vs-table th:first-child, table.vs-table td:first-child { text-align: left; }
-table.vs-table tbody tr:hover { background: #fafcfb; }
+@media (hover: hover) { table.vs-table tbody tr:hover { background: #fafcfb; } }
 table.vs-table tr.sum td { font-weight: 800; color: var(--brand-navy); background: #f5f9f7; }
 table.vs-table tr.total td { font-weight: 800; color: var(--brand-navy); background: #eef3ef; border-bottom: none; }
 table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: normal; text-align: left; }
@@ -356,7 +358,7 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-hist-row small { color: var(--muted); font-size: var(--fs-caption); }
 .vs-hist-row .vs-hist-act { display: flex; gap: 4px; flex-shrink: 0; }
 .vs-hist-row button { height: 24px; padding: 0 7px; font-size: var(--fs-caption); border-radius: var(--radius-btn); border: 1px solid var(--line); background: #fff; font-weight: 700; color: var(--fc-label); cursor: pointer; }
-.vs-hist-row button:hover { background: var(--brand-blue-soft); color: var(--brand-blue); }
+@media (hover: hover) { .vs-hist-row button:hover { background: var(--brand-blue-soft); color: var(--brand-blue); } }
 
 /* --- Bottom toolbar (전 화면 공통) --- */
 .vs-bottombar {
@@ -371,8 +373,11 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
   flex: 0 0 auto; height: 36px; padding: 0 13px; border-radius: var(--radius-btn); border: 1px solid #c3d5cb;
   background: #ffffff; color: #163026; font-size: var(--fs-body); font-weight: 700; letter-spacing: -.01em;
   white-space: nowrap; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 39, 30, .06);
+  -webkit-tap-highlight-color: transparent;
 }
-.vs-bottombar button:hover { background: #eaf3ee; border-color: #a7c2b4; }
+.vs-bottombar button:focus { outline: none; }
+.vs-bottombar button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: -2px; }
+@media (hover: hover) { .vs-bottombar button:hover { background: #eaf3ee; border-color: #a7c2b4; } }
 .vs-bottombar button:active { background: #dcebe3; }
 .vs-bottombar button.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); box-shadow: 0 2px 8px rgba(15, 39, 30, .28); }
 @media (max-width: 640px) {
@@ -401,7 +406,7 @@ table.vs-table td.lbl { color: var(--muted); font-weight: 500; white-space: norm
 .vs-parcel-box .vs-row { flex-wrap: wrap; gap: 5px; }
 .vs-parcel-box .vs-row > .dc-btn { flex: 1 1 46%; white-space: nowrap; padding: 0 4px; font-size: var(--fs-caption); }
 .vs-linkbtn { width: 100%; margin-top: 8px; height: 30px; border-radius: var(--radius-btn); border: 1px solid var(--line); background: #fff; font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); cursor: pointer; }
-.vs-linkbtn:hover { background: var(--brand-blue-soft); }
+@media (hover: hover) { .vs-linkbtn:hover { background: var(--brand-blue-soft); } }
 
 /* --- 모달 --- */
 .vs-modal-back {

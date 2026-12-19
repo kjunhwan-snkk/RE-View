@@ -4,6 +4,8 @@ Daily MOLIT (국토교통부 실거래가 OpenAPI) updater for 수도권 10억+ 
 Reads DATA_GO_KR_API_KEY from environment (via Pickle vault).
 
 중복 판정: PNU | 계약일 | 금액 | 대지면적 (연면적은 키에서 제외, 들어온 값 중 최댓값으로 합침)
+  + 마스킹 지번('*')으로 들어온 거래는, 이미 같은 (법정동코드 | 계약일 | 금액 | 대지면적 | 연면적)의
+    비마스킹(지번 복원) 거래가 DB에 있으면 중복으로 보고 추가하지 않는다.
 """
 import argparse
 import datetime
@@ -72,6 +74,21 @@ def make_pnu(dong_code: str, jibun: str) -> str:
         return ""
     is_san, bon, bu = parse_jibun(jibun)
     return f"{dong_code}{is_san}{bon}{bu}"
+
+
+def jibun_mask_compatible(masked_jibun: str, plain_jibun: str) -> bool:
+    """마스킹 지번('9*')이 복원된 지번('99', '9-5')과 같은 지번 계열인지 확인한다."""
+    mj = (masked_jibun or "").strip()
+    uj = (plain_jibun or "").strip()
+    if not mj or not uj or "*" not in mj:
+        return False
+    ms, us = mj.startswith("산"), uj.startswith("산")
+    if ms != us:
+        return False
+    mcore = mj[1:].strip() if ms else mj
+    ucore = uj[1:].strip() if us else uj
+    pref = mcore.split("*", 1)[0]
+    return (not pref) or ucore.startswith(pref)
 
 
 def parse_amount(val: str) -> int:
@@ -415,9 +432,15 @@ def main():
         pid = pnu or f"{dong_code}|{jibun or ''}"
         return (pid, deal_date, int(amt or 0), round(float(la or 0), 1))
 
+    # 지번·PNU를 뺀 동일 거래 판별 키(마스킹 중복 판정용): 법정동 | 계약일 | 금액 | 대지면적 | 연면적
+    def compat_key(dong_code: str, deal_date: str, amt: int, la: float, ba) -> tuple:
+        return (dong_code, deal_date, int(amt or 0), round(float(la or 0), 1), round(float(ba or 0), 1))
+
     # Load existing deals by year
     deals_by_year: dict[int, list] = {}
     seen_index: dict[tuple, tuple[int, int]] = {}
+    # 같은 (법정동|계약일|금액|대지면적|연면적)의 비마스킹(지번 복원) 거래 인덱스
+    unmasked_index: dict[tuple, list[tuple[int, int]]] = {}
     for yr in meta["years"]:
         p_file = os.path.join(DATA_DIR, f"deals_{yr}.json")
         if os.path.exists(p_file):
@@ -428,6 +451,9 @@ def main():
         deals_by_year[yr] = arr
         for idx, r in enumerate(arr):
             seen_index[dedupe_key(r[1], r[0], r[2], r[3], r[7], r[8])] = (yr, idx)
+            if r[1] and "*" not in (r[2] or ""):
+                ck = compat_key(r[0], r[3], r[7], r[8], r[9])
+                unmasked_index.setdefault(ck, []).append((yr, idx))
 
     added = []
     errors = 0
@@ -496,9 +522,23 @@ def main():
                             prev_rec[9] = ba
                         continue
 
+                    if "*" in jibun:
+                        # 마스킹 지번으로 들어온 거래가 이미 같은 (법정동|계약일|금액|대지면적|연면적)의
+                        # 비마스킹(지번 복원) 거래로 DB에 있으면 중복 추가하지 않는다.
+                        dup_unmasked = False
+                        for uyr, uidx in unmasked_index.get(compat_key(dong_code, deal_date, amt, la, ba), ()):
+                            if jibun_mask_compatible(jibun, deals_by_year[uyr][uidx][2]):
+                                dup_unmasked = True
+                                break
+                        if dup_unmasked:
+                            continue
+
                     rec = [dong_code, pnu, jibun, deal_date, k, u, yb, amt, la, ba, dt, bg]
                     deals_by_year.setdefault(yr, []).append(rec)
                     seen_index[dk] = (yr, len(deals_by_year[yr]) - 1)
+                    if pnu and "*" not in jibun:
+                        ck = compat_key(dong_code, deal_date, amt, la, ba)
+                        unmasked_index.setdefault(ck, []).append((yr, len(deals_by_year[yr]) - 1))
                     added.append(rec)
 
     resolve_stats = None

@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612171000" />
+<link rel="stylesheet" href="styles.css?v=202612191030" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -44,7 +44,7 @@
     border: 1px solid var(--line); background: var(--paper); border-radius: var(--radius-chip);
     font-size: var(--fs-caption); font-weight: 700; color: var(--fc-label); cursor: pointer;
   }
-  .tx-filter-more:hover { border-color: var(--brand-blue); color: var(--brand-blue); }
+  @media (hover: hover) { .tx-filter-more:hover { border-color: var(--brand-blue); color: var(--brand-blue); } }
   .tx-filter-more .cnt { color: var(--brand-blue); font-weight: 800; }
   .tx-view-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-btn); overflow: hidden; flex-shrink: 0; }
   .tx-view-toggle button {
@@ -73,7 +73,7 @@
     padding: 11px 14px; display: flex; align-items: center; justify-content: space-between;
     cursor: pointer; transition: border-color .15s; flex-shrink: 0;
   }
-  .tx-sgg-item:hover { border-color: var(--brand-blue); }
+  @media (hover: hover) { .tx-sgg-item:hover { border-color: var(--brand-blue); } }
   .tx-sgg-name { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); }
   .tx-sgg-meta { font-size: var(--fs-label); color: var(--muted); margin-top: 2px; }
   .tx-sgg-cnt {
@@ -107,7 +107,7 @@
   .tx-table td.addr { min-width: 118px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--brand-navy); }
   .tx-table td.b { font-weight: 800; color: var(--brand-navy); }
   .tx-table tr.tx-row { cursor: pointer; }
-  .tx-table tr.tx-row:hover td { background: #f6faf7; }
+  @media (hover: hover) { .tx-table tr.tx-row:hover td { background: #f6faf7; } }
   .dc-pill-count {
     position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px;
     border-radius: var(--radius-chip); background: #c93a2c; color: #fff;
@@ -121,7 +121,7 @@
   .iw-ppp { font-size: var(--fs-label); font-weight: 600; color: var(--fc-label); }
   .iw-more-list { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 4px; }
   .iw-more-row { display: flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--fc-label); cursor: pointer; }
-  .iw-more-row:hover { color: var(--brand-blue); }
+  @media (hover: hover) { .iw-more-row:hover { color: var(--brand-blue); } }
   .iw-more-row.plain { color: var(--muted); cursor: default; }
   .iw-more-addr { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .iw-actions { display: flex; gap: 6px; margin-top: 10px; }

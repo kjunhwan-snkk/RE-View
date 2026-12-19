@@ -132,7 +132,7 @@ button, input, select { font-family: inherit; }
   font-size: var(--fs-body); font-weight: 500; color: var(--fc-label);
   border: 1px solid transparent; white-space: nowrap; transition: all .15s; flex-shrink: 0;
 }
-.dc-menu a:hover { background: var(--bg); color: var(--ink); }
+@media (hover: hover) { .dc-menu a:hover { background: var(--bg); color: var(--ink); } }
 .dc-menu a.active {
   background: var(--brand-blue-soft);
   color: var(--brand-blue);
@@ -200,15 +200,15 @@ button, input, select { font-family: inherit; }
   padding: 8px 14px; cursor: pointer; border: 1px solid var(--line);
   background: var(--paper); color: var(--ink); transition: all .15s;
 }
-.dc-btn:hover { background: var(--bg); }
+@media (hover: hover) { .dc-btn:hover { background: var(--bg); } }
 .dc-btn-navy {
   background: var(--brand-navy); color: #fff; border-color: var(--brand-navy);
 }
-.dc-btn-navy:hover { background: #193d32; }
+@media (hover: hover) { .dc-btn-navy:hover { background: #193d32; } }
 .dc-btn-blue {
   background: var(--brand-blue); color: #fff; border-color: var(--brand-blue);
 }
-.dc-btn-blue:hover { background: var(--brand-blue-strong); }
+@media (hover: hover) { .dc-btn-blue:hover { background: var(--brand-blue-strong); } }
 
 .dc-chip {
   display: inline-flex; align-items: center; gap: 4px;
@@ -255,7 +255,7 @@ button, input, select { font-family: inherit; }
   font-size: var(--fs-body);
 }
 .dc-suggest-item:last-child { border-bottom: none; }
-.dc-suggest-item:hover { background: var(--bg); }
+@media (hover: hover) { .dc-suggest-item:hover { background: var(--bg); } }
 .dc-suggest-item b { color: var(--brand-navy); font-weight: 700; }
 .dc-suggest-item small { color: var(--muted); font-size: var(--fs-label); white-space: nowrap; }
 
@@ -268,7 +268,7 @@ button, input, select { font-family: inherit; }
   transition: border-color .15s, box-shadow .15s;
   cursor: pointer;
 }
-.deal-card:hover { border-color: var(--brand-blue); box-shadow: var(--shadow-sm); }
+@media (hover: hover) { .deal-card:hover { border-color: var(--brand-blue); box-shadow: var(--shadow-sm); } }
 .deal-card.active { border-color: var(--brand-navy); box-shadow: 0 0 0 2px rgba(0, 104, 57, .14); }
 .deal-card-top {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
@@ -291,7 +291,7 @@ button, input, select { font-family: inherit; }
   font-size: var(--fs-label); font-weight: 700; cursor: pointer;
   display: inline-flex; align-items: center; gap: 4px;
 }
-.deal-detail-btn:hover { background: var(--brand-blue-soft); color: var(--brand-blue); border-color: var(--brand-blue-line); }
+@media (hover: hover) { .deal-detail-btn:hover { background: var(--brand-blue-soft); color: var(--brand-blue); border-color: var(--brand-blue-line); } }
 .deal-price-row {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   margin-bottom: 8px;
@@ -314,7 +314,7 @@ button, input, select { font-family: inherit; }
   font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue);
   display: inline-flex; align-items: center; gap: 4px;
 }
-.deal-summary-link:hover { text-decoration: underline; }
+@media (hover: hover) { .deal-summary-link:hover { text-decoration: underline; } }
 
 /* ========== Map Markers (Aromatica Green Theme) ========== */
 .dc-sgg-bubble {
@@ -327,7 +327,7 @@ button, input, select { font-family: inherit; }
   cursor: pointer; text-align: center;
   transition: transform .12s;
 }
-.dc-sgg-bubble:hover { transform: scale(1.07); background: var(--brand-blue); }
+@media (hover: hover) { .dc-sgg-bubble:hover { transform: scale(1.07); background: var(--brand-blue); } }
 .dc-sgg-bubble b { font-size: var(--fs-label); font-weight: 700; line-height: 1.1; }
 .dc-sgg-bubble span { font-size: var(--fs-caption); font-weight: 800; color: #cce3d6; margin-top: 1px; }
 
@@ -343,9 +343,15 @@ button, input, select { font-family: inherit; }
   white-space: nowrap; cursor: pointer;
   transition: transform .12s;
 }
-.dc-pill-pin:hover, .dc-pill-pin.selected {
+.dc-pill-pin.selected {
   background: var(--brand-blue); color: #fff; border-color: #fff; transform: scale(1.08);
   z-index: 60;
+}
+@media (hover: hover) {
+  .dc-pill-pin:hover {
+    background: var(--brand-blue); color: #fff; border-color: #fff; transform: scale(1.08);
+    z-index: 60;
+  }
 }
 .dc-pill-badge {
   width: 18px; height: 18px; border-radius: 50%;
@@ -394,7 +400,7 @@ button, input, select { font-family: inherit; }
   transition: background .12s, color .12s, border-color .12s;
 }
 .dc-edge-btn svg { width: 17px; height: 17px; flex-shrink: 0; opacity: .85; }
-.dc-edge-btn:hover { background: var(--bg); }
+@media (hover: hover) { .dc-edge-btn:hover { background: var(--bg); } }
 .dc-edge-btn.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
 .dc-edge-btn.on svg { opacity: 1; }
 .dc-edge-toggle {
@@ -404,7 +410,7 @@ button, input, select { font-family: inherit; }
   box-shadow: var(--shadow); cursor: pointer; padding: 0;
   transition: background .12s, width .15s, height .15s, border-radius .15s;
 }
-.dc-edge-toggle:hover { background: var(--bg); }
+@media (hover: hover) { .dc-edge-toggle:hover { background: var(--bg); } }
 .dc-edge-ico { width: 19px; height: 19px; flex-shrink: 0; }
 .dc-edge-chev { font-size: 15px; font-weight: 800; line-height: 1; color: var(--muted); display: inline-block; transition: transform .15s; }
 .dc-edge-dock[data-open="true"] .dc-edge-ico { display: none; }
@@ -578,7 +584,7 @@ button, input, select { font-family: inherit; }
   height: 26px; padding: 0 9px; border-radius: var(--radius-btn); border: 1px solid var(--line);
   background: #f6faf7; color: var(--brand-navy); font-size: var(--fs-label); font-weight: 700; cursor: pointer;
 }
-.dc-yr-preset:hover { border-color: var(--brand-blue); background: #eaf4ee; }
+@media (hover: hover) { .dc-yr-preset:hover { border-color: var(--brand-blue); background: #eaf4ee; } }
 .dc-yr-grid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px;
 }
@@ -587,7 +593,7 @@ button, input, select { font-family: inherit; }
   background: #fff; color: var(--ink); font-size: var(--fs-label); font-weight: 600; cursor: pointer;
   transition: all 0.12s;
 }
-.dc-yr-chip:hover { border-color: var(--brand-blue); }
+@media (hover: hover) { .dc-yr-chip:hover { border-color: var(--brand-blue); } }
 .dc-yr-chip.on {
   background: var(--brand-navy); border-color: var(--brand-navy); color: #fff; font-weight: 700;
 }

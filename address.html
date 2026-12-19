@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612171000" />
+<link rel="stylesheet" href="styles.css?v=202612191030" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -86,8 +86,12 @@
     flex: 1; height: 32px; border-radius: var(--radius-btn); border: 1px solid transparent;
     background: transparent; color: var(--fc-label); font-size: var(--fs-body); font-weight: 700;
     cursor: pointer; transition: all .15s; white-space: nowrap;
+    -webkit-tap-highlight-color: transparent;
   }
-  .ad-tab:hover { background: var(--bg); color: var(--ink); }
+  /* 터치 기기에서 탭을 누른 뒤 이전 탭에 :hover 회색 배경이 남지 않도록 hover 가능한 기기에서만 적용 */
+  @media (hover: hover) { .ad-tab:hover { background: var(--bg); color: var(--ink); } }
+  .ad-tab:focus { outline: none; }
+  .ad-tab:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
   .ad-tab.on { background: var(--brand-navy); color: #fff; }
 
   .ad-body {
@@ -123,6 +127,16 @@
   }
   .dc-hero-val { font-size: var(--fs-h1); font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
   .dc-hero-sub { font-size: var(--fs-label); color: #cce3d6; margin-top: 4px; }
+  /* 공시지가 최소 배수 하한 적용 메모 */
+  .gongsi-mult-badge {
+    display: inline-flex; align-items: center; gap: 3px; vertical-align: middle;
+    padding: 2px 8px; border-radius: var(--radius-chip);
+    font-size: var(--fs-caption); font-weight: 800; line-height: 1.3; letter-spacing: -.01em;
+    background: #fdf7ea; color: #7a5a17; border: 1px solid #eddcb0; white-space: nowrap;
+  }
+  .gongsi-mult-badge.dark {
+    background: rgba(255,255,255,.16); color: #fff; border-color: rgba(255,255,255,.36);
+  }
 
   .dc-dist-bar {
     position: relative; height: 28px; margin: 18px 8px 10px;
@@ -230,7 +244,7 @@
     box-shadow: var(--shadow-sm);
   }
   .ad-vol-banner span { font-size: var(--fs-label); color: #cce3d6; font-weight: 600; }
-  .ad-vol-banner:hover { filter: brightness(1.06); }
+  @media (hover: hover) { .ad-vol-banner:hover { filter: brightness(1.06); } }
   .ad-sub-warn { font-size: var(--fs-label); color: #8c5412; margin-top: 6px; font-weight: 600; }
 
   /* ===== 대상 필지 (다필지 합산) ===== */
@@ -348,7 +362,7 @@
     border: 1px solid var(--line); background: var(--paper); border-radius: var(--radius-chip);
     padding: 3px 10px; font-size: var(--fs-caption); font-weight: 700; color: var(--fc-label); cursor: pointer;
   }
-  .ad-empty-toggle:hover { border-color: var(--brand-blue); color: var(--brand-blue); }
+  @media (hover: hover) { .ad-empty-toggle:hover { border-color: var(--brand-blue); color: var(--brand-blue); } }
   .kpi-val-sm { display: block; font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); margin-top: 3px; }
 
   /* ===== 사례비교 지도 핀 — 선택/해제 토글 ===== */
@@ -360,8 +374,10 @@
     box-shadow: 0 2px 6px rgba(17, 43, 35, .10); font-weight: 700;
   }
   .dc-pill-pin.dc-pick-pin:not(.selected) .dc-pill-badge { background: #a3b5ac; color: #fff; }
-  .dc-pill-pin.dc-pick-pin:not(.selected):hover {
-    background: #e7efea; border-color: #8aa398; color: #112b23; transform: scale(1.04);
+  @media (hover: hover) {
+    .dc-pill-pin.dc-pick-pin:not(.selected):hover {
+      background: #e7efea; border-color: #8aa398; color: #112b23; transform: scale(1.04);
+    }
   }
   /* 선택된 사례: 진한 브랜드 그린 + 체크 뱃지 */
   .dc-pill-pin.dc-pick-pin.selected {
@@ -1892,6 +1908,15 @@
     };
   }
 
+  // 공시지가 최소 배수 하한이 적용된 경우의 표기 (계산식·수치는 그대로 두고 메모만 표시)
+  function gongsiMultLabel(v) {
+    return (v && v.gongsiMultApplied > 0) ? ("공시지가 ×" + v.gongsiMultApplied.toFixed(1) + " 하한 적용") : "";
+  }
+  function gongsiMultBadge(v, dark) {
+    var t = gongsiMultLabel(v);
+    return t ? ('<span class="gongsi-mult-badge' + (dark ? ' dark' : '') + '">' + t + '</span>') : "";
+  }
+
   function clearMap() {
     MAP.markers.forEach(function (m) { m.setMap(null); });
     MAP.circles.forEach(function (c) { c.setMap(null); });
@@ -2650,6 +2675,7 @@
             '<div class="dc-hero-sub num">' + (val.hasArea
               ? '(추정 건물 ' + DC.fmtEokFull(val.estBldgTotal) + ' · 토지 ' + DC.fmtEokFull(val.estLandTotal) + ' · [' + DC.fmtPpp(val.estLandPpp) + '])'
               : '(대상지 실거래 이력 없음 · 대지면적 미확인으로 평당가 기준 산출)') + '</div>' +
+            (val.gongsiMultApplied > 0 ? '<div style="margin-top:6px">' + gongsiMultBadge(val, true) + '</div>' : '') +
             '<button type="button" id="dc-go-rep" class="dc-btn" style="margin-top:12px;width:100%;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">리포트 보기 →</button>' +
           '</div>' +
           '<div class="ad-sec">' +
@@ -2660,6 +2686,7 @@
               '<div class="dc-dist-dot" style="left:' + posEst + '%;background:#112b23;width:15px;height:15px" title="대상지"></div>' +
             '</div>' +
             '<p style="color:var(--fc-label)" class="num fs-label">대상지 보정 평당가 <b>' + DC.fmtPpp(val.estLandPpp) + '</b> · 선택 사례 범위 ' + DC.fmtPppShort(val.minAdj) + '~' + DC.fmtPppShort(val.maxAdj) + ' (중위 ' + DC.fmtPppShort(val.medAdj) + ')</p>' +
+            (val.gongsiMultApplied > 0 ? '<p style="margin-top:6px">' + gongsiMultBadge(val) + ' <span class="fs-caption" style="color:var(--muted); margin-left:4px">사례 단순평균 ' + DC.fmtPppShort(val.rawEstLandPpp) + '보다 낮아 공시지가 배수를 하한으로 적용</span></p>' : '') +
           '</div>' +
           '<div class="ad-sec">' +
             '<h3 class="fs-h3" style="font-weight:800; color:var(--brand-navy); margin-bottom:8px">가격 산출 과정</h3>' +
@@ -2667,7 +2694,7 @@
             '<div class="dc-step-row"><span>② 거래가격 단순 평균</span><span class="num">' + DC.fmtEokFull(val.avgRawTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>③ 보정 전 순수토지단가 중위</span><span class="num">' + DC.fmtPpp(val.medRawPpp) + '</span></div>' +
             '<div class="dc-step-row"><span>④ 시점수정(계약 시점→현재 보정)·규모보정 후 평당가</span><span class="num">' + DC.fmtPpp(val.rawEstLandPpp) + '</span></div>' +
-            (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ 공시지가 배수 보정 (' + val.gongsiMultApplied.toFixed(1) + '배 · 공시지가 대비 입지 프리미엄)</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
+            (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ ' + gongsiMultLabel(val) + ' (사례 단순평균 ' + DC.fmtPppShort(val.rawEstLandPpp) + ' → 공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × ' + val.gongsiMultApplied.toFixed(1) + ')</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑥' : '⑤') + ' 대상 토지가치</span><span class="num">' + DC.fmtEokFull(val.estLandTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑦' : '⑥') + ' 현재 대상 건물 잔존가치</span><span class="num">' + DC.fmtEokFull(val.estBldgTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑧' : '⑦') + ' 비준가격(사례로 보정한 적정가)</span><span class="num">' + DC.fmtEokFull(val.totalEst) + '</span></div>' +
@@ -2716,7 +2743,7 @@
                 '<div style="font-weight:800; margin-top:2px" class="num fs-h1">' + (valR.hasArea ? DC.fmtEokFull(valR.totalEst) : DC.fmtPpp(valR.estLandPpp)) + '</div>' +
                 '<div style="color:#cce3d6; margin-top:2px" class="num fs-label">' + (valR.hasArea
                   ? (valR.gongsiMultApplied > 0
-                    ? '공시지가 ' + DC.fmtPpp(valR.gongsiPpp) + ' × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지보정 (사례 단순평균 ' + DC.fmtPppShort(valR.rawEstLandPpp) + ')'
+                    ? gongsiMultBadge(valR, true) + ' <span style="margin-left:4px">공시지가 ' + DC.fmtPpp(valR.gongsiPpp) + ' · 사례 단순평균 ' + DC.fmtPppShort(valR.rawEstLandPpp) + '</span>'
                     : '반영 사례 범위 ' + DC.fmtEokFull(valR.minAdj * (aggLa() / DC.PY)) + ' ~ ' + DC.fmtEokFull(valR.maxAdj * (aggLa() / DC.PY)))
                   : '보정 단가 범위 ' + DC.fmtPppShort(valR.minAdj) + ' ~ ' + DC.fmtPppShort(valR.maxAdj) + ' (대지면적 미확인)') + '</div>' +
               '</div>' +
@@ -2724,13 +2751,13 @@
                 '<div><b>검토 조건</b></div>' +
                 '<div>산정 반영: ' + valR.usedCount + '건' + (valR.excludedCount > 0 ? ' (이상치 ' + valR.excludedCount + '건 제외)' : '') + ' · 반경 ' + S.dcRadiusM + 'm · 최근 ' + S.dcYears + '년</div>' +
                 '<div>시점수정: ' + (valR.timeLatest ? valR.timeRegion + ' 지가변동률 (기준 ' + valR.timeLatest.slice(0, 4) + '.' + valR.timeLatest.slice(4) + ')' : '미적용') + '</div>' +
-                '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.hasArea ? ' × ' + DC.fmtArea(aggLa()) + (aggActive() ? ' (합산)' : '') : ' (대지면적 입력 전)') + '</div>' +
+                '<div>보정 토지단가: ' + DC.fmtPpp(valR.estLandPpp) + (valR.gongsiMultApplied > 0 ? ' <b>' + gongsiMultLabel(valR) + '</b>' : '') + (valR.hasArea ? ' × ' + DC.fmtArea(aggLa()) + (aggActive() ? ' (합산)' : '') : ' (대지면적 입력 전)') + '</div>' +
                 '<div>+ 건물 잔존가치: ' + (valR.hasBldgInfo && valR.estBldgTotal > 0 ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</div>' +
               '</div>' +
             '</div>' +
             '<div class="kpi-row-4 rep-avoid-break">' +
               '<div class="kpi"><span class="kpi-label">대상 대지' + (aggActive() ? ' (합산)' : '') + '</span><strong class="kpi-val num">' + DC.fmtArea(aggLa()) + '</strong></div>' +
-              '<div class="kpi"><span class="kpi-label">보정 토지단가</span><strong class="kpi-val num">' + DC.fmtPppShort(valR.estLandPpp) + '</strong></div>' +
+              '<div class="kpi"><span class="kpi-label">보정 토지단가</span><strong class="kpi-val num">' + DC.fmtPppShort(valR.estLandPpp) + '</strong>' + (valR.gongsiMultApplied > 0 ? '<span class="kpi-sub">' + gongsiMultBadge(valR) + '</span>' : '') + '</div>' +
               '<div class="kpi"><span class="kpi-label">단가 범위</span><strong class="num fs-body" >' + DC.fmtPppShort(valR.minAdj) + '~' + DC.fmtPppShort(valR.maxAdj) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">주변 ' + repR + 'm 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med500R) + '</strong></div>' +
             '</div>' :
@@ -2806,7 +2833,7 @@
               '<table class="rep-tbl rep-calc-tbl rep-avoid-break">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
                 '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 거리 가중 · 시점수정·규모보정 평균</td></tr>' +
-                (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') × ' + valR.gongsiMultApplied.toFixed(1) + '배 입지 프리미엄 하한 반영</td></tr>' : '') +
+                (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>' + gongsiMultLabel(valR) + ' — 공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') 기준, 사례 단순평균(' + DC.fmtPppShort(valR.rawEstLandPpp) + ')보다 낮아 하한으로 보정</td></tr>' : '') +
                 '<tr><td>× 대상 대지면적' + (aggActive() ? ' (필지 합산)' : '') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggLa()) + '</td><td>' + (aggActive() ? '체크한 ' + checkedParcelRows().length + '필지 공부상 대지면적 합' : '공부상 대지면적') + '</td></tr>' +
                 '<tr><td>= 대상 토지가치</td><td class="num" style="text-align:right"><b>' + DC.fmtEokFull(valR.estLandTotal) + '</b></td><td>토지 단가 × 대지면적</td></tr>' +
                 '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + (valR.hasBldgInfo ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</td><td>' + (valR.hasBldgInfo
