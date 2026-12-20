@@ -10,9 +10,12 @@ Reads DATA_GO_KR_API_KEY from environment (via Pickle vault).
 import argparse
 import datetime
 import json
+import math
 import os
 import sys
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -30,9 +33,13 @@ BLDG_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
 PNU_GEO_PATH = os.path.join(DATA_DIR, "pnu_geo.json")
 RESOLVE_CACHE_PATH = os.path.join(ROOT, "scripts", "masked_resolve_cache.json")
 RESOLVE_RETRY_DAYS = 7      # 미매칭/다수후보는 7일 뒤에 다시 시도
+RESOLVE_BROAD_RETRY_DAYS = 30  # 범위가 넓어 스캔 상한을 넘은 건은 30일 뒤에 다시 시도
 RESOLVE_MAX_SCAN_PAGES = 45  # 지번 범위 스캔 상한(페이지)
 RESOLVE_ROWS = 100
-RESOLVE_WORKERS = 4         # 건축HUB 조회 병렬 수(일 호출 수를 낮게 유지)
+RESOLVE_WORKERS = 6         # 건축HUB 조회 병렬 수(503·빈응답 잦아 재시도 포함해도 6이 무리 없음)
+RESOLVE_BUDGET_SEC = 60     # 한 실행에서 지번 역추적에 쓰는 시간 상한(초). 0이면 생략
+SCRIPT_TIME_LIMIT_SEC = 240  # 수집+역추적 전체 목표 시간(초). 남은 시간만큼 역추적 예산을 줄인다
+RESOLVE_HTTP_RETRIES = 7    # 건축HUB 503·빈응답·타임아웃 등 일시 오류 재시도 횟수(응답 실패율 30~40%라 넉넉히)
 
 
 def fetch_xml(url: str, skey: str, lawd_cd: str, deal_ymd: str) -> list[dict]:
@@ -138,65 +145,171 @@ def _bun_int(x) -> int:
         return -1
 
 
-class BldgHub:
-    """건축HUB 표제부(getBrTitleInfo) 페이지 조회. 한 실행 안에서 페이지를 재사용한다."""
+class ResolveStop(Exception):
+    """역추적을 더 진행하면 안 되는 상황(시간 예산 소진·API 트래픽 한도)."""
 
-    def __init__(self, skey: str):
+
+class _RetryableError(Exception):
+    """503·타임아웃·비JSON 응답 등 잠시 뒤 재시도할 수 있는 건축HUB 오류."""
+
+
+class BldgHub:
+    """건축HUB 표제부(getBrTitleInfo) 페이지 조회. 한 실행 안에서 페이지를 재사용한다.
+
+    - 503·타임아웃·비JSON 응답은 짧게 쉬었다가 최대 RESOLVE_HTTP_RETRIES 번 재시도한다.
+    - 같은 페이지를 여러 스레드가 동시에 요청하면 한 번만 호출하고 결과를 나눠 쓴다.
+    - deadline(epoch 초)이 지나면 새 호출을 시작하지 않고 ResolveStop을 던진다.
+    """
+
+    def __init__(self, skey: str, deadline=None):
         self.skey = skey
         self.calls = 0
+        self.errors = 0
+        self.deadline = deadline
         self._lock = threading.Lock()
         self._pages = {}
+        self._inflight = {}
+
+    def _timeout(self) -> float:
+        if not self.deadline:
+            return 25.0
+        left = self.deadline - time.time()
+        if left <= 0:
+            raise ResolveStop("시간 예산 소진")
+        return max(3.0, min(25.0, left))
 
     def page(self, sigungu: str, bjdong: str, plat: str, p: int):
         k = (sigungu, bjdong, plat, p)
-        with self._lock:
-            if k in self._pages:
-                return self._pages[k]
+        while True:
+            with self._lock:
+                if k in self._pages:
+                    return self._pages[k]
+                ev = self._inflight.get(k)
+                if ev is None:
+                    ev = threading.Event()
+                    self._inflight[k] = ev
+                    owner = True
+                else:
+                    owner = False
+            if owner:
+                break
+            ev.wait(timeout=30)
+
         q = (f"{BLDG_URL}?serviceKey={self.skey}&sigunguCd={sigungu}&bjdongCd={bjdong}"
              f"&platGbCd={plat}&numOfRows={RESOLVE_ROWS}&pageNo={p}&_type=json")
-        req = urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=25) as r:
-            raw = r.read().decode("utf-8", errors="replace")
-        try:
-            d = json.loads(raw)
-        except json.JSONDecodeError:
-            raise RuntimeError("건축HUB 응답이 JSON이 아님(키 승인/트래픽 확인)")
-        resp = d.get("response") or {}
-        hdr = resp.get("header") or {}
-        code = str(hdr.get("resultCode") or "")
-        if code not in ("", "0", "00", "000"):
-            raise RuntimeError(f"건축HUB {code} {hdr.get('resultMsg')}")
-        body = resp.get("body") or {}
-        total = int(str(body.get("totalCount") or "0"))
-        items = body.get("items")
-        if isinstance(items, dict):
-            it = items.get("item") or []
-            if isinstance(it, dict):
-                it = [it]
-        else:
-            it = []
+        last_err = None
+        for attempt in range(1 + RESOLVE_HTTP_RETRIES):
+            try:
+                req = urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=self._timeout()) as r:
+                    raw = r.read().decode("utf-8", errors="replace")
+                if not raw.strip():
+                    raise _RetryableError("건축HUB 빈 응답")
+                try:
+                    d = json.loads(raw)
+                except json.JSONDecodeError:
+                    raise _RetryableError("건축HUB 응답이 JSON이 아님(키 승인/트래픽 확인)")
+                resp = d.get("response") or {}
+                hdr = resp.get("header") or {}
+                code = str(hdr.get("resultCode") or "")
+                msg = str(hdr.get("resultMsg") or "")
+                if code not in ("", "0", "00", "000"):
+                    if "LIMIT" in msg.upper() or code == "22":
+                        raise ResolveStop(f"건축HUB 트래픽 한도({code} {msg})")
+                    raise _RetryableError(f"건축HUB {code} {msg}")
+                body = resp.get("body") or {}
+                total = int(str(body.get("totalCount") or "0"))
+                items = body.get("items")
+                if isinstance(items, dict):
+                    it = items.get("item") or []
+                    if isinstance(it, dict):
+                        it = [it]
+                else:
+                    it = []
+                with self._lock:
+                    self.calls += 1
+                    self._pages[k] = (total, it)
+                    self._inflight.pop(k, None).set()
+                return total, it
+            except ResolveStop:
+                with self._lock:
+                    self._inflight.pop(k, None).set()
+                raise
+            except (_RetryableError, urllib.error.HTTPError, urllib.error.URLError,
+                    TimeoutError, OSError) as e:
+                last_err = e
+                if isinstance(e, urllib.error.HTTPError) and 400 <= e.code < 500 and e.code != 429:
+                    break  # 4xx(429 제외)는 재시도해도 소용없다
+                if attempt < RESOLVE_HTTP_RETRIES:
+                    time.sleep(min(2.0, 0.4 * (attempt + 1)))
+            except Exception as e:  # noqa: BLE001 - 예상 밖 오류는 바로 실패 처리
+                last_err = e
+                break
         with self._lock:
-            self.calls += 1
-            self._pages[k] = (total, it)
-        return total, it
+            self.errors += 1
+            self._inflight.pop(k, None).set()
+        raise RuntimeError(f"건축HUB 조회 실패: {last_err}")
+
+
+def find_start_page(hub: BldgHub, sigungu: str, bjdong: str, plat: str, pages: int, lo: int) -> int:
+    """페이지 순서(bun 오름차순)에서 '이 페이지의 마지막 bun >= lo'인 첫 페이지를 찾는다.
+
+    마지막 페이지의 최대 bun과 범위 비율로 시작 페이지를 한 번 보간(선형 추정)해 보고
+    이웃 페이지로 확정한다. 어긋나면 이분 탐색으로 좁힌다. 결과는 이분 탐색과 동일(정확)하다.
+    """
+    left, right = 1, pages
+    if pages <= 1:
+        return 1
+
+    def last_bun(p):
+        _, it = hub.page(sigungu, bjdong, plat, p)
+        return _bun_int(it[-1]) if it else -1
+
+    max_bun = last_bun(pages)
+    if 0 <= max_bun < lo:
+        return pages  # 이 동의 최대 bun 보다도 큰 범위 → 원래 이분 탐색과 같이 마지막 페이지 반환
+    if max_bun > 0:
+        est = int(math.ceil(lo * pages / max_bun))
+        est = max(left, min(right, est))
+        lb = last_bun(est)
+        if lb < lo:
+            if est < right and last_bun(est + 1) >= lo:
+                return est + 1
+            left = est + 1
+        else:
+            if est == 1 or last_bun(est - 1) < lo:
+                return est
+            right = est - 1
+    while left < right:
+        mid = (left + right) // 2
+        if last_bun(mid) < lo:
+            left = mid + 1
+        else:
+            right = mid
+    return left
 
 
 def scan_bun_range(hub: BldgHub, dong_code: str, san: bool, lo: int, hi: int):
-    """해당 법정동에서 bun 이 lo~hi 인 표제부 행을 모은다(이진 탐색 시작 페이지)."""
+    """해당 법정동에서 bun 이 lo~hi 인 표제부 행을 모은다(이진 탐색 시작 페이지).
+
+    반환 (행 목록, truncated). truncated=True 는 범위가 스캔 상한(RESOLVE_MAX_SCAN_PAGES)을
+    넘어 완전히 확인하지 못했다는 뜻 → 1:1 판정하지 않고 '범위 넓음'으로 캐시한다.
+    스캔 전에 상한 위치의 페이지를 먼저 찍어보고, 범위가 상한을 넘으면 페이지를 긁지 않고 바로 반환한다.
+    """
     sigungu, bjdong = dong_code[:5], dong_code[5:10]
     plat = "1" if san else "0"
     total, first = hub.page(sigungu, bjdong, plat, 1)
     if total <= 0 or not first:
         return [], False
     pages = (total + RESOLVE_ROWS - 1) // RESOLVE_ROWS
-    left, right = 1, pages
-    while left < right:
-        mid = (left + right) // 2
-        _, it = hub.page(sigungu, bjdong, plat, mid)
-        if not it or _bun_int(it[-1]) < lo:
-            left = mid + 1
-        else:
-            right = mid
+    left = find_start_page(hub, sigungu, bjdong, plat, pages, lo)
+
+    probe = left + RESOLVE_MAX_SCAN_PAGES - 1
+    if probe < pages:
+        _, pit = hub.page(sigungu, bjdong, plat, probe)
+        if pit and _bun_int(pit[-1]) <= hi:
+            return [], True  # 상한 페이지까지도 hi 이하 → 범위가 상한 초과
+
     out, scanned, p = [], 0, left
     truncated = False
     while p <= pages:
@@ -225,6 +338,7 @@ def pick_parcel(items, la: float, ba: float, yb: int):
     """검증된 역추적 규칙으로 후보를 추린다. 1필지로 유일할 때만 ((bun, ji), 1)을 돌려준다.
 
     조건(모두 필수):
+    - 거래 DB는 집합건물을 제외하므로 건축물대장이 '집합'(regstrGbCd 2)인 행은 후보에서 뺀다.
     - |연면적(totArea) − 거래 연면적| ≤ 5㎡ (거래 연면적이 있을 때)
     - |사용승인연도 − 건축년도| ≤ 1 (양쪽 값이 있을 때)
     - |대지면적(platArea) − 거래 대지면적| ≤ 5㎡ (거래 대지면적(la)과 표제부 platArea가
@@ -234,6 +348,8 @@ def pick_parcel(items, la: float, ba: float, yb: int):
     """
     cand = []
     for x in items:
+        if str(x.get("regstrGbCd") or "") == "2" or "집합" in str(x.get("regstrGbCdNm") or ""):
+            continue
         if ba and abs(_area(x.get("totArea")) - ba) > 5.0:
             continue
         iyb = str(x.get("useAprDay") or "")[:4]
@@ -278,22 +394,39 @@ def dong_center_map(meta) -> dict:
     return out
 
 
-def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
+def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None,
+                             budget_sec=RESOLVE_BUDGET_SEC, max_targets=0, dry_run=False):
     """마스킹 지번 일반건물을 건축HUB 표제부로 역추적해 지번·PNU·좌표를 채운다.
 
     1:1로 유일하게 확정된 건만 채우고, 다수 후보/미매칭은 마스킹 그대로 둔다.
+
+    - 시간 예산(budget_sec)을 넘기면 새 건은 시작하지 않고 남은 건은 다음 실행으로 미룬다.
+      예산 안에 끝난 건만 캐시·DB에 반영한다(중간에 끊겨도 손실 없음).
+    - 최신 거래일부터, 같은 날짜면 지번 범위가 좁은(1* → 2** → 1***) 것부터 처리한다.
+    - 범위가 스캔 상한을 넘은 건('broad')은 30일간 다시 조회하지 않는다.
     """
-    stats = {"checked": 0, "resolved": 0, "miss": 0, "multi": 0,
-             "errors": 0, "cached": 0, "api_calls": 0, "changed_years": []}
+    t_start = time.time()
+    stats = {"checked": 0, "resolved": 0, "miss": 0, "multi": 0, "broad": 0,
+             "errors": 0, "cached": 0, "skipped": 0, "api_calls": 0,
+             "changed_years": [], "budget_sec": budget_sec, "elapsed": 0.0}
     targets = [(yr, rec) for yr, arr in deals_by_year.items() for rec in arr
                if rec[4] == "일반건물" and "*" in (rec[2] or "")]
     if not targets:
         return stats
 
+    stop_logged = {"done": False}
+
+    def note_stop(msg):
+        if not stop_logged["done"]:
+            stop_logged["done"] = True
+            if log:
+                log(f"RESOLVE_STOP {msg}")
+
+    deadline = time.time() + budget_sec if budget_sec and budget_sec > 0 else None
     cache = _load_json(RESOLVE_CACHE_PATH, {})
     geo = _load_json(PNU_GEO_PATH, {})
     dongs = dong_center_map(meta)
-    hub = BldgHub(skey)
+    hub = BldgHub(skey, deadline=deadline)
     today = datetime.date.today()
     changed, geo_changed = set(), False
 
@@ -311,21 +444,29 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
             try:
                 age = (today - datetime.date.fromisoformat(str(cached.get("at")))).days
             except ValueError:
-                age = RESOLVE_RETRY_DAYS
-            if age < RESOLVE_RETRY_DAYS:
+                age = RESOLVE_BROAD_RETRY_DAYS
+            ttl = RESOLVE_BROAD_RETRY_DAYS if cached.get("b") else RESOLVE_RETRY_DAYS
+            if age < ttl:
                 return {"state": "cached"}
+        san, lo, hi = mask
         return {"state": "todo", "yr": yr, "rec": rec, "dong_code": dong_code,
-                "jibun": jibun, "yb": yb, "la": la, "ba": ba, "ckey": ckey, "mask": mask}
+                "jibun": jibun, "yb": yb, "la": la, "ba": ba, "ckey": ckey, "mask": mask,
+                "date": rec[3] or "", "span": hi - lo + 1}
 
     def work(task):
+        if deadline and time.time() >= deadline:
+            return dict(task, state="skipped")
         san, lo, hi = task["mask"]
         try:
             items, truncated = scan_bun_range(hub, task["dong_code"], san, lo, hi)
+        except ResolveStop as e:
+            note_stop(str(e))
+            return dict(task, state="skipped")
         except Exception as e:  # noqa: BLE001 - 한 건 실패가 전체 업데이트를 막지 않게
             return dict(task, state="error", err=str(e))
         if truncated:
             # 범위가 스캔 상한을 넘으면 부분 결과로 1:1 판정하지 않는다(오탐 방지)
-            return dict(task, state="multi", n=2)
+            return dict(task, state="broad", n=2)
         parcel, n = pick_parcel(items, task["la"], task["ba"], task["yb"])
         if parcel:
             return dict(task, state="hit", parcel=parcel)
@@ -334,6 +475,11 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
     planned = [t for t in (plan(yr, rec) for yr, rec in targets) if t]
     stats["cached"] = sum(1 for t in planned if t["state"] == "cached")
     todo = [t for t in planned if t["state"] == "todo"]
+    # 최신 거래 먼저, 같은 날짜면 지번 범위가 좁은 것부터(reverse=True: -span 큰 순 = span 작은 순)
+    todo.sort(key=lambda t: (t.get("date") or "", -t.get("span") or 0), reverse=True)
+    if max_targets and max_targets > 0 and len(todo) > max_targets:
+        stats["skipped"] += len(todo) - max_targets
+        todo = todo[:max_targets]
     stats["checked"] = len(todo)
     results = []
     if todo:
@@ -342,10 +488,18 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
 
     for res in results:
         ckey, dong_code, jibun = res["ckey"], res["dong_code"], res["jibun"]
+        if res["state"] == "skipped":
+            stats["skipped"] += 1
+            continue
         if res["state"] == "error":
             stats["errors"] += 1
             if log:
                 log(f"RESOLVE_ERROR {dong_code} {jibun}: {res.get('err')}")
+            continue
+        if res["state"] == "broad":
+            # 범위가 넓어 상한 초과 → 30일간 재조회하지 않는다
+            cache[ckey] = {"r": "multi", "n": 2, "b": 1, "at": today.isoformat()}
+            stats["broad"] += 1
             continue
         if res["state"] != "hit":
             n = res.get("n") or 0
@@ -369,20 +523,26 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None):
         if log:
             log(f"RESOLVED {dong_code} {jibun} -> {new_jibun} ({new_pnu})")
 
-    if changed:
-        for yr in changed:
-            arr = deals_by_year[yr]
-            arr.sort(key=lambda r: r[3])
-            _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), arr)
-    if geo_changed:
-        _save_json(PNU_GEO_PATH, geo)
-    if len(cache) > 1000:
-        keep = sorted(cache.items(), key=lambda kv: str(kv[1].get("at")), reverse=True)[:1000]
-        cache = dict(keep)
-    _save_json(RESOLVE_CACHE_PATH, cache)
+    if not dry_run:
+        if changed:
+            for yr in changed:
+                arr = deals_by_year[yr]
+                arr.sort(key=lambda r: r[3])
+                _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), arr)
+        if geo_changed:
+            _save_json(PNU_GEO_PATH, geo)
+        if len(cache) > 1000:
+            keep = sorted(cache.items(), key=lambda kv: str(kv[1].get("at")), reverse=True)[:1000]
+            cache = dict(keep)
+        _save_json(RESOLVE_CACHE_PATH, cache)
 
     stats["api_calls"] = hub.calls
     stats["changed_years"] = sorted(changed)
+    stats["elapsed"] = round(time.time() - t_start, 1)
+    if log:
+        log("RESOLVE_SUMMARY " + json.dumps({k: stats[k] for k in (
+            "checked", "resolved", "miss", "multi", "broad", "errors",
+            "cached", "skipped", "api_calls", "elapsed")}, ensure_ascii=False))
     return stats
 
 
@@ -393,6 +553,12 @@ def main():
     ap.add_argument("--export-only", action="store_true", help="API 수집 없이 엑셀·메타만 재생성")
     ap.add_argument("--resolve-masked", action="store_true",
                     help="마스킹 지번 역추적 강제 실행(미매칭 캐시 무시)")
+    ap.add_argument("--resolve-budget", type=int, default=RESOLVE_BUDGET_SEC,
+                    help="마스킹 지번 역추적에 쓸 시간 상한(초). 0이면 생략 (기본 %d)" % RESOLVE_BUDGET_SEC)
+    ap.add_argument("--resolve-max-targets", type=int, default=0,
+                    help="한 실행에서 역추적할 최대 건수 (0=제한 없음, 시간 예산이 먼저 걸림)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="파일을 쓰지 않고 수집·역추적 결과만 출력(테스트용)")
     args = ap.parse_args()
 
     key = os.environ.get("DATA_GO_KR_API_KEY", "").strip()
@@ -411,6 +577,7 @@ def main():
         prev = first_this - datetime.timedelta(days=1)
         months = sorted({prev.strftime("%Y%m"), now.strftime("%Y%m")})
 
+    t_main = time.time()
     with open(META_PATH, "r", encoding="utf-8") as f:
         meta = json.load(f)
 
@@ -541,17 +708,8 @@ def main():
                         unmasked_index.setdefault(ck, []).append((yr, len(deals_by_year[yr]) - 1))
                     added.append(rec)
 
-    resolve_stats = None
-    if (not args.export_only) or args.resolve_masked:
-        try:
-            resolve_stats = resolve_masked_buildings(
-                deals_by_year, meta, skey, force=args.resolve_masked,
-                log=lambda m: print(m, file=sys.stderr))
-        except Exception as e:  # noqa: BLE001 - 역추적 실패해도 수집 결과는 저장
-            print(f"RESOLVE_WARN: {e}", file=sys.stderr)
-            resolve_stats = None
-
-    if added:
+    # 신규 수집분은 지번 역추적보다 먼저 저장한다(역추적이 길어져도 수집분이 날아가지 않게).
+    if added and not args.dry_run:
         for yr, arr in deals_by_year.items():
             if yr not in meta["years"]:
                 meta["years"].append(yr)
@@ -569,6 +727,22 @@ def main():
         meta["meta"]["period"] = f"2022-01 ~ {max_date[:7]}"
         with open(META_PATH, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+
+    resolve_stats = None
+    resolve_budget = args.resolve_budget
+    if resolve_budget > 0 and not args.export_only and not args.resolve_masked:
+        # 수집이 오래 걸린 날엔 남은 시간(전체 목표 240초 - 엑셀 등 마무리 20초 여유) 안으로 역추적 예산을 줄인다
+        left_total = SCRIPT_TIME_LIMIT_SEC - (time.time() - t_main) - 20
+        resolve_budget = max(0, min(resolve_budget, int(left_total)))
+    if resolve_budget > 0 and ((not args.export_only) or args.resolve_masked):
+        try:
+            resolve_stats = resolve_masked_buildings(
+                deals_by_year, meta, skey, force=args.resolve_masked,
+                budget_sec=resolve_budget, max_targets=args.resolve_max_targets,
+                dry_run=args.dry_run, log=lambda m: print(m, file=sys.stderr))
+        except Exception as e:  # noqa: BLE001 - 역추적 실패해도 수집 결과는 저장
+            print(f"RESOLVE_WARN: {e}", file=sys.stderr)
+            resolve_stats = None
 
     # 2006~2021 장기 이력(시장분석 전용) 메타 동기화
     hist_sum_path = os.path.join(DATA_DIR, "history", "summary.json")
@@ -589,33 +763,35 @@ def main():
                     "years": hs["years"],
                     "note": "국토부 실거래가 공개시스템 대량 다운로드(지번 일부 마스킹 → PNU 없음) · 시장분석 전용",
                 }
-                with open(META_PATH, "w", encoding="utf-8") as f:
-                    json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+                if not args.dry_run:
+                    with open(META_PATH, "w", encoding="utf-8") as f:
+                        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
         except Exception as e:
             print("HISTORY_WARN:", e, file=sys.stderr)
 
     resolved_now = bool(resolve_stats and resolve_stats.get("resolved"))
 
     # 규모검토 예상 매각대금 자동 산식이 쓰는 지역 토지 평당가 지수(data/land_ppp.json) 갱신
-    try:
-        import subprocess
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_land_ppp.py")],
-                           capture_output=True, text=True, timeout=300)
-        if r.returncode != 0:
-            print("LANDPPP_WARN:", (r.stderr or "").strip()[:400], file=sys.stderr)
-        else:
-            print("LANDPPP:", (r.stdout or "").strip()[:400])
-    except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
-        print("LANDPPP_WARN:", e, file=sys.stderr)
-    if added or args.export_excel or args.export_only or resolved_now:
+    if not args.dry_run:
+        try:
+            import subprocess
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_land_ppp.py")],
+                               capture_output=True, text=True, timeout=300)
+            if r.returncode != 0:
+                print("LANDPPP_WARN:", (r.stderr or "").strip()[:400], file=sys.stderr)
+            else:
+                print("LANDPPP:", (r.stdout or "").strip()[:400], file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
+            print("LANDPPP_WARN:", e, file=sys.stderr)
+    if (added or args.export_excel or args.export_only or resolved_now) and not args.dry_run:
         try:
             import openpyxl
             wb = openpyxl.Workbook(write_only=True)
             ws = wb.create_sheet("수도권_실거래_10억이상")
             ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)", "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개"])
             for yr in sorted(list(hist_by_year.keys()) + list(deals_by_year.keys())):
-                src = hist_by_year.get(yr) or deals_by_year.get(yr) or []
-                for r in src:
+                src_rows = hist_by_year.get(yr) or deals_by_year.get(yr) or []
+                for r in src_rows:
                     ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]))
             os.makedirs(os.path.dirname(EXCEL_OUT), exist_ok=True)
             wb.save(EXCEL_OUT)
@@ -628,9 +804,10 @@ def main():
         "totalDeals": meta["totalDeals"],
         "period": meta["meta"]["period"],
         "errors": errors,
+        "dry_run": bool(args.dry_run),
         "resolved_jibun": (resolve_stats or {}).get("resolved", 0),
         "resolve": resolve_stats,
-        "excel": EXCEL_OUT if (added or args.export_excel or args.export_only or resolved_now) else None
+        "excel": EXCEL_OUT if ((added or args.export_excel or args.export_only or resolved_now) and not args.dry_run) else None
     }, ensure_ascii=False, default=str))
 
 
