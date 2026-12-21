@@ -17,12 +17,12 @@
   2020,
   2021
  ],
- "total": 80583,
+ "total": 87180,
  "byYear": {
   "2006": {
    "raw": 181345,
-   "kept": 3529,
-   "masked_jibun": 3529,
+   "kept": 3704,
+   "masked_jibun": 1481,
    "skip": {
     "amount": 174521,
     "jip": 633,
@@ -32,12 +32,13 @@
     "no_date": 0,
     "dup": 75,
     "jimok": 1960
-   }
+   },
+   "restored_jibun": 2048
   },
   "2007": {
    "raw": 180123,
-   "kept": 3914,
-   "masked_jibun": 3914,
+   "kept": 4117,
+   "masked_jibun": 1531,
    "skip": {
     "amount": 173141,
     "jip": 975,
@@ -47,12 +48,13 @@
     "no_date": 0,
     "dup": 86,
     "jimok": 1689
-   }
+   },
+   "restored_jibun": 2383
   },
   "2008": {
    "raw": 165837,
-   "kept": 3283,
-   "masked_jibun": 3283,
+   "kept": 3472,
+   "masked_jibun": 1140,
    "skip": {
     "amount": 160000,
     "jip": 790,
@@ -62,12 +64,13 @@
     "no_date": 0,
     "dup": 61,
     "jimok": 1315
-   }
+   },
+   "restored_jibun": 2143
   },
   "2009": {
    "raw": 173740,
-   "kept": 3876,
-   "masked_jibun": 3876,
+   "kept": 4052,
+   "masked_jibun": 1228,
    "skip": {
     "amount": 166650,
     "jip": 850,
@@ -77,12 +80,13 @@
     "no_date": 0,
     "dup": 42,
     "jimok": 1945
-   }
+   },
+   "restored_jibun": 2648
   },
   "2010": {
    "raw": 141051,
-   "kept": 3415,
-   "masked_jibun": 3415,
+   "kept": 3576,
+   "masked_jibun": 1140,
    "skip": {
     "amount": 135244,
     "jip": 833,
@@ -92,12 +96,13 @@
     "no_date": 0,
     "dup": 44,
     "jimok": 1220
-   }
+   },
+   "restored_jibun": 2275
   },
   "2011": {
    "raw": 148294,
-   "kept": 3670,
-   "masked_jibun": 3670,
+   "kept": 3887,
+   "masked_jibun": 1080,
    "skip": {
     "amount": 141946,
     "jip": 1060,
@@ -107,12 +112,13 @@
     "no_date": 0,
     "dup": 41,
     "jimok": 1304
-   }
+   },
+   "restored_jibun": 2590
   },
   "2012": {
    "raw": 134720,
-   "kept": 3089,
-   "masked_jibun": 3089,
+   "kept": 3269,
+   "masked_jibun": 831,
    "skip": {
     "amount": 129316,
     "jip": 968,
@@ -122,12 +128,13 @@
     "no_date": 0,
     "dup": 36,
     "jimok": 1039
-   }
+   },
+   "restored_jibun": 2258
   },
   "2013": {
    "raw": 134746,
-   "kept": 3245,
-   "masked_jibun": 3245,
+   "kept": 3474,
+   "masked_jibun": 864,
    "skip": {
     "amount": 128914,
     "jip": 1200,
@@ -137,12 +144,13 @@
     "no_date": 0,
     "dup": 28,
     "jimok": 1031
-   }
+   },
+   "restored_jibun": 2381
   },
   "2014": {
    "raw": 164369,
-   "kept": 4396,
-   "masked_jibun": 4396,
+   "kept": 4737,
+   "masked_jibun": 1120,
    "skip": {
     "amount": 156853,
     "jip": 1148,
@@ -153,12 +161,13 @@
     "dup": 187,
     "jimok": 1488,
     "api_filter": 6984
-   }
+   },
+   "restored_jibun": 3276
   },
   "2015": {
    "raw": 206742,
-   "kept": 6694,
-   "masked_jibun": 6694,
+   "kept": 7324,
+   "masked_jibun": 1689,
    "skip": {
     "amount": 195722,
     "jip": 1338,
@@ -169,12 +178,13 @@
     "dup": 252,
     "jimok": 2210,
     "api_filter": 8917
-   }
+   },
+   "restored_jibun": 5005
   },
   "2016": {
    "raw": 219884,
-   "kept": 7062,
-   "masked_jibun": 7062,
+   "kept": 7768,
+   "masked_jibun": 1665,
    "skip": {
     "amount": 208229,
     "jip": 1579,
@@ -185,12 +195,13 @@
     "dup": 236,
     "jimok": 2255,
     "api_filter": 9214
-   }
+   },
+   "restored_jibun": 5397
   },
   "2017": {
    "raw": 232527,
-   "kept": 6487,
-   "masked_jibun": 6487,
+   "kept": 7134,
+   "masked_jibun": 1624,
    "skip": {
     "amount": 220839,
     "jip": 1665,
@@ -201,12 +212,13 @@
     "dup": 253,
     "jimok": 2606,
     "api_filter": 10887
-   }
+   },
+   "restored_jibun": 4863
   },
   "2018": {
    "raw": 222630,
-   "kept": 5614,
-   "masked_jibun": 5614,
+   "kept": 6156,
+   "masked_jibun": 1382,
    "skip": {
     "amount": 212090,
     "jip": 1753,
@@ -217,12 +229,13 @@
     "dup": 220,
     "jimok": 2347,
     "api_filter": 12021
-   }
+   },
+   "restored_jibun": 4232
   },
   "2019": {
    "raw": 211947,
-   "kept": 5631,
-   "masked_jibun": 5631,
+   "kept": 6159,
+   "masked_jibun": 1349,
    "skip": {
     "amount": 201244,
     "jip": 1801,
@@ -233,12 +246,13 @@
     "dup": 230,
     "jimok": 2416,
     "api_filter": 10982
-   }
+   },
+   "restored_jibun": 4282
   },
   "2020": {
    "raw": 256011,
-   "kept": 7211,
-   "masked_jibun": 7211,
+   "kept": 7890,
+   "masked_jibun": 1640,
    "skip": {
     "amount": 239800,
     "jip": 2099,
@@ -249,12 +263,13 @@
     "dup": 206,
     "jimok": 3520,
     "api_filter": 13212
-   }
+   },
+   "restored_jibun": 5571
   },
   "2021": {
    "raw": 317724,
-   "kept": 9467,
-   "masked_jibun": 9467,
+   "kept": 10461,
+   "masked_jibun": 2173,
    "skip": {
     "amount": 294007,
     "jip": 3002,
@@ -265,7 +280,8 @@
     "dup": 183,
     "jimok": 5033,
     "api_filter": 9703
-   }
+   },
+   "restored_jibun": 7294
   }
  },
  "source": "rt.molit.go.kr bulk CSV (상업업무용 매매·토지 매매)",
@@ -277,5 +293,13 @@
    "해제"
   ]
  },
- "note": "지번 마스킹 레코드는 PNU 없음(pnu 빈 문자열)"
+ "note": "지번 마스킹 레코드는 PNU 없음(pnu 빈 문자열) · 2026-12-21 비주거용 실거래가 2006~2021 통합본 반영(지번 복원 58,646행, 신규 6,597행)",
+ "merged": {
+  "updated": "2026-12-21",
+  "source": "비주거용_실거래가_2006~2021.xlsx (국토부 실거래가 공개시스템)",
+  "total": 87180,
+  "restored_jibun": 58646,
+  "masked_jibun": 21937,
+  "new_only": 6597
+ }
 }

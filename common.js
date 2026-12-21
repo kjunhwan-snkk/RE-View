@@ -480,7 +480,7 @@
     var deal = {
       rid: r[0], pn: r[1] || "", j: jibunDisp, d: r[3], ym: r[3].slice(0, 7),
       k: r[4], u: r[5], yb: r[6] || 0, p: price, la: la, ba: ba,
-      dt: r[10], by: r[11],
+      dt: r[10], by: r[11], memo: r[12] || "",
       sido: dm.sido, sg: dm.sgCode, sgName: dm.sgName, dn: dm.name,
       lat: dm.lat, lng: dm.lng,
       lppp: lppp, bppp: bppp,
@@ -614,6 +614,7 @@
               '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
               (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
               (d.by ? '<span class="dc-chip gray">매수 ' + esc(d.by) + '</span>' : '') +
+              (d.memo ? '<span class="dc-chip memo" title="비고">' + esc(d.memo) + '</span>' : '') +
             '</div>' +
             '<h3 class="fs-h2" style="font-weight:800; color:var(--brand-navy)">' + esc(d.addr) + '</h3>' +
             '<p class="fs-label" style="color:var(--muted); margin-top:2px">' + esc(d.u || '용도 미상') + ' · 계약일 ' + esc(d.d) + '</p>' +
@@ -628,12 +629,13 @@
           '<div class="dc-modal-cell"><span>건물 평단가</span><strong class="num" style="color:var(--brand-blue)">' + (d.ba > 0 ? fmtPpp(d.bppp) : '-') + '</strong></div>' +
           '<div class="dc-modal-cell"><span>건축 연도 (준공)</span><strong>' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? '-' : '확인 필요')) + '</strong></div>' +
         '</div>' +
+        (d.memo ? '<div class="dc-modal-memo"><span>비고</span><strong>' + esc(d.memo) + '</strong></div>' : '') +
         '<div class="dc-modal-hist">' +
           '<h4>동일 필지 거래이력 (' + hist.length + '건)</h4>' +
           hist.map(function (h) {
             return '<div class="dc-modal-hist-row">' +
               '<span><strong>' + esc(h.d) + '</strong> · ' + esc(h.dt || '-') + '</span>' +
-              '<span class="num"><strong>' + fmtEokFull(h.p) + '</strong> (' + fmtPppShort(h.lppp) + ')</span>' +
+              '<span class="num"><strong>' + fmtEokFull(h.p) + '</strong> (' + DC.fmtPppShort(h.lppp) + ')</span>' +
             '</div>';
           }).join("") +
         '</div>' +
@@ -670,6 +672,7 @@
       '</div>' +
       '<div class="deal-chips">' +
         '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
+        (d.memo ? '<span class="dc-chip memo" title="비고">' + esc(d.memo) + '</span>' : '') +
         (maskedJibun ? '<span class="dc-chip warn">지번 비공개</span>' : '') +
         (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
         (d.u ? '<span class="dc-chip gray">' + esc(d.u) + '</span>' : '') +

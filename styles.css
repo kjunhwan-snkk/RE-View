@@ -219,6 +219,7 @@ button, input, select { font-family: inherit; }
 .dc-chip.land { background: #f8f1e4; color: #8c5412; }
 .dc-chip.wh { background: #e6f2ec; color: var(--brand-blue); }
 .dc-chip.warn { background: #fdf7ea; color: #7a5a17; }
+.dc-chip.memo { background: #eaf0fb; color: #1e4b8f; }
 .dc-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
 
 
@@ -462,6 +463,13 @@ button, input, select { font-family: inherit; }
 }
 .dc-modal-cell span { display: block; font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
 .dc-modal-cell strong { display: block; font-size: var(--fs-h3); color: var(--ink); font-weight: 700; margin-top: 2px; word-break: keep-all; }
+.dc-modal-memo {
+  margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-btn);
+  background: #f3f6fd; border: 1px solid #d9e3f5; font-size: var(--fs-body); color: #1e4b8f;
+  display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;
+}
+.dc-modal-memo span { font-size: var(--fs-label); font-weight: 700; color: #4a6390; }
+.dc-modal-memo strong { font-weight: 800; }
 .dc-modal-hist { margin-top: 16px; }
 .dc-modal-hist h4 { font-size: var(--fs-body); font-weight: 700; color: var(--brand-navy); margin-bottom: 8px; }
 .dc-modal-hist-row {

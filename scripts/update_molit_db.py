@@ -12,6 +12,8 @@ import datetime
 import json
 import math
 import os
+import re
+import subprocess
 import sys
 import threading
 import time
@@ -19,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -546,6 +549,243 @@ def resolve_masked_buildings(deals_by_year, meta, skey, force=False, log=None,
     return stats
 
 
+# ---------------------------------------------------------------- 두 엑셀 파일(수도권·전국) 일일 갱신 연동
+MOLIT_WORK_DIR = os.path.abspath(os.path.join(ROOT, "..", "molit_2006_2021"))
+SUDO_HISTORY_PATH = os.path.join(MOLIT_WORK_DIR, "sudo_merged_06_21.json")
+JIP_WHOLE_PATH = os.path.join(DATA_DIR, "jip_whole_deals.json")
+NATION_PARTS = os.path.join(MOLIT_WORK_DIR, "nation_parts")
+NATION_MANIFEST = os.path.join(NATION_PARTS, "manifest_comp.json")
+NATION_STREAM = os.path.join(MOLIT_WORK_DIR, "nationwide_stream_comp.py")
+NATION_FIFO = os.path.join(MOLIT_WORK_DIR, "up_fifo")
+DRIVE_SUDO_ID = "1cjGhEXCcmZERQsA8xRsAEZolp8kzZFCB"
+DRIVE_NATION_ID = "1rUnNDQT6v_S8INGS6FQcyvPkp--Q084F"
+SUDO_EXCEL_NAME = "DB_실거래_수도권_10억 (06.01~).xlsx"
+NATION_EXCEL_NAME = "DB_실거래_전국_전체 (06.01~26.11) REM.xlsx"
+JIP_WHOLE_MEMO = "집합건축물 1개동 전체거래(일반전환)"
+SIDO_FULL = {"서울": "서울특별시", "경기": "경기도", "인천": "인천광역시"}
+_NATION_COLS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+                "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA"]
+
+
+def _nation_sheet_zipname(year: int):
+    if 2006 <= year <= 2021:
+        return f"xl/worksheets/sheet{6 + year - 2006}.xml"
+    if 2022 <= year <= 2026:
+        return f"xl/worksheets/sheet{year - 2021}.xml"
+    return None
+
+
+def _xml_esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def build_nation_row(it, rec, kind, sgg_meta, dong_name_map):
+    """알이뷰 12필드 rec(API 신규 거래) → 전국 전체 워크북 27컬럼 행."""
+    sg_code = (it.get("sggCd") or "").strip() or (rec[0] or "")[:5]
+    sg_name, sido_short = sgg_meta.get(sg_code, ("", ""))
+    dong_name = dong_name_map.get(rec[0], (it.get("umdNm") or "").strip())
+    jibun = rec[2] or ""
+    is_land = rec[4] == "토지"
+    today = datetime.date.today()
+    nowdt = datetime.datetime.now().replace(microsecond=0)
+    return [
+        "토지" if is_land else "상업용 부동산",
+        rec[1], int(rec[0]), SIDO_FULL.get(sido_short, sido_short), sg_name, dong_name,
+        "산" if jibun.startswith("산") else "", jibun, rec[3], today,
+        int(rec[7]), rec[9] if rec[9] is not None else "", rec[8], ("" if is_land else (rec[5] or "")),
+        ((it.get("jimok") or "").strip() if is_land else "일반"),
+        ("" if is_land else (it.get("floor") or "").strip()),
+        rec[6] if rec[6] else "",
+        (it.get("landUse") or "").strip(), rec[10] or "", "", "", "",
+        (it.get("estateAgentSggNm") or "").strip(),
+        (it.get("slerGbn") or "").strip(), rec[11] or "", nowdt, nowdt,
+    ]
+
+
+def _nation_row_xml(idx, row):
+    parts = [f'<row r="{idx}" spans="1:27" x14ac:dyDescent="0.45">']
+    for ci, v in enumerate(row):
+        ref = f"{_NATION_COLS[ci]}{idx}"
+        if ci in (8, 9):  # 계약년월일, 자료 요청일자 → serial, s=2
+            d = v if isinstance(v, datetime.date) else datetime.date.fromisoformat(str(v)[:10])
+            parts.append(f'<c r="{ref}" s="2"><v>{(d - datetime.date(1899, 12, 30)).days}</v></c>')
+        elif ci in (25, 26):  # 생성일시, 수정일시 → serial, s=3
+            dt = v if isinstance(v, datetime.datetime) else datetime.datetime.fromisoformat(str(v))
+            ser = (dt - datetime.datetime(1899, 12, 30)).total_seconds() / 86400.0
+            parts.append(f'<c r="{ref}" s="3"><v>{ser!r}</v></c>')
+        elif v is None or v == "":
+            parts.append(f'<c r="{ref}" s="1"/>')
+        elif isinstance(v, (int, float)):
+            num = int(v) if (isinstance(v, int) or float(v).is_integer()) else float(v)
+            parts.append(f'<c r="{ref}" s="1"><v>{num}</v></c>')
+        else:
+            s = str(v)
+            if s != s.strip() or "\n" in s:
+                parts.append(f'<c r="{ref}" s="1" t="inlineStr"><is><t xml:space="preserve">{_xml_esc(s)}</t></is></c>')
+            else:
+                parts.append(f'<c r="{ref}" s="1" t="inlineStr"><is><t>{_xml_esc(s)}</t></is></c>')
+    parts.append("</row>")
+    return "".join(parts)
+
+
+def _deflate_file(src, dst, level=6):
+    crc = 0
+    usize = 0
+    csize = 0
+    co = zlib.compressobj(level, zlib.DEFLATED, -15)
+    with open(src, "rb") as f, open(dst, "wb") as fo:
+        while True:
+            b = f.read(4 * 1024 * 1024)
+            if not b:
+                break
+            usize += len(b)
+            crc = zlib.crc32(b, crc)
+            c = co.compress(b)
+            if c:
+                fo.write(c)
+                csize += len(c)
+        c = co.flush()
+        if c:
+            fo.write(c)
+            csize += len(c)
+    return crc & 0xFFFFFFFF, csize, usize
+
+
+def append_nationwide_rows(nation_added, log=print):
+    """전국 전체 워크북 부품(nation_parts)의 해당 연도 시트 XML 끝에 행을 추가하고
+    dimension·Excel table ref·definedName 을 갱신한 뒤 압축부품(comp)을 다시 만든다.
+    nation_added: [(year, row27), ...]. 반환: 갱신된 연도 목록."""
+    if not nation_added:
+        return []
+    if not os.path.exists(NATION_MANIFEST):
+        log("NATION_WARN: manifest missing")
+        return []
+    with open(NATION_MANIFEST, "r", encoding="utf-8") as f:
+        man = json.load(f)
+    byname = {e["zipname"]: e for e in man}
+    by_year = {}
+    for yr, row in nation_added:
+        by_year.setdefault(int(yr), []).append(row)
+    changed_years = []
+    for yr, rows in sorted(by_year.items()):
+        zname = _nation_sheet_zipname(yr)
+        e = byname.get(zname) if zname else None
+        if not e:
+            log(f"NATION_SKIP {yr}: 시트 없음(새 연도 시트 필요)")
+            continue
+        path = os.path.join(NATION_PARTS, e["path"])
+        size = os.path.getsize(path)
+        with open(path, "rb") as f:
+            head = f.read(8192)
+            m = re.search(rb'<dimension ref="A1:AA(\d+)"/>', head)
+            if not m:
+                log(f"NATION_WARN {yr}: dimension not found")
+                continue
+            old_last = int(m.group(1))
+            f.seek(max(0, size - 262144))
+            tail = f.read()
+        ti = tail.rfind(b"</sheetData>")
+        if ti < 0:
+            log(f"NATION_WARN {yr}: </sheetData> not found")
+            continue
+        pos = size - len(tail) + ti
+        new_last = old_last + len(rows)
+        tmp = path + ".tmp"
+        new_head = head.replace(m.group(0), f'<dimension ref="A1:AA{new_last}"/>'.encode())
+        with open(path, "rb") as fi, open(tmp, "wb") as fo:
+            fo.write(new_head)
+            remaining = pos - len(new_head)
+            while remaining > 0:
+                b = fi.read(min(4 * 1024 * 1024, remaining))
+                if not b:
+                    break
+                fo.write(b)
+                remaining -= len(b)
+            buf = []
+            for k, row in enumerate(rows):
+                buf.append(_nation_row_xml(old_last + 1 + k, row))
+                if len(buf) >= 5000:
+                    fo.write("".join(buf).encode("utf-8"))
+                    buf = []
+            if buf:
+                fo.write("".join(buf).encode("utf-8"))
+            fo.write(tail[ti:])
+        os.replace(tmp, path)
+        touched = [e]
+        # Excel table(2022~2026 = table1~5) ref·autoFilter ref 와 workbook definedName 범위 갱신
+        table_z = f"xl/tables/table{yr - 2021}.xml" if 2022 <= yr <= 2026 else None
+        for z2 in ([table_z] if table_z else []) + ["xl/workbook.xml"]:
+            e2 = byname.get(z2)
+            if not e2:
+                continue
+            p2 = os.path.join(NATION_PARTS, e2["path"])
+            with open(p2, "r", encoding="utf-8") as f2:
+                s2 = f2.read()
+            if z2 == "xl/workbook.xml":
+                old_span = f"'{yr}'!$A$1:$AA${old_last}"
+                new_span = f"'{yr}'!$A$1:$AA${new_last}"
+            else:
+                old_span = f'ref="A1:AA{old_last}"'
+                new_span = f'ref="A1:AA{new_last}"'
+            if old_span in s2:
+                with open(p2, "w", encoding="utf-8") as f2:
+                    f2.write(s2.replace(old_span, new_span))
+                touched.append(e2)
+        for ec in touched:
+            src = os.path.join(NATION_PARTS, ec["path"])
+            dst = os.path.join(NATION_PARTS, ec["comp"])
+            crc, csize, usize = _deflate_file(src, dst)
+            ec.update({"crc": crc, "csize": csize, "usize": usize})
+        changed_years.append(yr)
+        log(f"NATION_APPENDED {yr}: +{len(rows)}행 (총 {new_last}행)")
+    if changed_years:
+        tmp = NATION_MANIFEST + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(man, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, NATION_MANIFEST)
+    return changed_years
+
+
+def _gog_upload(local_path, file_id, name, timeout=280):
+    cmd = ["gog", "drive", "upload", local_path, "--replace", file_id, "--name", name]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    ok = '"ok": true' in (r.stdout or "")
+    return ok, (r.stdout or "").strip()[:400], (r.stderr or "").strip()[:200]
+
+
+def upload_sudo_excel(log=print):
+    ok, out, err = _gog_upload(EXCEL_OUT, DRIVE_SUDO_ID, SUDO_EXCEL_NAME)
+    log(("DRIVE_SUDO_OK " if ok else "DRIVE_SUDO_WARN ") + out + (" " + err if not ok else ""))
+    return ok
+
+
+def upload_nationwide_excel(log=print):
+    ok = False
+    writer = None
+    try:
+        if os.path.exists(NATION_FIFO):
+            os.remove(NATION_FIFO)
+        os.mkfifo(NATION_FIFO)
+        writer = subprocess.Popen([sys.executable, NATION_STREAM, NATION_FIFO],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ok, out, err = _gog_upload(NATION_FIFO, DRIVE_NATION_ID, NATION_EXCEL_NAME, timeout=280)
+        writer.wait(timeout=60)
+        log(("DRIVE_NATION_OK " if ok else "DRIVE_NATION_WARN ") + out + (" " + err if not ok else ""))
+    except Exception as e:  # noqa: BLE001
+        log(f"DRIVE_NATION_WARN {e}")
+    finally:
+        if writer is not None:
+            try:
+                writer.wait(timeout=5)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            os.remove(NATION_FIFO)
+        except OSError:
+            pass
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--months", nargs="*", help="YYYYMM list (default: prev month + current month)")
@@ -559,6 +799,8 @@ def main():
                     help="한 실행에서 역추적할 최대 건수 (0=제한 없음, 시간 예산이 먼저 걸림)")
     ap.add_argument("--dry-run", action="store_true",
                     help="파일을 쓰지 않고 수집·역추적 결과만 출력(테스트용)")
+    ap.add_argument("--no-drive", action="store_true",
+                    help="로컬 갱신만 하고 Google Drive 업로드는 생략")
     args = ap.parse_args()
 
     key = os.environ.get("DATA_GO_KR_API_KEY", "").strip()
@@ -592,6 +834,8 @@ def main():
             dong_lookup[(sg, d_name)] = d_code
             # Also handle spaces in 읍면리
             dong_lookup[(sg, d_name.replace(" ", ""))] = d_code
+    sgg_meta = {row[0]: (row[1], row[2]) for row in meta["sgg"]}
+    dong_name_map = {d[0]: d[1] for rows in meta["dongs"].values() for d in rows}
 
     # 동일 거래 판정 키: PNU | 계약일 | 금액 | 대지면적
     # (연면적은 키에서 뺀다 — 같은 거래가 연면적만 다르게 두 번 들어오는 것을 막고, 연면적은 최댓값으로 합친다)
@@ -622,10 +866,40 @@ def main():
                 ck = compat_key(r[0], r[3], r[7], r[8], r[9])
                 unmasked_index.setdefault(ck, []).append((yr, idx))
 
+    # 집합건축물 1개동 전체거래 전환분(레저: jip_whole_deals.json) — 알이뷰 deals JSON 에도
+    # 13번째 필드(비고 메모)와 함께 수록한다(지난 전환분이 deals JSON 에 빠져 있으면 여기서 보충).
+    jip_whole = []
+    if os.path.exists(JIP_WHOLE_PATH):
+        try:
+            with open(JIP_WHOLE_PATH, "r", encoding="utf-8") as f:
+                jip_whole = json.load(f)
+        except Exception:  # noqa: BLE001
+            jip_whole = []
+    jip_whole_keys = {(e["rec"][0], e["rec"][2], e["rec"][3], int(e["rec"][7])) for e in jip_whole}
+    jip_synced = 0
+    for e in jip_whole:
+        jr = list(e.get("rec") or [])
+        if len(jr) < 12 or not jr[3]:
+            continue
+        if len(jr) < 13:
+            jr = jr[:12] + [JIP_WHOLE_MEMO]
+        yr_e = int(e.get("year") or jr[3][:4])
+        dk_e = dedupe_key(jr[1], jr[0], jr[2], jr[3], jr[7], jr[8])
+        if dk_e in seen_index:
+            continue
+        deals_by_year.setdefault(yr_e, []).append(jr)
+        seen_index[dk_e] = (yr_e, len(deals_by_year[yr_e]) - 1)
+        jip_synced += 1
+    if jip_synced:
+        print(f"JIP_SYNC {jip_synced}건: jip_whole_deals.json → deals_YYYY.json 보충", file=sys.stderr)
+    jip_added = []
+    nation_added = []  # [(year, row27)] 전국 전체 엑셀에 추가할 행
+
     added = []
     errors = 0
     LAND_OK = ("대", "공장용지", "창고용지", "잡종지")  # 사업용 토지만(기존 DB 기준)
     for ym in months:
+        jip_pool = []
         for sg in sgg_codes:
             for kind, url in (("nrg", NRG_URL), ("land", LAND_URL)):
                 try:
@@ -640,9 +914,12 @@ def main():
                     if amt < 100000:
                         continue
                     btype = it.get("buildingType", "")
-                    if "집합" in btype:
+                    if "지분" in btype or "지분" in it.get("shareDealingYn", "") or "지분" in it.get("shareDealingType", "") or "지분" in it.get("dealingGbn", ""):
                         continue
-                    if "지분" in btype or "지분" in it.get("shareDealingYn", "") or "지분" in it.get("dealingGbn", ""):
+                    if "집합" in btype:
+                        # 집합건물 개별 호실·층 거래는 제외. 1개동 전체(일괄 다층) 거래는 월별 묶음 처리에서 일반건물로 전환한다.
+                        if kind == "nrg":
+                            jip_pool.append(it)
                         continue
 
                     umd = it.get("umdNm", "").strip()
@@ -707,9 +984,48 @@ def main():
                         ck = compat_key(dong_code, deal_date, amt, la, ba)
                         unmasked_index.setdefault(ck, []).append((yr, len(deals_by_year[yr]) - 1))
                     added.append(rec)
+                    nation_added.append((yr, build_nation_row(it, rec, kind, sgg_meta, dong_name_map)))
+
+        # ---- 집합건물 1개동 전체거래(일괄 다층·동일 거래금액 신고) → 일반건물 1건으로 전환
+        if jip_pool:
+            groups = {}
+            for it in jip_pool:
+                gk = (it.get("sggCd"), it.get("umdNm"), it.get("jibun"), it.get("dealYear"),
+                      it.get("dealMonth"), it.get("dealDay"), it.get("dealAmount"))
+                groups.setdefault(gk, []).append(it)
+            for gk, gv in groups.items():
+                floors = {(x.get("floor") or "").strip() for x in gv} - {""}
+                if len(floors) < 2:
+                    continue
+                sg_c = (gk[0] or "").strip()
+                umd = (gk[1] or "").strip()
+                dong_code = dong_lookup.get((sg_c, umd)) or dong_lookup.get((sg_c, umd.replace(" ", "")))
+                jibun = (gk[2] or "").strip()
+                if not dong_code or not jibun:
+                    continue
+                yr_j = int(gk[3])
+                date_j = f"{yr_j:04d}-{int(gk[4]):02d}-{int(gk[5]):02d}"
+                unit_amt = parse_amount(gk[6])
+                total_amt = unit_amt * len(gv)
+                jkey = (dong_code, jibun, date_j, total_amt)
+                if jkey in jip_whole_keys:
+                    continue
+                yb_j = int(gv[0].get("buildYear") or 0) if (gv[0].get("buildYear") or "").isdigit() else 0
+                ba_j = round(sum(float(x.get("buildingAr") or 0) for x in gv), 1) or None
+                jrec = [dong_code, make_pnu(dong_code, jibun), jibun, date_j, "일반건물",
+                        gv[0].get("buildingUse", ""), yb_j, total_amt, 0, ba_j,
+                        gv[0].get("dealingGbn", ""), gv[0].get("buyerGbn", ""), JIP_WHOLE_MEMO]
+                jip_whole.append({"year": yr_j, "rec": jrec})
+                jip_whole_keys.add(jkey)
+                jip_added.append(jrec)
+                # 알이뷰 사이트(deals_YYYY.json)에도 바로 반영 — 13번째 필드가 비고 메모
+                dk_j = dedupe_key(jrec[1], dong_code, jibun, date_j, total_amt, 0)
+                if dk_j not in seen_index:
+                    deals_by_year.setdefault(yr_j, []).append(jrec)
+                    seen_index[dk_j] = (yr_j, len(deals_by_year[yr_j]) - 1)
 
     # 신규 수집분은 지번 역추적보다 먼저 저장한다(역추적이 길어져도 수집분이 날아가지 않게).
-    if added and not args.dry_run:
+    if (added or jip_added or jip_synced) and not args.dry_run:
         for yr, arr in deals_by_year.items():
             if yr not in meta["years"]:
                 meta["years"].append(yr)
@@ -727,6 +1043,10 @@ def main():
         meta["meta"]["period"] = f"2022-01 ~ {max_date[:7]}"
         with open(META_PATH, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+
+    if jip_added and not args.dry_run:
+        jip_whole.sort(key=lambda e: (e["rec"][3], e["rec"][2], e["rec"][7]))
+        _save_json(JIP_WHOLE_PATH, jip_whole)
 
     resolve_stats = None
     resolve_budget = args.resolve_budget
@@ -757,11 +1077,15 @@ def main():
                     with open(hp, "r", encoding="utf-8") as f:
                         hist_by_year[y] = json.load(f)
             if hs.get("years"):
+                restored_n = int((hs.get("merged") or {}).get("restored_jibun") or 0)
+                hist_note = ("국토부 실거래가 공개시스템 대량 다운로드 + 비주거용 실거래가 2006~2021 통합"
+                             + (f"(지번 복원 {restored_n:,}행 포함)" if restored_n else "")
+                             + " · 시장분석 전용")
                 meta["meta"]["history"] = {
                     "period": f"{hs['years'][0]}-01 ~ {hs['years'][-1]}-12",
                     "count": hs.get("total", 0),
                     "years": hs["years"],
-                    "note": "국토부 실거래가 공개시스템 대량 다운로드(지번 일부 마스킹 → PNU 없음) · 시장분석 전용",
+                    "note": hist_note,
                 }
                 if not args.dry_run:
                     with open(META_PATH, "w", encoding="utf-8") as f:
@@ -783,31 +1107,82 @@ def main():
                 print("LANDPPP:", (r.stdout or "").strip()[:400], file=sys.stderr)
         except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
             print("LANDPPP_WARN:", e, file=sys.stderr)
-    if (added or args.export_excel or args.export_only or resolved_now) and not args.dry_run:
+    do_export = (added or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now) and not args.dry_run
+    if do_export:
         try:
             import openpyxl
+            # 2006~2021 통합 이력(새 비주거용 실거래가 기반) 우선, 없으면 기존 data/history 사용
+            sudo_hist = None
+            if os.path.exists(SUDO_HISTORY_PATH):
+                try:
+                    with open(SUDO_HISTORY_PATH, "r", encoding="utf-8") as f:
+                        sd = json.load(f)
+                    sudo_hist = {int(k): v for k, v in (sd.get("years") or {}).items()}
+                except Exception as e:  # noqa: BLE001
+                    print("SUDO_HIST_WARN:", e, file=sys.stderr)
+            hist_excel = sudo_hist if sudo_hist else hist_by_year
+            jip_by_year = {}
+            for e in jip_whole:
+                jip_by_year.setdefault(int(e["year"]), []).append(e["rec"])
             wb = openpyxl.Workbook(write_only=True)
             ws = wb.create_sheet("수도권_실거래_10억이상")
-            ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)", "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개"])
-            for yr in sorted(list(hist_by_year.keys()) + list(deals_by_year.keys())):
-                src_rows = hist_by_year.get(yr) or deals_by_year.get(yr) or []
-                for r in src_rows:
-                    ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]))
+            ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)",
+                       "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개", "비고"])
+            all_years = sorted(set(hist_excel.keys()) | set(deals_by_year.keys()) | set(jip_by_year.keys()))
+            for yr in all_years:
+                if yr in hist_excel:
+                    for r in hist_excel[yr]:
+                        ws.append(list(r[:12]) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]) + [""])
+                    continue
+                # deals_YYYY.json 에 이미 집합 전환분이 13번째 필드(비고)와 함께 들어 있으므로 그대로 내보낸다.
+                comb = [(r[3], r[:12], (r[12] if len(r) > 12 and r[12] else "")) for r in (deals_by_year.get(yr) or [])]
+                have = {(r[0], r[2], r[3], int(r[7])) for r in (deals_by_year.get(yr) or [])}
+                for jr in jip_by_year.get(yr, []):
+                    if (jr[0], jr[2], jr[3], int(jr[7])) not in have:
+                        comb.append((jr[3], jr[:12], jr[12] if len(jr) > 12 else JIP_WHOLE_MEMO))
+                comb.sort(key=lambda x: x[0])
+                for _d, r, memo in comb:
+                    ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]) + [memo])
             os.makedirs(os.path.dirname(EXCEL_OUT), exist_ok=True)
             wb.save(EXCEL_OUT)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print("EXCEL_WARN:", e, file=sys.stderr)
+
+    # ---- 전국 전체 워크북(부품 기반) 갱신 및 두 Drive 엑셀 업로드
+    nation_years = []
+    drive_sudo = drive_nation = None
+    if nation_added and not args.dry_run:
+        try:
+            nation_years = append_nationwide_rows(nation_added, log=lambda m: print(m, file=sys.stderr))
+        except Exception as e:  # noqa: BLE001
+            print("NATION_WARN:", e, file=sys.stderr)
+    if not args.dry_run and not args.no_drive:
+        if do_export:
+            try:
+                drive_sudo = upload_sudo_excel(log=lambda m: print(m, file=sys.stderr))
+            except Exception as e:  # noqa: BLE001
+                print("DRIVE_SUDO_WARN:", e, file=sys.stderr)
+        if nation_years:
+            try:
+                drive_nation = upload_nationwide_excel(log=lambda m: print(m, file=sys.stderr))
+            except Exception as e:  # noqa: BLE001
+                print("DRIVE_NATION_WARN:", e, file=sys.stderr)
 
     print(json.dumps({
         "months": months,
         "added": len(added),
+        "jip_whole_added": len(jip_added),
+        "jip_synced": jip_synced,
         "totalDeals": meta["totalDeals"],
         "period": meta["meta"]["period"],
         "errors": errors,
         "dry_run": bool(args.dry_run),
         "resolved_jibun": (resolve_stats or {}).get("resolved", 0),
         "resolve": resolve_stats,
-        "excel": EXCEL_OUT if ((added or args.export_excel or args.export_only or resolved_now) and not args.dry_run) else None
+        "excel": EXCEL_OUT if do_export else None,
+        "nation_appended_years": nation_years,
+        "drive_sudo": drive_sudo,
+        "drive_nation": drive_nation
     }, ensure_ascii=False, default=str))
 
 
