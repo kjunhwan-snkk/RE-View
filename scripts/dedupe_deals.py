@@ -166,6 +166,10 @@ def main():
     with open(META, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     print("meta.json 갱신: totalDeals=%d, counts=%s" % (total_after, meta["counts"]))
+    # 가격검토용 시군구 조각(data/sgg/)도 같이 다시 만든다
+    import subprocess
+    import sys as _sys
+    subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build_sgg_shards.py")], check=False)
 
 
 if __name__ == "__main__":

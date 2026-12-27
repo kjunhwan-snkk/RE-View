@@ -773,7 +773,7 @@
     var near = nearbyWithin(R, 3).filter(function (x) { return x.deal.lppp > 0; });
     var wide = nearbyWithin(R, 5).filter(function (x) { return x.deal.lppp > 0; });
     var ppps = near.map(function (x) { return x.deal.lppp; });
-    var lat = DC.deals.length ? DC.deals[0].d : "2026-12-01";
+    var lat = DC.latestDeal();
     var cut1 = (function () { var d2 = new Date(lat + "T00:00:00"); d2.setFullYear(d2.getFullYear() - 1); return d2.toISOString().slice(0, 10); })();
     var byYear = {};
     wide.forEach(function (x) {
@@ -1030,6 +1030,8 @@
       return;
     }
 
+    // 지역 조각 모드: 주소에 든 법정동의 시군구 거래를 먼저 받아 둔다(동을 모르면 전체)
+    await DC.ensureForQuery(q);
     var matched = findDbMatch(q);
     // 지번이 *로 가려진 거래는 위치를 특정할 수 없으니 가격검토를 열지 않는다
     if (q.indexOf("*") >= 0 || (matched && String(matched.j || "").indexOf("*") >= 0)) {
@@ -1087,6 +1089,7 @@
     if (conf.parcel && /\d/.test(conf.parcel)) {
       S.addr = conf.parcel;
       q = conf.parcel;
+      if (!matched) await DC.ensureForQuery(q);
       matched = matched || findDbMatch(q);
     }
     var dmInfo = matched ? DC.dongMap[matched.rid] : resolveDongInfo(q);
@@ -1168,17 +1171,20 @@
     }
     DC.renderNav("dealcheck", S.addr);
 
+    if (S.explicitLat && S.explicitLng) {
+      S.targetLat = S.explicitLat; S.targetLng = S.explicitLng;
+    } else if (conf.lat && conf.lng) {
+      S.targetLat = conf.lat; S.targetLng = conf.lng;
+    } else if (td.lat && td.lng) {
+      S.targetLat = td.lat; S.targetLng = td.lng;
+    } else {
+      var ll0 = DC.dealLatLng(td);
+      S.targetLat = ll0.lat; S.targetLng = ll0.lng;
+    }
+    // 지역 조각 모드: 주변 거래(반경 계산 범위)·대상지 시군구(통계)·대상 필지 이력(PNU)에 필요한 시군구만 받는다
+    await DC.ensureForPoint(S.targetLat, S.targetLng, [td.sg].concat(DC.sggForPnu(td.pn)));
+
     return new Promise(function (resolve) {
-      if (S.explicitLat && S.explicitLng) {
-        S.targetLat = S.explicitLat; S.targetLng = S.explicitLng;
-      } else if (conf.lat && conf.lng) {
-        S.targetLat = conf.lat; S.targetLng = conf.lng;
-      } else if (td.lat && td.lng) {
-        S.targetLat = td.lat; S.targetLng = td.lng;
-      } else {
-        var ll0 = DC.dealLatLng(td);
-        S.targetLat = ll0.lat; S.targetLng = ll0.lng;
-      }
       computeNearby();
       var cands = S.nearbyAll.slice(0, 22).filter(function (x) { return !DC.getGeo(x.deal.addr) && !DC.geoFail[x.deal.addr]; });
       if (!cands.length) { resolve(); return; }
@@ -1641,7 +1647,7 @@
   }
 
   function nearbyWithin(radiusM, years) {
-    var latest = DC.deals.length ? DC.deals[0].d : "2026-12-01";
+    var latest = DC.latestDeal();
     var dt = new Date(latest + "T00:00:00");
     dt.setFullYear(dt.getFullYear() - (years || 3));
     var cut = dt.toISOString().slice(0, 10);
@@ -2462,7 +2468,7 @@
         }
       };
     } else if (S.tab === "stats") {
-      var latestDealD = DC.deals.length ? DC.deals[0].d : "2026-12-01";
+      var latestDealD = DC.latestDeal();
       var statsCut = (function () {
         var dt2 = new Date(latestDealD + "T00:00:00");
         dt2.setFullYear(dt2.getFullYear() - 1);
@@ -3018,8 +3024,16 @@
     mapExpandBtn.onclick = function () { setMapCollapsed(false); };
   }
 
+  // 지역 조각 미리 받기: 네이버 지도 SDK를 기다리는 동안 첫 주소의 시군구 조각을 먼저 받아 둔다.
+  // (resolveTarget이 같은 조각을 다시 요청해도 진행 중인 요청을 공유하므로 두 번 받지 않는다. 결과에는 영향 없음)
+  if (S.hasTarget && S.addr) {
+    DC.ensureForQuery(S.addr).catch(function () {});
+    if (S.explicitLat && S.explicitLng) DC.ensureForPoint(S.explicitLat, S.explicitLng).catch(function () {});
+  }
+
   Promise.all([
-    DC.loadData(),
+    // 가격검토는 수도권 전체(deals_*.json) 대신 대상지 주변 시군구 조각(data/sgg/)만 받는다 — resolveTarget에서 필요한 만큼
+    DC.initShards(),
     loadLandIndex(),
     new Promise(function (res) { DC.loadNaverMaps(res); })
   ]).then(function () {

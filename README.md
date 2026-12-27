@@ -34,6 +34,7 @@
     scripts/dedupe_deals.py     data/deals_*.json 동일 거래 중복 정리(수동 실행)
     scripts/build_land_ppp.py   data/land_ppp.json 생성 (매일 갱신 시 자동 실행)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
+    scripts/build_sgg_shards.py  data/deals_*.json → data/sgg/<시군구>.json 가격검토용 지역 조각 생성(갱신 스크립트 끝에 자동 실행, --check 로 최신 여부 확인)
 
 ## 데이터
 
