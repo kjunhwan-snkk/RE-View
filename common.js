@@ -620,10 +620,21 @@
       if (SH.full) return DC;
       var toks = String(q || "").replace(/\s+/g, " ").trim().split(" ");
       var codes = [];
+      // findDbMatch는 '전체 주소 끝부분 = 입력' 일치만 인정한다. 따라서 일치 가능한 동은
+      // 입력에 동 이름의 마지막 단어가 있고, 그 앞 단어들이 '시도 시군구 동(앞부분)'의 끝부분과 같은 동뿐이다.
+      // (예: '강남구 신사동 548-5' → 강남구 신사동만, '신사동 548-5' → 강남·은평 신사동 모두)
       Object.keys(DC.dongMap).forEach(function (k) {
         var dm = DC.dongMap[k];
+        if (codes.indexOf(dm.sgCode) >= 0) return;
         var w = String(dm.name).split(" ");
-        if (toks.indexOf(w[w.length - 1]) >= 0 && codes.indexOf(dm.sgCode) < 0) codes.push(dm.sgCode);
+        var last = w[w.length - 1];
+        var head = ((SIDO_FULL[dm.sido] || dm.sido) + " " + dm.sgName + (w.length > 1 ? " " + w.slice(0, -1).join(" ") : "")).split(" ");
+        for (var i = 0; i < toks.length; i++) {
+          if (toks[i] !== last) continue;
+          var ok = i <= head.length;
+          for (var j = 1; ok && j <= i; j++) { if (toks[i - j] !== head[head.length - j]) ok = false; }
+          if (ok) { codes.push(dm.sgCode); return; }
+        }
       });
       if (!codes.length) { DC.shardFallback = "query-no-dong"; return loadAllRows(); }
       return DC.ensureSgg(codes);
