@@ -44,19 +44,133 @@ RESOLVE_BUDGET_SEC = 60     # 한 실행에서 지번 역추적에 쓰는 시간
 SCRIPT_TIME_LIMIT_SEC = 240  # 수집+역추적 전체 목표 시간(초). 남은 시간만큼 역추적 예산을 줄인다
 RESOLVE_HTTP_RETRIES = 7    # 건축HUB 503·빈응답·타임아웃 등 일시 오류 재시도 횟수(응답 실패율 30~40%라 넉넉히)
 
+# 국토부 실거래 API 동시 조회 수(과도한 병렬·트래픽 한도 방지를 위해 최대 8로 제한).
+# 환경변수 MOLIT_FETCH_WORKERS 또는 --fetch-workers 로 조절한다.
+FETCH_WORKERS_DEFAULT = 4
+FETCH_WORKERS_MAX = 8
+# 일시 오류 재시도: 최초 시도 포함 최대 1 + FETCH_RETRY_COUNT 회, 지수 백오프(1→2→4초).
+FETCH_RETRY_COUNT = 3
+FETCH_BACKOFF_BASE = 1.0
+FETCH_BACKOFF_MAX = 8.0
+FETCH_TIMEOUT_SEC = 20
+# data.go.kr 공통코드 중 일시적일 수 있는 응답(애플리케이션/DB/HTTP/타임아웃/일시정지/한도/UNKNOWN)
+FETCH_RETRYABLE_API_CODES = {"01", "02", "04", "05", "21", "22", "99"}
 
-def fetch_xml(url: str, skey: str, lawd_cd: str, deal_ymd: str) -> list[dict]:
+
+def _env_positive_int(name: str, default: int) -> int:
+    try:
+        v = int(str(os.environ.get(name, "")).strip())
+        return v if v > 0 else default
+    except ValueError:
+        return default
+
+
+FETCH_WORKERS = min(FETCH_WORKERS_MAX, _env_positive_int("MOLIT_FETCH_WORKERS", FETCH_WORKERS_DEFAULT))
+FETCH_RETRY_COUNT = _env_positive_int("MOLIT_FETCH_RETRIES", FETCH_RETRY_COUNT)
+
+
+class FetchError(RuntimeError):
+    """국토부 API 조회 최종 실패. 메시지와 속성에 serviceKey·요청 URL을 담지 않는다."""
+
+    def __init__(self, message: str, attempts: int = 1):
+        super().__init__(message)
+        self.attempts = attempts
+
+
+class _RetryableFetchError(Exception):
+    """타임아웃·5xx·429·빈 응답·XML 파싱 오류 등 잠시 뒤 다시 시도할 수 있는 오류."""
+
+
+def _redact_secret(text, secrets=()) -> str:
+    """오류 문자열에서 serviceKey 값(원문·URL 인코딩형)을 지운다."""
+    s = str(text)
+    for sec in secrets:
+        if not sec:
+            continue
+        for variant in (sec, urllib.parse.quote(sec, safe="%"), urllib.parse.unquote(sec)):
+            if variant:
+                s = s.replace(variant, "***")
+    return re.sub(r"(serviceKey=)[^&\s'\"<>]+", r"\1***", s, flags=re.IGNORECASE)
+
+
+def _describe_fetch_error(e: Exception) -> str:
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code} {e.reason or ''}".strip()
+    if isinstance(e, urllib.error.URLError):
+        return f"URLError: {e.reason}"
+    if isinstance(e, _RetryableFetchError):
+        return str(e)
+    return f"{type(e).__name__}: {e}".strip(": ")
+
+
+def fetch_xml(url: str, skey: str, lawd_cd: str, deal_ymd: str,
+              max_retries=None, backoff_base=None, timeout=None) -> list[dict]:
+    """실거래 XML 조회. 일시 오류는 지수 백오프로 재시도하고, 최종 실패는 FetchError로 올린다.
+
+    오류 메시지에는 serviceKey·요청 URL을 절대 넣지 않는다.
+    """
+    retries = FETCH_RETRY_COUNT if max_retries is None else max(0, int(max_retries))
+    base = FETCH_BACKOFF_BASE if backoff_base is None else float(backoff_base)
+    timeout_s = FETCH_TIMEOUT_SEC if timeout is None else float(timeout)
+    secrets = (skey,)
     items = []
     page = 1
+    total_attempts = 0
     while True:
         q = f"{url}?serviceKey={skey}&LAWD_CD={lawd_cd}&DEAL_YMD={deal_ymd}&numOfRows=1000&pageNo={page}"
-        req = urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            txt = r.read().decode("utf-8", errors="replace")
-        root = ET.fromstring(txt)
-        rc = (root.findtext(".//resultCode") or "").strip()
-        if rc not in ("00", "000", ""):
-            raise RuntimeError(f"API error {rc}: {root.findtext('.//resultMsg')}")
+        last_err = None
+        retry_after = None
+        for attempt in range(1, retries + 2):
+            total_attempts += 1
+            retry_after = None
+            try:
+                req = urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=timeout_s) as r:
+                    txt = r.read().decode("utf-8", errors="replace")
+                if not txt.strip():
+                    raise _RetryableFetchError("빈 응답")
+                try:
+                    root = ET.fromstring(txt)
+                except ET.ParseError:
+                    raise _RetryableFetchError("XML 파싱 실패")
+                rc = (root.findtext(".//resultCode") or "").strip()
+                if rc not in ("00", "000", ""):
+                    api_msg = (root.findtext(".//resultMsg") or "").strip()
+                    msg = _redact_secret(f"API error {rc}: {api_msg}", secrets)
+                    if rc in FETCH_RETRYABLE_API_CODES or "LIMIT" in api_msg.upper() or "TIMEOUT" in api_msg.upper():
+                        raise _RetryableFetchError(msg)
+                    raise FetchError(msg, attempts=total_attempts)
+                last_err = None
+                break
+            except FetchError:
+                raise
+            except _RetryableFetchError as e:
+                last_err = e
+            except urllib.error.HTTPError as e:
+                last_err = e
+                if not (e.code == 429 or e.code == 408 or 500 <= e.code < 600):
+                    msg = _redact_secret(_describe_fetch_error(e), secrets)
+                    raise FetchError(msg, attempts=total_attempts) from None
+                try:
+                    ra = e.headers.get("Retry-After") if e.headers is not None else None
+                    retry_after = min(30.0, max(0.0, float(ra))) if ra else None
+                except (TypeError, ValueError):
+                    retry_after = None
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                last_err = e
+            except Exception as e:  # noqa: BLE001 - 예상 밖 오류도 재시도 후 안전한 메시지로 실패
+                last_err = e
+
+            if attempt <= retries:
+                delay = min(FETCH_BACKOFF_MAX, base * (2 ** (attempt - 1)))
+                if retry_after is not None:
+                    delay = max(delay, retry_after)
+                time.sleep(delay)
+
+        if last_err is not None:
+            desc = _redact_secret(_describe_fetch_error(last_err), secrets)
+            raise FetchError(f"요청 실패(재시도 {retries + 1}회 시도, page {page}): {desc}",
+                             attempts=total_attempts) from None
         batch = root.findall(".//item")
         for el in batch:
             d = {c.tag: (c.text or "").strip() for c in el}
@@ -66,6 +180,15 @@ def fetch_xml(url: str, skey: str, lawd_cd: str, deal_ymd: str) -> list[dict]:
             break
         page += 1
     return items
+
+
+def _fetch_task(task, ym: str, skey: str):
+    """서버 요청 1건(ym, 시군구, nrg/land) 실행. 실패해도 예외를 결과로 돌려준다."""
+    sg, kind, url = task
+    try:
+        return fetch_xml(url, skey, sg, ym), None
+    except Exception as e:  # noqa: BLE001 - 한 조합의 실패가 전체 수집을 막지 않게
+        return None, e
 
 
 def parse_jibun(jibun: str) -> tuple[str, str, str]:
@@ -801,6 +924,9 @@ def main():
                     help="파일을 쓰지 않고 수집·역추적 결과만 출력(테스트용)")
     ap.add_argument("--no-drive", action="store_true",
                     help="로컬 갱신만 하고 Google Drive 업로드는 생략")
+    ap.add_argument("--fetch-workers", type=int, default=FETCH_WORKERS,
+                    help="국토부 API 동시 조회 수(1~%d, 기본 %d, 환경변수 MOLIT_FETCH_WORKERS). 1이면 순차"
+                         % (FETCH_WORKERS_MAX, FETCH_WORKERS))
     args = ap.parse_args()
 
     key = os.environ.get("DATA_GO_KR_API_KEY", "").strip()
@@ -897,94 +1023,108 @@ def main():
 
     added = []
     errors = 0
+    failed_requests = []
     LAND_OK = ("대", "공장용지", "창고용지", "잡종지")  # 사업용 토지만(기존 DB 기준)
+    fetch_workers = max(1, min(FETCH_WORKERS_MAX, int(args.fetch_workers or 1)))
     for ym in months:
         jip_pool = []
-        for sg in sgg_codes:
-            for kind, url in (("nrg", NRG_URL), ("land", LAND_URL)):
-                try:
-                    items = fetch_xml(url, skey, sg, ym)
-                except Exception as e:
-                    errors += 1
+        # 월별 (시군구 × nrg/land) 요청을 소규모 병렬로 조회해 둔 뒤,
+        # 기존 순차 루프와 같은 (시군구 → nrg → land) 순서로 병합한다(결과 순서·중복 판정 동일).
+        tasks = [(sg, kind, url) for sg in sgg_codes
+                 for kind, url in (("nrg", NRG_URL), ("land", LAND_URL))]
+        if fetch_workers > 1 and len(tasks) > 1:
+            with ThreadPoolExecutor(max_workers=fetch_workers) as ex:
+                fetched = list(ex.map(lambda t: _fetch_task(t, ym, skey), tasks))
+        else:
+            fetched = [_fetch_task(t, ym, skey) for t in tasks]
+        for (sg, kind, _url), (items, err) in zip(tasks, fetched):
+            if err is not None:
+                errors += 1
+                attempts = int(getattr(err, "attempts", 1) or 1)
+                msg = _redact_secret(str(err), (skey, key))
+                failed_requests.append({"ym": ym, "sgg": sg, "kind": kind,
+                                        "attempts": attempts, "error": msg})
+                print(f"FETCH_FAILED ym={ym} sgg={sg} kind={kind} attempts={attempts}: {msg}",
+                      file=sys.stderr)
+                continue
+            for it in items:
+                if it.get("cdealType"):
                     continue
-                for it in items:
-                    if it.get("cdealType"):
-                        continue
-                    amt = parse_amount(it.get("dealAmount", ""))
-                    if amt < 100000:
-                        continue
-                    btype = it.get("buildingType", "")
-                    if "지분" in btype or "지분" in it.get("shareDealingYn", "") or "지분" in it.get("shareDealingType", "") or "지분" in it.get("dealingGbn", ""):
-                        continue
-                    if "집합" in btype:
-                        # 집합건물 개별 호실·층 거래는 제외. 1개동 전체(일괄 다층) 거래는 월별 묶음 처리에서 일반건물로 전환한다.
-                        if kind == "nrg":
-                            jip_pool.append(it)
-                        continue
-
-                    umd = it.get("umdNm", "").strip()
-                    dong_code = dong_lookup.get((sg, umd)) or dong_lookup.get((sg, umd.replace(" ", "")))
-                    if not dong_code:
-                        continue
-
-                    jibun = it.get("jibun", "").strip()
-                    if not jibun:
-                        continue
-                    pnu = make_pnu(dong_code, jibun)
-
-                    yr = int(it.get("dealYear") or ym[:4])
-                    mo = int(it.get("dealMonth") or ym[4:])
-                    dy = int(it.get("dealDay") or 1)
-                    deal_date = f"{yr:04d}-{mo:02d}-{dy:02d}"
-
-                    # 면적을 먼저 확정한 뒤 중복 판정 (키에 대지면적이 들어간다)
+                amt = parse_amount(it.get("dealAmount", ""))
+                if amt < 100000:
+                    continue
+                btype = it.get("buildingType", "")
+                if "지분" in btype or "지분" in it.get("shareDealingYn", "") or "지분" in it.get("shareDealingType", "") or "지분" in it.get("dealingGbn", ""):
+                    continue
+                if "집합" in btype:
+                    # 집합건물 개별 호실·층 거래는 제외. 1개동 전체(일괄 다층) 거래는 월별 묶음 처리에서 일반건물로 전환한다.
                     if kind == "nrg":
-                        k = "일반건물"
-                        u = it.get("buildingUse", "")
-                        yb = int(it.get("buildYear") or 0) if (it.get("buildYear") or "").isdigit() else 0
-                        la = round(float(it.get("plottageAr") or 0), 1)
-                        ba = round(float(it.get("buildingAr") or 0), 1) or None
-                    else:
-                        if (it.get("jimok") or "").strip() not in LAND_OK:
-                            continue
-                        k = "토지"
-                        u = ""
-                        yb = 0
-                        la = round(float(it.get("dealArea") or 0), 1)
-                        ba = None
+                        jip_pool.append(it)
+                    continue
 
-                    dt = it.get("dealingGbn", "")
-                    bg = it.get("buyerGbn", "")
+                umd = it.get("umdNm", "").strip()
+                dong_code = dong_lookup.get((sg, umd)) or dong_lookup.get((sg, umd.replace(" ", "")))
+                if not dong_code:
+                    continue
 
-                    dk = dedupe_key(pnu, dong_code, jibun, deal_date, amt, la)
-                    prev = seen_index.get(dk)
-                    if prev is not None:
-                        # 이미 있는 거래: 연면적만 더 크면 합치고, 새 행은 넣지 않는다
-                        pyr, pidx = prev
-                        prev_rec = deals_by_year[pyr][pidx]
-                        if ba and (not prev_rec[9] or ba > prev_rec[9]):
-                            prev_rec[9] = ba
+                jibun = it.get("jibun", "").strip()
+                if not jibun:
+                    continue
+                pnu = make_pnu(dong_code, jibun)
+
+                yr = int(it.get("dealYear") or ym[:4])
+                mo = int(it.get("dealMonth") or ym[4:])
+                dy = int(it.get("dealDay") or 1)
+                deal_date = f"{yr:04d}-{mo:02d}-{dy:02d}"
+
+                # 면적을 먼저 확정한 뒤 중복 판정 (키에 대지면적이 들어간다)
+                if kind == "nrg":
+                    k = "일반건물"
+                    u = it.get("buildingUse", "")
+                    yb = int(it.get("buildYear") or 0) if (it.get("buildYear") or "").isdigit() else 0
+                    la = round(float(it.get("plottageAr") or 0), 1)
+                    ba = round(float(it.get("buildingAr") or 0), 1) or None
+                else:
+                    if (it.get("jimok") or "").strip() not in LAND_OK:
+                        continue
+                    k = "토지"
+                    u = ""
+                    yb = 0
+                    la = round(float(it.get("dealArea") or 0), 1)
+                    ba = None
+
+                dt = it.get("dealingGbn", "")
+                bg = it.get("buyerGbn", "")
+
+                dk = dedupe_key(pnu, dong_code, jibun, deal_date, amt, la)
+                prev = seen_index.get(dk)
+                if prev is not None:
+                    # 이미 있는 거래: 연면적만 더 크면 합치고, 새 행은 넣지 않는다
+                    pyr, pidx = prev
+                    prev_rec = deals_by_year[pyr][pidx]
+                    if ba and (not prev_rec[9] or ba > prev_rec[9]):
+                        prev_rec[9] = ba
+                    continue
+
+                if "*" in jibun:
+                    # 마스킹 지번으로 들어온 거래가 이미 같은 (법정동|계약일|금액|대지면적|연면적)의
+                    # 비마스킹(지번 복원) 거래로 DB에 있으면 중복 추가하지 않는다.
+                    dup_unmasked = False
+                    for uyr, uidx in unmasked_index.get(compat_key(dong_code, deal_date, amt, la, ba), ()):
+                        if jibun_mask_compatible(jibun, deals_by_year[uyr][uidx][2]):
+                            dup_unmasked = True
+                            break
+                    if dup_unmasked:
                         continue
 
-                    if "*" in jibun:
-                        # 마스킹 지번으로 들어온 거래가 이미 같은 (법정동|계약일|금액|대지면적|연면적)의
-                        # 비마스킹(지번 복원) 거래로 DB에 있으면 중복 추가하지 않는다.
-                        dup_unmasked = False
-                        for uyr, uidx in unmasked_index.get(compat_key(dong_code, deal_date, amt, la, ba), ()):
-                            if jibun_mask_compatible(jibun, deals_by_year[uyr][uidx][2]):
-                                dup_unmasked = True
-                                break
-                        if dup_unmasked:
-                            continue
-
-                    rec = [dong_code, pnu, jibun, deal_date, k, u, yb, amt, la, ba, dt, bg]
-                    deals_by_year.setdefault(yr, []).append(rec)
-                    seen_index[dk] = (yr, len(deals_by_year[yr]) - 1)
-                    if pnu and "*" not in jibun:
-                        ck = compat_key(dong_code, deal_date, amt, la, ba)
-                        unmasked_index.setdefault(ck, []).append((yr, len(deals_by_year[yr]) - 1))
-                    added.append(rec)
-                    nation_added.append((yr, build_nation_row(it, rec, kind, sgg_meta, dong_name_map)))
+                rec = [dong_code, pnu, jibun, deal_date, k, u, yb, amt, la, ba, dt, bg]
+                deals_by_year.setdefault(yr, []).append(rec)
+                seen_index[dk] = (yr, len(deals_by_year[yr]) - 1)
+                if pnu and "*" not in jibun:
+                    ck = compat_key(dong_code, deal_date, amt, la, ba)
+                    unmasked_index.setdefault(ck, []).append((yr, len(deals_by_year[yr]) - 1))
+                added.append(rec)
+                nation_added.append((yr, build_nation_row(it, rec, kind, sgg_meta, dong_name_map)))
 
         # ---- 집합건물 1개동 전체거래(일괄 다층·동일 거래금액 신고) → 일반건물 1건으로 전환
         if jip_pool:
@@ -1176,6 +1316,7 @@ def main():
         "totalDeals": meta["totalDeals"],
         "period": meta["meta"]["period"],
         "errors": errors,
+        "failed_requests": failed_requests,
         "dry_run": bool(args.dry_run),
         "resolved_jibun": (resolve_stats or {}).get("resolved", 0),
         "resolve": resolve_stats,
