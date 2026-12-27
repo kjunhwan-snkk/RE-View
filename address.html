@@ -1182,18 +1182,28 @@
       computeNearby();
       var cands = S.nearbyAll.slice(0, 22).filter(function (x) { return !DC.getGeo(x.deal.addr) && !DC.geoFail[x.deal.addr]; });
       if (!cands.length) { resolve(); return; }
-      var idx = 0;
-      function next() {
-        if (idx >= Math.min(12, cands.length)) {
-          computeNearby();
-          if (!S.picksTouched) { S.selectedPicks = {}; autoPick(); }
-          resolve();
-          return;
-        }
-        var item = cands[idx++];
-        DC.geocode(item.deal.addr, function () { setTimeout(next, 60); });
+      // 주변 사례 좌표 보정: 예전엔 최대 12건을 한 건씩(응답 + 60ms 쉬고) 차례로 물어 화면이 그만큼 늦었다.
+      // 각 요청은 서로 독립(같은 주소 → 같은 응답, 건별 5초 제한)이라 한꺼번에 보내도 결과(geoCache)는 같다.
+      // 끝나면 예전과 똑같이 computeNearby → autoPick 한 번.
+      // 같은 주소가 두 번 들어 있으면 한 번만 묻는다(예전에도 두 번째는 캐시에서 바로 끝났다).
+      var seenA = {}, batch = cands.slice(0, 12).map(function (x) { return x.deal.addr; })
+        .filter(function (a) { if (seenA[a]) return false; seenA[a] = 1; return true; });
+      // 동시에 보낼 최대 건수 — 네이버 쪽 제한(429 등)이 보이면 이 숫자만 낮추면 된다(1 = 예전처럼 차례로).
+      var GEO_CONC = 12;
+      var left = batch.length, pos = 0;
+      function launch() {
+        if (pos >= batch.length) return;
+        DC.geocode(batch[pos++], function () {
+          if (--left === 0) {
+            computeNearby();
+            if (!S.picksTouched) { S.selectedPicks = {}; autoPick(); }
+            resolve();
+            return;
+          }
+          launch();
+        });
       }
-      next();
+      for (var gi = 0; gi < Math.min(GEO_CONC, batch.length); gi++) launch();
     });
   }
 
