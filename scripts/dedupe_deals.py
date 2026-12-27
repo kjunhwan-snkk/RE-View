@@ -167,6 +167,12 @@ def main():
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     print("meta.json 갱신: totalDeals=%d, counts=%s" % (total_after, meta["counts"]))
 
+    # 홈 첫 화면 요약(data/home.json)도 같이 갱신
+    sys.path.insert(0, HERE)
+    import build_home_summary
+    path, obj = build_home_summary.write(os.path.abspath(DATA))
+    print("home.json 갱신: 거래 %d건 · 최신 %s" % (obj["count"], obj["latest"]))
+
 
 if __name__ == "__main__":
     main()
