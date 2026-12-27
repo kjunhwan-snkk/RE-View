@@ -410,11 +410,57 @@
     document.head.appendChild(sc);
   };
 
+  // ---- 데이터 버전(data/version.json) ----
+  // version.json(약 1KB)만 매번 서버에 확인하고(no-cache = 바뀌었는지만 묻기),
+  // 나머지 데이터는 "data/파일?v=내용해시" 로 받는다. 해시가 같으면 캐시에서 즉시,
+  // 데이터가 갱신되면 해시가 바뀌어 새로 받는다. scripts/stamp_version.py 가 생성.
+  // version.json 을 못 받으면(구버전 배포·오류) 예전처럼 매번 확인하는 방식으로 동작.
+  DC.loadVersion = function () {
+    if (DC._verPromise) return DC._verPromise;
+    DC._verPromise = fetch("data/version.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) {
+        DC.version = (v && v.files) ? v : null;
+        if (v && v.sw === false) DC.disableSW();
+        return DC.version;
+      })
+      .catch(function () { DC.version = null; return null; });
+    return DC._verPromise;
+  };
+  // rel: "meta.json", "deals_2026.json", "history/summary.json" …
+  DC.fetchData = function (rel) {
+    return DC.loadVersion().then(function (v) {
+      var h = v && v.files[rel];
+      return h ? fetch("data/" + rel + "?v=" + h) : fetch("data/" + rel, { cache: "no-cache" });
+    });
+  };
+  function fetchJson(rel) {
+    return DC.fetchData(rel).then(function (r) {
+      if (!r.ok) throw new Error(rel + " " + r.status);
+      return r.json();
+    });
+  }
+  // version.json 에 올라 있는 연도 파일 목록(prefix="deals_" 또는 "history/deals_")
+  function versionYears(prefix) {
+    var out = [];
+    if (!DC.version) return out;
+    Object.keys(DC.version.files).forEach(function (k) {
+      var m = k.slice(0, prefix.length) === prefix && /^(\d{4})\.json$/.exec(k.slice(prefix.length));
+      if (m) out.push(+m[1]);
+    });
+    return out;
+  }
+
   DC.loadData = function () {
     if (DC._dataPromise) return DC._dataPromise;
     loadGeoCache();
-    DC._dataPromise = fetch("data/meta.json", { cache: "no-store" })
-      .then(function (r) { return r.json(); })
+    // 연도별 실거래 파일을 meta.json 과 동시에 받기 시작한다(예전엔 meta 를 다 받은 뒤 시작).
+    var early = {};
+    DC._dataPromise = DC.loadVersion()
+      .then(function () {
+        versionYears("deals_").forEach(function (y) { early[y] = fetchJson("deals_" + y + ".json"); });
+        return fetchJson("meta.json");
+      })
       .then(function (meta) {
         DC.meta = meta;
         meta.sgg.forEach(function (g) {
@@ -429,8 +475,9 @@
             };
           });
         });
+        // meta.years 가 기준. 미리 받기 시작한 파일은 그대로 쓰고, 빠진 연도만 추가로 받는다.
         return Promise.all((Array.isArray(meta.years) ? meta.years : Object.keys(meta.years)).map(function (y) {
-          return fetch("data/deals_" + y + ".json").then(function (r) { return r.json(); });
+          return early[+y] || fetchJson("deals_" + y + ".json");
         }));
       })
       .then(function (yearArrays) {
@@ -459,6 +506,7 @@
         DC.deals = all;
         return DC;
       });
+    DC._dataPromise.then(function () { DC.swRemember(); }, function () {});
     return DC._dataPromise;
   };
 
@@ -497,12 +545,20 @@
   // 2006~2021 장기 이력(지번 마스킹 자료) — 시장분석 전용. 지도/가격검토에는 넣지 않는다.
   DC.loadHistory = function () {
     if (DC._histPromise) return DC._histPromise;
-    DC._histPromise = fetch("data/history/summary.json", { cache: "no-store" })
+    var early = {};
+    function histYear(y) {
+      return DC.fetchData("history/deals_" + y + ".json").then(function (r) { return r.ok ? r.json() : []; });
+    }
+    DC._histPromise = DC.loadVersion()
+      .then(function () {
+        versionYears("history/deals_").forEach(function (y) { early[y] = histYear(y); });
+        return DC.fetchData("history/summary.json");
+      })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (sum) {
         if (!sum || !Array.isArray(sum.years) || !sum.years.length) { DC.history = []; return []; }
         return Promise.all(sum.years.map(function (y) {
-          return fetch("data/history/deals_" + y + ".json").then(function (r) { return r.ok ? r.json() : []; });
+          return early[+y] || histYear(y);
         })).then(function (arrs) {
           var hist = [];
           arrs.forEach(function (arr) {
@@ -518,6 +574,7 @@
         });
       })
       .catch(function () { DC.history = []; return []; });
+    DC._histPromise.then(function () { DC.swRemember(); }, function () {});
     return DC._histPromise;
   };
 
@@ -1014,6 +1071,44 @@
     sc.src = url + "&callback=" + cbName;
     (document.head || document.body).appendChild(sc);
   };
+
+  // ---- 서비스워커(sw.js): 재방문 즉시 표시·오프라인 열람 ----
+  // 끄는 법: data/version.json 의 "sw": false (모든 방문자 다음 접속 때 해제) 또는 주소에 ?nosw=1
+  DC.disableSW = function () {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      return Promise.all(regs.map(function (r) { return r.unregister(); }));
+    }).then(function () {
+      if (!window.caches) return;
+      return caches.keys().then(function (ks) {
+        ks.forEach(function (k) { if (k.indexOf("review-") === 0) caches.delete(k); });
+      });
+    }).catch(function () {});
+  };
+  // 서비스워커가 붙기 전에 이미 받은 파일(첫 방문의 데이터·글꼴)을 오프라인용으로 담아 두게 한다.
+  DC.swRemember = function () {
+    var c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!c || !window.performance || !performance.getEntriesByType) return;
+    var urls = performance.getEntriesByType("resource").map(function (e) { return e.name; })
+      .filter(function (u) { return u.indexOf(location.origin + "/") === 0; });
+    urls.push(location.href);
+    c.postMessage({ type: "remember", urls: urls });
+  };
+  (function registerSW() {
+    if (!("serviceWorker" in navigator)) return;
+    if (/[?&]nosw=1/.test(location.search)) { DC.disableSW(); return; }
+    var okHost = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    if (!okHost) return;
+    navigator.serviceWorker.addEventListener("controllerchange", function () { DC.swRemember(); });
+    window.addEventListener("load", function () {
+      DC.loadVersion().then(function (v) {
+        if (v && v.sw === false) return; // 킬스위치
+        navigator.serviceWorker.register("sw.js").then(function () {
+          if (navigator.serviceWorker.controller) DC.swRemember();
+        }).catch(function () {});
+      });
+    });
+  })();
 
   window.DC = DC;
 })(window);

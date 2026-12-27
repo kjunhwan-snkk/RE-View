@@ -22,6 +22,8 @@
     stats.html                시장분석 — 2006~ 장기 추이, 시군구·법정동 비교
     common.js                 공통 데이터 로딩·지도·연도 필터·상단 내비게이션
     styles.css / volume.css   화면·인쇄 스타일
+    sw.js                     서비스워커 — 재방문 즉시 표시·오프라인 열람(킬스위치: data/version.json "sw": false)
+    data/version.json         데이터 파일 내용 해시(scripts/stamp_version.py 생성) — 화면은 data/파일?v=해시 로 받음
     data/meta.json            지역(시·군·구/법정동)·기간·건수 메타
     data/deals_YYYY.json      연도별 실거래 (2022~2026, 10억 이상, compact 배열 · 집합 전환분은 13번째 필드 비고)
     data/history/             2006~2021 통합 이력 (시장분석 전용 · 87,180건, 지번 복원 58,646건 포함)
@@ -34,6 +36,7 @@
     scripts/dedupe_deals.py     data/deals_*.json 동일 거래 중복 정리(수동 실행)
     scripts/build_land_ppp.py   data/land_ppp.json 생성 (매일 갱신 시 자동 실행)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
+    scripts/stamp_version.py    data/version.json 갱신(데이터 쓰는 스크립트가 끝에서 자동 호출 · 수작업 수정 후엔 직접 실행, --check 로 점검)
 
 ## 데이터
 
