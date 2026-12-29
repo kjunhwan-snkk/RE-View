@@ -59,7 +59,7 @@ def load(asof):
                 k = (r[0], r[2], round(r[8], 1), round(r[9], 1), r[7])
                 if "*" not in (r[2] or "*") and k in seen and t - seen[k]["t"] <= 0.5:
                     out.remove(seen[k])   # 정정·재신고는 최신 1건만
-                g = math.log(r[25] * PY / 1e4)
+                g = math.log(float(r[25]) * PY / 1e4)
                 x = dict(c=r[0], t=t, g=g, y=math.log(land) - g, la=r[8], far=r[9] / r[8], age=max(0, yr - r[6]),
                          rc=road_class(r[16]), z=r[13] or "", plant=bool(re.search("공장|창고", u)))
                 seen[k] = x

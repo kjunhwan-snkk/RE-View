@@ -35,10 +35,21 @@ def mark_cancel(rec, it):
     return _set(rec, "cancel", "해제" + (" " + it["cdealDay"].strip() if it.get("cdealDay") else ""))
 
 
+def to_num(v):
+    """공시지가를 숫자로 맞춘다. 외부 조회 값이 글자('8974000')로 들어오면 정렬·계산이 멈춘다"""
+    try:
+        return int(float(str(v).replace(",", ""))) if v not in ("", None) else ""
+    except ValueError:
+        return ""
+
+
 def fill_gongsi(rec, by_dong):
     """새 거래에 공시지가를 채운다. 같은 필지의 기존 값이 있으면 그 값, 없으면 같은 동·같은 용도지역에서
     본번이 가까운 거래 3건의 중위값('추정'). 해마다 5월에 새 공시지가 파일로 다시 붙이면 '추정'이 실제 값으로 바뀐다."""
     pad(rec)
+    for r in [rec] + by_dong.get(rec[0], []):
+        if len(r) >= SIZE and isinstance(r[F["gong"]], str) and r[F["gong"]]:
+            r[F["gong"]] = to_num(r[F["gong"]])
     if rec[F["gong"]]:
         return False
     pool = [r for r in by_dong.get(rec[0], []) if r is not rec and len(r) >= SIZE and r[F["gong"]]]
