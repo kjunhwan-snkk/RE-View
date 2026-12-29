@@ -517,7 +517,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612211300"></script>
+<script src="common.js?v=202612281000"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -579,7 +579,7 @@
   var BASE_YEAR = 2026;
 
   function loadLandIndex() {
-    return fetch("data/land_index.json", { cache: "no-store" })
+    return DC.fetchData("land_index.json")
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (d && d.cumIndex) { LAND.data = d; LAND.ready = true; }

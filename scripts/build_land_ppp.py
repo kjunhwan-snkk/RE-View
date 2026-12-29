@@ -295,5 +295,20 @@ def main():
     return 0
 
 
+
+def _stamp_version():
+    import os, sys  # noqa: F811 - 스크립트별 import 차이 흡수
+    # data/version.json(데이터 내용 해시) 갱신 — 브라우저가 새 데이터를 즉시 알아보게 한다
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from stamp_version import stamp
+        stamp(log=lambda m: print(m, file=sys.stderr))
+    except Exception as e:  # noqa: BLE001
+        print("VERSION_WARN:", e, file=sys.stderr)
+
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        _rc = main()
+    finally:
+        _stamp_version()
+    sys.exit(_rc)

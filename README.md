@@ -22,6 +22,8 @@
     stats.html                시장분석 — 2006~ 장기 추이, 시군구·법정동 비교
     common.js                 공통 데이터 로딩·지도·연도 필터·상단 내비게이션
     styles.css / volume.css   화면·인쇄 스타일
+    sw.js                     서비스워커 — 재방문 즉시 표시·오프라인 열람(킬스위치: data/version.json "sw": false)
+    data/version.json         데이터 파일 내용 해시(scripts/stamp_version.py 생성) — 화면은 data/파일?v=해시 로 받음
     data/meta.json            지역(시·군·구/법정동)·기간·건수 메타
     data/home.json            홈 첫 화면 요약(최근 카드 6장·시장 현황·건수, 약 3KB) — 실거래 갱신 때 자동 생성
     data/deals_YYYY.json      연도별 실거래 (2022~2026, 10억 이상, compact 배열 · 집합 전환분은 13번째 필드 비고)
@@ -38,6 +40,7 @@
     scripts/build_home_summary.py data/home.json 생성 (매일 갱신·중복정리 시 자동 실행, --check 로 최신 여부 확인)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
     scripts/build_sgg_shards.py  data/deals_*.json → data/sgg/<시군구>.json 가격검토용 지역 조각 생성(갱신 스크립트 끝에 자동 실행, --check 로 최신 여부 확인)
+    scripts/stamp_version.py    data/version.json 갱신(데이터 쓰는 스크립트가 끝에서 자동 호출 · 수작업 수정 후엔 직접 실행, --check 로 점검)
 
 ## 데이터
 

@@ -1194,7 +1194,7 @@
 
   function loadLandIndex() {
     if (LAND_P) return LAND_P;
-    LAND_P = fetch("data/land_ppp.json", { cache: "no-cache" })
+    LAND_P = DC.fetchData("land_ppp.json")
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (j) {
