@@ -33,6 +33,7 @@
     scripts/update_molit_db.py  매일 05:30 신규 실거래 수집 + 마스킹 지번 역추적
     scripts/dedupe_deals.py     data/deals_*.json 동일 거래 중복 정리(수동 실행)
     scripts/build_land_ppp.py   data/land_ppp.json 생성 (매일 갱신 시 자동 실행)
+    scripts/subset_fonts.py     원신한 글꼴 서브셋(fonts/*-ks.woff2) + styles.css @font-face 재생성 (수동 실행)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
 
 ## 데이터
