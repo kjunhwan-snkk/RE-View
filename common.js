@@ -421,6 +421,9 @@
     sc.onerror = function () {
       var el = document.getElementById("map-auth-err");
       if (el) el.hidden = false;
+      // SDK를 못 받았어도 콜백은 부른다 — 부르는 쪽은 모두 window.naver 유무를 확인하고 지도만 건너뛴다.
+      // (예전엔 여기서 멈춰 가격검토·실거래 화면의 데이터까지 영영 안 나왔다)
+      cb();
     };
     document.head.appendChild(sc);
   };

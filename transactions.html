@@ -842,12 +842,16 @@
     updateTxDockDots();
   };
 
-  Promise.all([
-    DC.loadData(),
-    new Promise(function (res) { DC.loadNaverMaps(res); })
-  ]).then(function () {
+  // 목록(데이터)은 지도 SDK를 기다리지 않고 먼저 그린다.
+  // 네이버 지도 SDK는 따로 받고, 도착하면 지도를 만든 뒤 같은 render()로 핀만 얹는다(목록 내용은 같음).
+  // SDK가 막히거나(사내망·광고차단) 끊겨도 목록·요약·필터는 그대로 쓸 수 있다.
+  var dataReady = DC.loadData().then(function () {
     DC.$("#f-sido").value = S.sido;
     buildSgOptions();
+    render();
+  });
+  var sdkReady = new Promise(function (res) { DC.loadNaverMaps(res); });
+  Promise.all([dataReady, sdkReady]).then(function () {
     if (window.naver && naver.maps) {
       MAP.map = new naver.maps.Map("nmap", {
         center: new naver.maps.LatLng(37.545, 126.98),
@@ -911,7 +915,12 @@
         });
       });
     }
+    // 지도가 생겼으니 핀을 그린다. 목록은 같은 내용으로 다시 그려지므로 스크롤 위치만 지킨다.
+    var listEl = DC.$("#tx-list"), keepTop = listEl ? listEl.scrollTop : 0;
+    var winTop = window.pageYOffset || 0;
     render();
+    if (listEl) listEl.scrollTop = keepTop;
+    if (winTop) window.scrollTo(0, winTop);
     if (S.sg !== "all") fitCurrentSgg();
   });
 })();
