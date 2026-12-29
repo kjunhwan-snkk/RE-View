@@ -1233,7 +1233,7 @@ def main():
                 print("BLDG_FILL_WARN:", _redact_secret(str(e), (skey, key)), file=sys.stderr)
                 break
 
-    # 새 거래의 공시지가
+    # 새 거래의 공시지가 (지번이 복원된 거래·과거 누락분은 역추적 뒤에 따로 채운다)
     if added:
         by_dong = {}
         for arr in deals_by_year.values():
@@ -1281,6 +1281,25 @@ def main():
         except Exception as e:  # noqa: BLE001 - 역추적 실패해도 수집 결과는 저장
             print(f"RESOLVE_WARN: {e}", file=sys.stderr)
             resolve_stats = None
+
+    # 지번(PNU)이 확정됐는데 공시지가가 빈 거래 — 방금 지번이 복원된 거래와 과거 누락분을 역추적 뒤에 채운다
+    gong_filled, gong_years = 0, []
+    gong_todo = [(yr, r) for yr, arr in deals_by_year.items() for r in arr
+                 if r[1] and "*" not in str(r[2])
+                 and (len(r) < extra_fields.SIZE or not r[extra_fields.F["gong"]])]
+    if gong_todo:
+        by_dong = {}
+        for arr in deals_by_year.values():
+            for r in arr:
+                by_dong.setdefault(r[0], []).append(r)
+        for yr, r in gong_todo:
+            if extra_fields.fill_gongsi(r, by_dong):
+                gong_filled += 1
+                if yr not in gong_years:
+                    gong_years.append(yr)
+        if gong_filled and not args.dry_run:
+            for yr in sorted(gong_years):
+                _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), deals_by_year[yr])
 
     # 2006~2021 장기 이력(시장분석 전용) 메타 동기화
     hist_sum_path = os.path.join(DATA_DIR, "history", "summary.json")
@@ -1352,7 +1371,7 @@ def main():
                 print("HOME_SUMMARY_WARN: data/home.json 삭제(홈은 전체 데이터로 표시)", file=sys.stderr)
             except FileNotFoundError:
                 pass
-    do_export = (added or enriched or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now) and not args.dry_run
+    do_export = (added or enriched or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now or gong_filled) and not args.dry_run
     if do_export:
         try:
             import openpyxl
@@ -1437,6 +1456,7 @@ def main():
         "failed_requests": failed_requests,
         "dry_run": bool(args.dry_run),
         "resolved_jibun": (resolve_stats or {}).get("resolved", 0),
+        "gong_filled": gong_filled,
         "resolve": resolve_stats,
         "excel": EXCEL_OUT if do_export else None,
         "nation_appended_years": nation_years,
