@@ -2230,7 +2230,17 @@
     var bUnitWon = newbuildCost(S.targetDeal.u);
     var bLife = lifeYears(S.targetDeal.u);
     var estBldgTotal = (hasArea && hasBldgInfo) ? bldgValueMan(S.targetDeal.ba, S.targetDeal.yb, S.targetDeal.u) : 0;
-    var totalEst = estLandTotal + estBldgTotal;
+    var totalEst = estLandTotal + estBldgTotal, totalNoFix = totalEst, fixPct = 0;
+    // 종로 저층주거지 보정(월간 채점 결과). 본건 과거 매매로 정해진 몫에는 쓰지 않는다
+    var fx = SCORE.data && SCORE.data.fix && SCORE.data.fix.jongnoLow;
+    if (fx && fx.v && totalEst > 0 && S.targetDeal.sg === "11110" &&
+        /제[12]종(일반|전용)주거/.test(useZoneShort(S.targetDeal.landUse || S.targetDeal.zone).split("·")[0])) {
+      var fk = Math.exp(-fx.v * (1 - (own ? own.w : 0)));
+      fixPct = (fk - 1) * 100;
+      totalEst *= fk;
+      estLandTotal = totalEst - estBldgTotal;
+      estLandPpp = estLandTotal / targetLandPy;
+    }
     var rangeU = rangeUnit(gside, rule), rangeK = rangeOf(rangeU, S.targetDeal.sido);
     // 교차검증: 개별공시지가 × 구별 실거래 배수 (용도지역·도로조건 차이가 공시지가에 담겨 있음)
     var crossPpp = (!gside && gongsiPpp > 0 && regJ) ? gongsiPpp * regJ.mult : 0;
@@ -2245,7 +2255,7 @@
     var recentP = S.targetDeal.p || 0;
     var recentGapPct = (recentP > 0 && totalEst > 0) ? (totalEst - recentP) / recentP * 100 : null;
     return {
-      rangeU: rangeU, rangeLo: totalEst * rangeK.lo, rangeHi: totalEst * rangeK.hi, flow: dealFlow(S.targetDeal), trend: trend, own: own, ownFound: ownFound, gside: gside, rule: rule, wAll: wAll, wComp: wComp, blendPpp: blendPpp, compLandPpp: compLandPpp,
+      totalNoFix: totalNoFix, fixPct: fixPct, fixN: fx ? fx.n : 0, rangeU: rangeU, rangeLo: totalEst * rangeK.lo, rangeHi: totalEst * rangeK.hi, flow: dealFlow(S.targetDeal), trend: trend, own: own, ownFound: ownFound, gside: gside, rule: rule, wAll: wAll, wComp: wComp, blendPpp: blendPpp, compLandPpp: compLandPpp,
       picks: adjusted,
       usedCount: used.length,
       excludedCount: excludedCount,
@@ -2282,6 +2292,8 @@
   // 사례 중위값과 '공시지가 × 구 배수'가 30% 이상 벌어지면 경고
   function scoreNote() {
     var r = SCORE.data && SCORE.data.recent;
+    var c = SCORE.data && SCORE.data.counts, sg = (S.targetDeal || {}).sg;
+    if (r && c && sg && (c[sg] || 0) < 15) return '<b style="color:#ffe2a8">참고용</b> · ' + DC.esc(S.targetDeal.sgName || "이 지역") + '은 최근 1년 채점 거래가 ' + (c[sg] || 0) + '건뿐이라 범위를 함께 보세요';
     if (!r) return "실제 거래 10건 중 8건이 들어오도록 잡은 범위";
     return "최근 " + r.months + "개월 실제 거래 " + r.n.toLocaleString() + "건 중 " + Math.round(r.cover) + "%가 이 방식의 범위 안에 있었음 · 적정가 중위 오차 " + r.med.toFixed(1) + "%";
   }
@@ -3097,6 +3109,7 @@
               (Math.abs(Math.log(val.ownFound.ppp / val.blendPpp)) > 0.25 ? '과거 매매가를 지금 가격으로 바꾼 값이 주변 시세와 ' + Math.round(Math.abs(val.ownFound.ppp / val.blendPpp - 1) * 100) + '% 차이 납니다. 매입 뒤 리모델링·대수선했다면 빼고 보세요. ' : '') +
               '<button type="button" class="dc-btn fs-label" id="dc-own-toggle" style="margin-top:6px">' + (val.own ? '본건 과거 매매 빼고 계산' : '본건 과거 매매(' + val.ownFound.deal.d.slice(0, 7).replace("-", ".") + ' ' + DC.fmtEokFull(val.ownFound.deal.p) + ') 넣고 계산') + '</button></div>' : '') +
             (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ ' + gongsiMultLabel(val) + ' (사례 중위값 ' + DC.fmtPppShort(val.rawEstLandPpp) + ' → 공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × ' + val.gongsiMultApplied.toFixed(2) + ')</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
+            (val.fixPct ? '<div class="dc-step-row"><span>종로 저층주거지 보정 <span class="fs-caption" style="color:var(--muted)">이 지역이 실제보다 낮게 나온 만큼 되돌림 · 최근 2년 ' + val.fixN + '건</span></span><span class="num" style="white-space:nowrap">' + (val.fixPct >= 0 ? '+' : '') + val.fixPct.toFixed(1) + '%</span></div>' : '') +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑥' : '⑤') + ' 대상 토지가치</span><span class="num">' + DC.fmtEokFull(val.estLandTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑦' : '⑥') + ' 현재 대상 건물 잔존가치</span><span class="num">' + DC.fmtEokFull(val.estBldgTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑧' : '⑦') + ' 비준가격(사례로 보정한 적정가)</span><span class="num">' + DC.fmtEokFull(val.totalEst) + '</span></div>' +

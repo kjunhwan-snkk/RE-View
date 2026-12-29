@@ -39,6 +39,7 @@ JS = """([r, g, rq, odd]) => {
     __T.cut = all.filter(d => d.d < r[3] && !(d.pn === r[1] && d.d > c90)); __T.key = r[1] + r[3] + r[7];
   }
   DC.deals = __T.cut;
+  DC.latestDealDate = __T.cut.length ? __T.cut[0].d : null;   // 기준일도 매매 직전으로
   __T.lm = __T.lm || LAND.data.latestMonth;
   const ym = r[3].slice(0, 4) + r[3].slice(5, 7);
   LAND.data.latestMonth = ym < __T.lm ? ym : __T.lm;
@@ -50,8 +51,9 @@ JS = """([r, g, rq, odd]) => {
   __T.computeNearby();
   const v = __T.computeValuation();
   DC.deals = all;
+  DC.latestDealDate = all[0].d;
   if (!v || !v.hasArea) return null;
-  return { a: base.shortAddr, d: r[3], act: r[7] / 1e4, est: v.totalEst / 1e4, lo: v.rangeLo / 1e4, hi: v.rangeHi / 1e4,
+  return { a: base.shortAddr, d: r[3], act: r[7] / 1e4, est: v.totalNoFix / 1e4, ow: v.own ? v.own.w : 0, lo: v.rangeLo / 1e4, hi: v.rangeHi / 1e4,
     own: v.own ? v.own.yrs : null, n: v.picks.length, odd: v.picks.filter(p => p.odd).length,
     ru: v.rangeU };
 }"""
@@ -93,6 +95,8 @@ def page():
         pg.goto(f"http://127.0.0.1:{srv.server_port}/address.html?score=1&address=서울특별시 서초구 양재동 5-1", wait_until="domcontentloaded")
         pg.wait_for_function("window.__T && __T.DC.deals && __T.DC.deals.length && __T.LAND.data", timeout=90000)
         pg.wait_for_timeout(9000)
+        # 화면은 대상지 주변 시군구만 받으므로, 채점은 전체 거래를 따로 받는다
+        pg.evaluate("() => __T.DC.loadData().then(() => 1)")
         pg.evaluate("() => __T.DC.loadHistory().then(() => 1)")
         yield pg
         b.close()
@@ -141,7 +145,28 @@ def width(L, m, seoul):
     return dict(lo=round(quant(z, QL), 3), hi=round(quant(z, QH), 3), n=len(z)) if len(z) >= 60 else None
 
 
+LOW = ("제1종일반주거", "제2종일반주거", "제1종전용주거", "제2종전용주거")
+
+
+def in_jongno_low(x):
+    return x["c"][:5] == "11110" and x["z"] in LOW
+
+
+def jongno_fix(L, day):
+    """종로 저층주거지(북촌·서촌 쪽)는 해마다 낮게 나와, 직전 2년 채점에서 벗어난 만큼 되돌린다. 신고가 덜 된 30일은 뺀다.
+    2025·2026년 두 해 모두 오차가 줄어든 칸만 쓴다(다른 구는 해마다 방향이 바뀌어 효과 없음)"""
+    t = datetime.date.fromisoformat(day)
+    a, b = (t - datetime.timedelta(days=730)).isoformat(), (t - datetime.timedelta(days=30)).isoformat()
+    v = [math.log(x["est0"] / x["act"]) for x in L if in_jongno_low(x) and a <= x["d"] < b]
+    return dict(v=round(st.median(v) * len(v) / (len(v) + 10), 3), n=len(v)) if len(v) >= 8 else dict(v=0, n=len(v))
+
+
 def summary(L, last):
+    for x in L:
+        x["est0"] = x["est"]
+    for x in L:
+        if in_jongno_low(x):
+            x["est"] = x["est0"] * math.exp(-jongno_fix(L, x["d"])["v"] * (1 - x["ow"]))
     err = lambda x: abs(x["est"] / x["act"] - 1)
     for x in L:
         w = width(L, x["d"][:7], x["c"][:2] == "11")
@@ -157,8 +182,12 @@ def summary(L, last):
     nxt = shift(last, 1)
     rec = [x for x in L if shift(nxt, -12) <= x["d"][:7]]
     seoul = [x for x in rec if x["c"][:2] == "11"]
+    by = {}
+    for x in rec:
+        by[x["c"][:5]] = by.get(x["c"][:5], 0) + 1
+    end = (datetime.date.fromisoformat(max(x["d"] for x in L)) + datetime.timedelta(days=1)).isoformat()
     odd = sorted((x for x in L if x["d"][:7] >= shift(nxt, -3) and not 0.5 <= x["est"] / x["act"] <= 2), key=lambda x: x["d"], reverse=True)
-    return dict(asof=max(x["d"] for x in L), range=dict(seoul=width(L, nxt, True), other=width(L, nxt, False)),
+    return dict(asof=max(x["d"] for x in L), fix=dict(jongnoLow=jongno_fix(L, end)), counts=by, range=dict(seoul=width(L, nxt, True), other=width(L, nxt, False)),
                 recent=dict(months=12, **row(rec)), seoul=row(seoul), other=row([x for x in rec if x["c"][:2] != "11"]),
                 months=[dict(m=m, **row([x for x in L if x["d"][:7] == m])) for m in ms if m >= shift(nxt, -12)],
                 misses=[dict(a=x["a"], d=x["d"], act=round(x["act"], 1), est=round(x["est"], 1)) for x in odd])
@@ -166,7 +195,7 @@ def summary(L, last):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--months", type=int, default=18)
+    ap.add_argument("--months", type=int, default=36)
     ap.add_argument("--raw", default="")
     a = ap.parse_args()
     with open(os.path.join(ROOT, "data", "meta.json"), encoding="utf-8") as f:
