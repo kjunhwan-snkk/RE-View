@@ -143,3 +143,7 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # 가격검토용 시군구 조각(data/sgg/) 재생성
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts', 'build_sgg_shards.py')], check=False)

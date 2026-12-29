@@ -37,6 +37,7 @@
     scripts/subset_fonts.py     원신한 글꼴 서브셋(fonts/*-ks.woff2) + styles.css @font-face 재생성 (수동 실행)
     scripts/build_home_summary.py data/home.json 생성 (매일 갱신·중복정리 시 자동 실행, --check 로 최신 여부 확인)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
+    scripts/build_sgg_shards.py  data/deals_*.json → data/sgg/<시군구>.json 가격검토용 지역 조각 생성(갱신 스크립트 끝에 자동 실행, --check 로 최신 여부 확인)
 
 ## 데이터
 

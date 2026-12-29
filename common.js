@@ -428,10 +428,11 @@
     document.head.appendChild(sc);
   };
 
-  DC.loadData = function () {
-    if (DC._dataPromise) return DC._dataPromise;
+  // meta.json (시군구·법정동 목록) — loadData / loadDataFor 공용
+  function loadMeta() {
+    if (DC._metaPromise) return DC._metaPromise;
     loadGeoCache();
-    DC._dataPromise = fetch("data/meta.json", { cache: "no-store" })
+    DC._metaPromise = fetch("data/meta.json", { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (meta) {
         DC.meta = meta;
@@ -447,36 +448,53 @@
             };
           });
         });
-        return Promise.all((Array.isArray(meta.years) ? meta.years : Object.keys(meta.years)).map(function (y) {
+        return meta;
+      });
+    return DC._metaPromise;
+  }
+  function metaYears(meta) { return Array.isArray(meta.years) ? meta.years : Object.keys(meta.years); }
+
+  // 연도별 원본 행 → 화면용 거래 목록 (동일 거래 중복 제거 + 최신순 정렬)
+  function buildDeals(yearArrays, index) {
+    var all = [];
+    var seenR = {};
+    yearArrays.forEach(function (arr) {
+      for (var i = 0; i < arr.length; i++) {
+        var r = arr[i];
+        if (r[14]) continue;   // 해제 신고된 거래는 화면·통계·비교사례에서 제외(데이터에는 표시로 남음)
+        // 동일 거래 중복 행 제거 (PNU·계약일·금액·대지면적 기준)
+        // 연면적은 키에서 빼고, 같은 거래가 면적만 다르게 두 번 있으면 큰 연면적으로 합친다.
+        var dk = (r[1] || (r[0] + "|" + r[2])) + "|" + r[3] + "|" + r[7] + "|" + (r[8] || 0);
+        var prev = seenR[dk];
+        if (prev) {
+          if (r[9] && (!prev.ba || r[9] > prev.ba)) {
+            prev.ba = r[9];
+            prev.bppp = prev.la > 0 ? prev.p / (prev.ba / PY) : 0;
+          }
+          continue;
+        }
+        // index=true → bySgg / byDong / byPnu 색인 생성 (통계 탭·상세 모달 이력에 필요)
+        var deal = toDeal(r, index);
+        if (deal) { all.push(deal); seenR[dk] = deal; }
+      }
+    });
+    all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
+    markDuplicates(all);
+    return all;
+  }
+
+  DC.loadData = function () {
+    if (DC._dataPromise) return DC._dataPromise;
+    DC._dataPromise = loadMeta()
+      .then(function (meta) {
+        return Promise.all(metaYears(meta).map(function (y) {
           return fetch("data/deals_" + y + ".json").then(function (r) { return r.json(); });
         }));
       })
       .then(function (yearArrays) {
-        var all = [];
-        var seenR = {};
-        yearArrays.forEach(function (arr) {
-          for (var i = 0; i < arr.length; i++) {
-            var r = arr[i];
-            // 동일 거래 중복 행 제거 (PNU·계약일·금액·대지면적 기준)
-            // 연면적은 키에서 빼고, 같은 거래가 면적만 다르게 두 번 있으면 큰 연면적으로 합친다.
-            if (r[14]) continue;   // 해제 신고된 거래는 화면·통계·비교사례에서 제외(데이터에는 표시로 남음)
-            var dk = (r[1] || (r[0] + "|" + r[2])) + "|" + r[3] + "|" + r[7] + "|" + (r[8] || 0);
-            var prev = seenR[dk];
-            if (prev) {
-              if (r[9] && (!prev.ba || r[9] > prev.ba)) {
-                prev.ba = r[9];
-                prev.bppp = prev.la > 0 ? prev.p / (prev.ba / PY) : 0;
-              }
-              continue;
-            }
-            // index=true → bySgg / byDong / byPnu 색인 생성 (통계 탭·상세 모달 이력에 필요)
-            var deal = toDeal(r, true);
-            if (deal) { all.push(deal); seenR[dk] = deal; }
-          }
-        });
-        all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
-        markDuplicates(all);
+        var all = buildDeals(yearArrays, true);
         DC.deals = all;
+        DC.latestDealDate = all.length ? all[0].d : null;
         return DC;
       });
     return DC._dataPromise;
@@ -486,6 +504,7 @@
   // 데이터는 지우지 않고, 가격검토 비교사례에서만 뺀다. (정정·재신고로 추정)
   function markDuplicates(list) {   // list: 최신순
     var last = {}, n = 0;
+    list.forEach(function (d) { if (d.dup) d.dup = false; });   // 조각을 나눠 받을 때 다시 계산할 수 있게 초기화
     list.forEach(function (d) {
       if (!d.j || d.j.indexOf("*") >= 0) return;
       var key = [d.rid, d.j, Math.round(d.la * 10), Math.round((d.ba || 0) * 10)].join("|");
@@ -495,6 +514,214 @@
     });
     DC.dupCount = n;
   }
+
+  // 전체 실거래 중 가장 최근 계약일 (기간 기준점). 지역 조각만 받아도 전체 기준과 같게 유지한다.
+  DC.latestDeal = function () {
+    return DC.latestDealDate || (DC.deals.length ? DC.deals[0].d : "2026-12-01");
+  };
+
+  // ---- 가격검토 전용: 지역 조각(data/sgg/<시군구>.json)만 받기 ----
+  // 결과(DC.deals 순서·중복 제거·bySgg/byDong/byPnu)는 받은 시군구 범위 안에서 DC.loadData()와 똑같다.
+  // 조각 목록이 meta.json과 맞지 않거나 받기에 실패하면 전체 연도 파일로 자동 전환한다.
+  var SH = { idx: null, loaded: {}, full: false, seen: {}, busy: null, sig: "" };
+  DC._shardState = SH;
+  DC.initShards = function () {
+    if (DC._shardInit) return DC._shardInit;
+    DC._shardMode = true;
+    DC._shardInit = Promise.all([
+      loadMeta(),
+      fetch("data/sgg/index.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    ]).then(function (res) {
+      var meta = res[0], idx = res[1];
+      var ok = idx && idx.v === 1 && idx.files && idx.latest &&
+        JSON.stringify(idx.years.map(String)) === JSON.stringify(metaYears(meta).map(String)) &&
+        metaYears(meta).every(function (y) { return meta.counts && Number(meta.counts[String(y)]) === Number(idx.counts[String(y)]); });
+      if (ok) {
+        SH.idx = idx;
+        SH.sig = idx.sig || "";
+        DC.latestDealDate = idx.latest;
+        return DC;
+      }
+      // 조각이 오래됐거나 없음 → 전체 받기 (기존과 같은 결과)
+      DC.shardFallback = "stale-index";
+      return loadAllRows().then(function () { return DC; });
+    });
+    return DC._shardInit;
+  };
+
+  function insertRows(rows, seqs) {
+    var added = [];
+    var touchedPnu = {};
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r[14]) continue;   // 해제 신고된 거래는 화면·통계·비교사례에서 제외(데이터에는 표시로 남음)
+      var dk = (r[1] || (r[0] + "|" + r[2])) + "|" + r[3] + "|" + r[7] + "|" + (r[8] || 0);
+      var prev = SH.seen[dk];
+      if (prev) {
+        if (r[9] && (!prev.ba || r[9] > prev.ba)) {
+          prev.ba = r[9];
+          prev.bppp = prev.la > 0 ? prev.p / (prev.ba / PY) : 0;
+        }
+        continue;
+      }
+      var deal = toDeal(r, true);
+      if (deal) {
+        deal._s = seqs[i];
+        added.push(deal);
+        SH.seen[dk] = deal;
+        if (deal.pn) touchedPnu[deal.pn] = 1;
+      }
+    }
+    if (!added.length) return;
+    // 원래 전체 순서(seq)를 동점 기준으로 써서 전체 정렬과 같은 순서를 만든다
+    var bySeq = function (a, b) { return a._s - b._s; };
+    Object.keys(touchedPnu).forEach(function (p) { if (DC.byPnu[p] && DC.byPnu[p].length > 1) DC.byPnu[p].sort(bySeq); });
+    var all = DC.deals.concat(added);
+    all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : (b.p - a.p) || (a._s - b._s); });
+    DC.deals = all;
+    markDuplicates(all);   // 받은 지역 범위 안에서 같은 필지·금액 6개월 내 재신고 표시(가격검토 비교사례 제외용)
+  }
+
+  function loadAllRows() {
+    if (SH.full) return Promise.resolve(DC);
+    if (SH.fullP) return SH.fullP;
+    SH.fullP = loadMeta().then(function (meta) {
+      return Promise.all(metaYears(meta).map(function (y) {
+        return fetch("data/deals_" + y + ".json").then(function (r) { return r.json(); });
+      }));
+    }).then(function (yearArrays) {
+      var rows = [], seqs = [], seq = 0, latest = "";
+      yearArrays.forEach(function (arr) {
+        for (var i = 0; i < arr.length; i++, seq++) {
+          var dm = DC.dongMap[arr[i][0]];
+          if (!dm) continue;
+          if (arr[i][3] > latest) latest = arr[i][3];
+          if (SH.loaded[dm.sgCode]) continue;
+          rows.push(arr[i]); seqs.push(seq);
+        }
+      });
+      insertRows(rows, seqs);
+      Object.keys(DC.sggMap).forEach(function (k) { SH.loaded[k] = true; });
+      SH.full = true;
+      DC.latestDealDate = latest || DC.latestDealDate;
+      return DC;
+    });
+    return SH.fullP;
+  }
+  DC.loadAllRows = loadAllRows;
+
+  // 시군구 코드 목록의 조각을 받아 DC.deals / 색인에 더한다
+  DC.ensureSgg = function (codes) {
+    return DC.initShards().then(function () {
+      if (SH.full) return DC;
+      var need = [];
+      (codes || []).forEach(function (c) {
+        if (c && !SH.loaded[c] && need.indexOf(c) < 0) need.push(c);
+      });
+      if (!need.length) return DC;
+      var withRows = need.filter(function (c) { return SH.idx.files[c]; });
+      // 같은 조각을 동시에 두 번 받지 않도록 진행 중인 요청을 공유한다
+      SH.pending = SH.pending || {};
+      return Promise.all(withRows.map(function (c) {
+        if (!SH.pending[c]) {
+          SH.pending[c] = fetch("data/sgg/" + c + ".json?v=" + encodeURIComponent(SH.sig)).then(function (r) {
+            if (!r.ok) throw new Error("shard " + c + " " + r.status);
+            return r.json();
+          });
+          SH.pending[c].catch(function () { delete SH.pending[c]; });
+        }
+        return SH.pending[c].then(function (j) { return { c: c, j: j }; });
+      })).then(function (parts) {
+        if (SH.full) return DC;
+        // 여러 조각을 seq 순으로 합쳐 한 번에 넣는다 (중복 제거 순서 = 원래 순서)
+        var rows = [], seqs = [];
+        parts.forEach(function (p) {
+          if (SH.loaded[p.c]) return;
+          for (var i = 0; i < p.j.rows.length; i++) { rows.push([p.j.seq[i], p.j.rows[i]]); }
+        });
+        rows.sort(function (a, b) { return a[0] - b[0]; });
+        insertRows(rows.map(function (x) { return x[1]; }), rows.map(function (x) { return x[0]; }));
+        need.forEach(function (c) { SH.loaded[c] = true; });
+        return DC;
+      }).catch(function () {
+        DC.shardFallback = "fetch-error";
+        return loadAllRows();
+      });
+    });
+  };
+
+  // 주소 문자열로 실거래 DB를 찾기 전에 필요한 시군구: 주소에 들어 있는 법정동(마지막 단어)·시군구 이름 기준.
+  // 동 이름이 없으면(지번만, 도로명 등) 어느 지역인지 알 수 없으므로 전체를 받는다.
+  DC.ensureForQuery = function (q) {
+    return DC.initShards().then(function () {
+      if (SH.full) return DC;
+      var toks = String(q || "").replace(/\s+/g, " ").trim().split(" ");
+      var codes = [];
+      // findDbMatch는 '전체 주소 끝부분 = 입력' 일치만 인정한다. 따라서 일치 가능한 동은
+      // 입력에 동 이름의 마지막 단어가 있고, 그 앞 단어들이 '시도 시군구 동(앞부분)'의 끝부분과 같은 동뿐이다.
+      // (예: '강남구 신사동 548-5' → 강남구 신사동만, '신사동 548-5' → 강남·은평 신사동 모두)
+      Object.keys(DC.dongMap).forEach(function (k) {
+        var dm = DC.dongMap[k];
+        if (codes.indexOf(dm.sgCode) >= 0) return;
+        var w = String(dm.name).split(" ");
+        var last = w[w.length - 1];
+        var head = ((SIDO_FULL[dm.sido] || dm.sido) + " " + dm.sgName + (w.length > 1 ? " " + w.slice(0, -1).join(" ") : "")).split(" ");
+        for (var i = 0; i < toks.length; i++) {
+          if (toks[i] !== last) continue;
+          var ok = i <= head.length;
+          for (var j = 1; ok && j <= i; j++) { if (toks[i - j] !== head[head.length - j]) ok = false; }
+          if (ok) { codes.push(dm.sgCode); return; }
+        }
+      });
+      if (!codes.length) { DC.shardFallback = "query-no-dong"; return loadAllRows(); }
+      return DC.ensureSgg(codes);
+    });
+  };
+
+  // 좌표 주변 거래 계산(가격검토 computeNearby: 법정동 중심이 위도 ±0.022·경도 ±0.026 안)에 필요한 시군구
+  DC.sggCodesNear = function (lat, lng) {
+    var codes = [];
+    Object.keys(DC.dongMap).forEach(function (k) {
+      var dm = DC.dongMap[k];
+      if (Math.abs(dm.lat - lat) <= 0.022 && Math.abs(dm.lng - lng) <= 0.026 && codes.indexOf(dm.sgCode) < 0) codes.push(dm.sgCode);
+    });
+    return codes;
+  };
+  // 필지(PNU) 이력에 필요한 시군구: PNU 앞 10자리 법정동의 시군구 + 조각 생성 때 기록한 예외(pnuCross)
+  DC.sggForPnu = function (pn) {
+    if (!pn) return [];
+    var out = [];
+    var dm = DC.dongMap[String(pn).slice(0, 10)];
+    if (dm) out.push(dm.sgCode);
+    var cross = SH.idx && SH.idx.pnuCross && SH.idx.pnuCross[pn];
+    if (cross) out = out.concat(cross);
+    return out;
+  };
+  DC.ensureForPoint = function (lat, lng, extra) {
+    return DC.initShards().then(function () {
+      var codes = (lat && lng) ? DC.sggCodesNear(lat, lng) : [];
+      (extra || []).forEach(function (c) { if (c) codes.push(c); });
+      return DC.ensureSgg(codes);
+    });
+  };
+
+  // 검색창 자동완성: 전체 주소가 필요하므로 입력을 시작하면 그때 전체를 따로(색인 없이) 받는다
+  DC.suggestList = function () {
+    if (!DC._shardMode) return DC.deals;
+    if (DC._fullSuggest) return DC._fullSuggest;
+    if (SH.full) return DC.deals;
+    if (!DC._suggestP) {
+      DC._suggestP = loadMeta().then(function (meta) {
+        return Promise.all(metaYears(meta).map(function (y) {
+          return fetch("data/deals_" + y + ".json").then(function (r) { return r.json(); });
+        }));
+      }).then(function (yearArrays) {
+        DC._fullSuggest = buildDeals(yearArrays, false);
+        (DC._suggestWaiters || []).forEach(function (f) { try { f(); } catch (e) {} });
+      }).catch(function () { DC._suggestP = null; });
+    }
+    return DC.deals;
+  };
 
   // 레코드 1건 → 화면용 객체. index=true면 bySgg/byDong/byPnu 색인에도 넣는다.
   function toDeal(r, index) {
@@ -739,12 +966,13 @@
     if (!inputEl || !suggestEl) return;
     function render(q) {
       q = (q || "").trim();
-      if (!q || !DC.deals.length) { suggestEl.hidden = true; return; }
+      var src = DC.suggestList();
+      if (!q || !src.length) { suggestEl.hidden = true; return; }
       var qLower = q.toLowerCase();
       var matches = [];
       var seenAddr = {};
-      for (var i = 0; i < DC.deals.length && matches.length < 8; i++) {
-        var d = DC.deals[i];
+      for (var i = 0; i < src.length && matches.length < 8; i++) {
+        var d = src[i];
         if (seenAddr[d.addr]) continue;
         if (d.addr.toLowerCase().indexOf(qLower) >= 0 || d.shortAddr.toLowerCase().indexOf(qLower) >= 0) {
           seenAddr[d.addr] = 1;
@@ -771,6 +999,10 @@
     }
     inputEl.addEventListener("input", function () { render(inputEl.value); });
     inputEl.addEventListener("focus", function () { if (inputEl.value.trim()) render(inputEl.value); });
+    // 가격검토(지역 조각 모드): 전체 주소 목록이 뒤늦게 도착하면 입력 중인 검색어로 다시 보여준다
+    (DC._suggestWaiters = DC._suggestWaiters || []).push(function () {
+      if (document.activeElement === inputEl && inputEl.value.trim()) render(inputEl.value);
+    });
     inputEl.addEventListener("blur", function () { setTimeout(function () { suggestEl.hidden = true; }, 160); });
   };
 

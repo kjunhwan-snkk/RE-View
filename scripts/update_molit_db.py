@@ -1413,6 +1413,18 @@ def main():
             except Exception as e:  # noqa: BLE001
                 print("DRIVE_NATION_WARN:", e, file=sys.stderr)
 
+    # 가격검토가 받는 시군구 조각(data/sgg/) 갱신 — deals_*.json 을 바꾼 모든 단계(수집·역추적) 뒤에 실행
+    if not args.dry_run:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_sgg_shards.py")],
+                               capture_output=True, text=True, timeout=300)
+            if r.returncode != 0:
+                print("SGG_SHARD_WARN:", (r.stderr or "").strip()[:400], file=sys.stderr)
+            else:
+                print((r.stdout or "").strip()[:400], file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - 조각 생성 실패가 실거래 갱신을 막지 않게(화면은 전체 받기로 자동 전환)
+            print("SGG_SHARD_WARN:", e, file=sys.stderr)
+
     print(json.dumps({
         "months": months,
         "added": len(added),
