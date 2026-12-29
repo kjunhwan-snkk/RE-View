@@ -2293,7 +2293,7 @@
   function scoreNote() {
     var r = SCORE.data && SCORE.data.recent;
     var c = SCORE.data && SCORE.data.counts, sg = (S.targetDeal || {}).sg;
-    if (r && c && sg && (c[sg] || 0) < 15) return '<b style="color:#ffe2a8">참고용</b> · ' + DC.esc(S.targetDeal.sgName || "이 지역") + '은 최근 1년 채점 거래가 ' + (c[sg] || 0) + '건뿐이라 범위를 함께 보세요';
+    if (r && c && sg && (c[sg] || 0) < 15) return '<b style="color:#ffe2a8">참고용</b> · ' + DC.esc(S.targetDeal.sgName || "이 지역") + ' 최근 1년 채점 거래 ' + (c[sg] || 0) + '건뿐, 범위를 함께 보세요';
     if (!r) return "실제 거래 10건 중 8건이 들어오도록 잡은 범위";
     return "최근 " + r.months + "개월 실제 거래 " + r.n.toLocaleString() + "건 중 " + Math.round(r.cover) + "%가 이 방식의 범위 안에 있었음 · 적정가 중위 오차 " + r.med.toFixed(1) + "%";
   }
