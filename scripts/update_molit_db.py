@@ -24,6 +24,9 @@ import xml.etree.ElementTree as ET
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import extra_fields  # noqa: E402 - 같은 폴더
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 META_PATH = os.path.join(DATA_DIR, "meta.json")
@@ -31,6 +34,8 @@ EXCEL_OUT = os.path.abspath(os.path.join(ROOT, "..", "..", "downloads", "real_es
 
 NRG_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcNrgTrade/getRTMSDataSvcNrgTrade"
 LAND_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcLandTrade/getRTMSDataSvcLandTrade"
+BLDG_FILL_MAX = 60   # 1회 실행에서 건축물대장을 새로 붙일 거래 수
+BLDG_FILL_SEC = 25   # 위 작업의 시간 상한(초)
 BLDG_URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
 
 PNU_GEO_PATH = os.path.join(DATA_DIR, "pnu_geo.json")
@@ -375,6 +380,26 @@ class BldgHub:
             self.errors += 1
             self._inflight.pop(k, None).set()
         raise RuntimeError(f"건축HUB 조회 실패: {last_err}")
+
+
+def fetch_parcel_titles(skey: str, pnu: str) -> list:
+    """필지 1곳의 건축물대장 표제부 목록(없으면 빈 목록). 실패하면 예외."""
+    q = (f"{BLDG_URL}?serviceKey={skey}&sigunguCd={pnu[:5]}&bjdongCd={pnu[5:10]}"
+         f"&platGbCd={'1' if pnu[10] == '2' else '0'}&bun={pnu[11:15]}&ji={pnu[15:]}"
+         f"&numOfRows=20&pageNo=1&_type=json")
+    err = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(q, headers={"User-Agent": "Mozilla/5.0"}), timeout=8) as r:
+                resp = json.loads(r.read().decode("utf-8", errors="replace"))["response"]
+            if str(resp["header"]["resultCode"]) not in ("0", "00", "000"):
+                raise RuntimeError(resp["header"].get("resultMsg"))
+            it = (resp["body"].get("items") or {}).get("item") or []
+            return [it] if isinstance(it, dict) else it
+        except Exception as e:  # noqa: BLE001
+            err = e
+            time.sleep(0.5 * (attempt + 1))
+    raise RuntimeError(f"건축HUB 조회 실패: {err}")
 
 
 def find_start_page(hub: BldgHub, sigungu: str, bjdong: str, plat: str, pages: int, lo: int) -> int:
@@ -1020,6 +1045,9 @@ def main():
         print(f"JIP_SYNC {jip_synced}건: jip_whole_deals.json → deals_YYYY.json 보충", file=sys.stderr)
     jip_added = []
     nation_added = []  # [(year, row27)] 전국 전체 엑셀에 추가할 행
+    enriched = 0       # 기존 거래에 용도지역 등이 새로 채워진 건수
+    cancelled = []     # 해제 신고된 거래(이미 DB에 있으면 해제 표시만 한다)
+    live_ids = set()   # 이번 조회에서 살아 있는 것으로 확인된 레코드
 
     added = []
     errors = 0
@@ -1048,10 +1076,12 @@ def main():
                       file=sys.stderr)
                 continue
             for it in items:
-                if it.get("cdealType"):
-                    continue
                 amt = parse_amount(it.get("dealAmount", ""))
                 if amt < 100000:
+                    continue
+                if it.get("cdealType"):
+                    if "집합" not in it.get("buildingType", ""):
+                        cancelled.append((sg, kind, it, amt))
                     continue
                 btype = it.get("buildingType", "")
                 if "지분" in btype or "지분" in it.get("shareDealingYn", "") or "지분" in it.get("shareDealingType", "") or "지분" in it.get("dealingGbn", ""):
@@ -1104,6 +1134,8 @@ def main():
                     prev_rec = deals_by_year[pyr][pidx]
                     if ba and (not prev_rec[9] or ba > prev_rec[9]):
                         prev_rec[9] = ba
+                    enriched += bool(extra_fields.apply_trade(prev_rec, it))
+                    live_ids.add(id(prev_rec))
                     continue
 
                 if "*" in jibun:
@@ -1113,11 +1145,15 @@ def main():
                     for uyr, uidx in unmasked_index.get(compat_key(dong_code, deal_date, amt, la, ba), ()):
                         if jibun_mask_compatible(jibun, deals_by_year[uyr][uidx][2]):
                             dup_unmasked = True
+                            enriched += bool(extra_fields.apply_trade(deals_by_year[uyr][uidx], it))
+                            live_ids.add(id(deals_by_year[uyr][uidx]))
                             break
                     if dup_unmasked:
                         continue
 
                 rec = [dong_code, pnu, jibun, deal_date, k, u, yb, amt, la, ba, dt, bg]
+                extra_fields.apply_trade(rec, it)
+                live_ids.add(id(rec))
                 deals_by_year.setdefault(yr, []).append(rec)
                 seen_index[dk] = (yr, len(deals_by_year[yr]) - 1)
                 if pnu and "*" not in jibun:
@@ -1164,8 +1200,50 @@ def main():
                     deals_by_year.setdefault(yr_j, []).append(jrec)
                     seen_index[dk_j] = (yr_j, len(deals_by_year[yr_j]) - 1)
 
+    # 등록 뒤 해제된 거래 표시: (시군구|계약일|금액|대지면적)이 같고 살아 있는 신고가 없는 레코드
+    if cancelled:
+        by_key = {}
+        for arr in deals_by_year.values():
+            for r in arr:
+                by_key.setdefault((r[4] == "토지", r[0][:5], r[3], int(r[7]), round(float(r[8] or 0), 1)), []).append(r)
+        for sg, kind, it, amt in cancelled:
+            is_land = kind == "land"
+            try:
+                d = f"{int(it['dealYear'])}-{int(it['dealMonth']):02d}-{int(it['dealDay']):02d}"
+            except (KeyError, ValueError):
+                continue
+            la_c = round(_area(it.get("dealArea" if is_land else "plottageAr")) or 0, 1)
+            for r in by_key.get((is_land, sg, d, amt, la_c), []):
+                if id(r) not in live_ids:
+                    enriched += bool(extra_fields.mark_cancel(r, it))
+
+    # 건축물대장 정보가 아직 없는 최근 건물 거래를 채운다(1회 실행당 상한·시간 제한)
+    if not args.export_only and not args.dry_run:
+        todo = [r for arr in deals_by_year.values() for r in arr
+                if r[4] != "토지" and r[1] and "*" not in str(r[2]) and len(str(r[1])) == 19
+                and (len(r) < extra_fields.SIZE or not r[extra_fields.F["road"]])]
+        todo.sort(key=lambda r: r[3], reverse=True)
+        t_b = time.time()
+        for r in todo[:BLDG_FILL_MAX]:
+            if time.time() - t_b > BLDG_FILL_SEC:
+                break
+            try:
+                enriched += bool(extra_fields.apply_building(r, fetch_parcel_titles(skey, r[1])))
+            except Exception as e:  # noqa: BLE001 - 대장 조회 실패는 다음 실행 때 다시 시도
+                print("BLDG_FILL_WARN:", _redact_secret(str(e), (skey, key)), file=sys.stderr)
+                break
+
+    # 새 거래의 공시지가
+    if added:
+        by_dong = {}
+        for arr in deals_by_year.values():
+            for r in arr:
+                by_dong.setdefault(r[0], []).append(r)
+        for r in added:
+            extra_fields.fill_gongsi(r, by_dong)
+
     # 신규 수집분은 지번 역추적보다 먼저 저장한다(역추적이 길어져도 수집분이 날아가지 않게).
-    if (added or jip_added or jip_synced) and not args.dry_run:
+    if (added or jip_added or jip_synced or enriched) and not args.dry_run:
         for yr, arr in deals_by_year.items():
             if yr not in meta["years"]:
                 meta["years"].append(yr)
@@ -1235,10 +1313,19 @@ def main():
 
     resolved_now = bool(resolve_stats and resolve_stats.get("resolved"))
 
+    # 동별(서울)·시별(서울 외) 가격 규칙 갱신. numpy가 없거나 실패하면 이전 규칙을 그대로 쓴다
+    if not args.dry_run:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_rules.py")],
+                               capture_output=True, text=True, timeout=120)
+            print("RULES:" if r.returncode == 0 else "RULES_WARN:",
+                  ((r.stdout if r.returncode == 0 else r.stderr) or "").strip()[-300:], file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            print("RULES_WARN:", e, file=sys.stderr)
+
     # 규모검토 예상 매각대금 자동 산식이 쓰는 지역 토지 평당가 지수(data/land_ppp.json) 갱신
     if not args.dry_run:
         try:
-            import subprocess
             r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_land_ppp.py")],
                                capture_output=True, text=True, timeout=300)
             if r.returncode != 0:
@@ -1247,7 +1334,7 @@ def main():
                 print("LANDPPP:", (r.stdout or "").strip()[:400], file=sys.stderr)
         except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
             print("LANDPPP_WARN:", e, file=sys.stderr)
-    do_export = (added or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now) and not args.dry_run
+    do_export = (added or enriched or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now) and not args.dry_run
     if do_export:
         try:
             import openpyxl
@@ -1267,7 +1354,7 @@ def main():
             wb = openpyxl.Workbook(write_only=True)
             ws = wb.create_sheet("수도권_실거래_10억이상")
             ws.append(["법정동코드", "PNU", "지번", "계약일", "유형", "주용도", "건축년도", "거래금액(만원)",
-                       "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개", "비고"])
+                       "대지면적(㎡)", "연면적(㎡)", "거래유형", "매수주체", "지번공개", "비고"] + extra_fields.NAMES)
             all_years = sorted(set(hist_excel.keys()) | set(deals_by_year.keys()) | set(jip_by_year.keys()))
             for yr in all_years:
                 if yr in hist_excel:
@@ -1275,14 +1362,14 @@ def main():
                         ws.append(list(r[:12]) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]) + [""])
                     continue
                 # deals_YYYY.json 에 이미 집합 전환분이 13번째 필드(비고)와 함께 들어 있으므로 그대로 내보낸다.
-                comb = [(r[3], r[:12], (r[12] if len(r) > 12 and r[12] else "")) for r in (deals_by_year.get(yr) or [])]
+                comb = [(r[3], r[:12], (r[12] if len(r) > 12 and r[12] else ""), list(r[13:])) for r in (deals_by_year.get(yr) or [])]
                 have = {(r[0], r[2], r[3], int(r[7])) for r in (deals_by_year.get(yr) or [])}
                 for jr in jip_by_year.get(yr, []):
                     if (jr[0], jr[2], jr[3], int(jr[7])) not in have:
-                        comb.append((jr[3], jr[:12], jr[12] if len(jr) > 12 else JIP_WHOLE_MEMO))
+                        comb.append((jr[3], jr[:12], jr[12] if len(jr) > 12 else JIP_WHOLE_MEMO, list(jr[13:])))
                 comb.sort(key=lambda x: x[0])
-                for _d, r, memo in comb:
-                    ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]) + [memo])
+                for _d, r, memo, ext in comb:
+                    ws.append(list(r) + (["일부(법정동 단위)"] if ("*" in str(r[2])) else ["전체"]) + [memo] + ext)
             os.makedirs(os.path.dirname(EXCEL_OUT), exist_ok=True)
             wb.save(EXCEL_OUT)
         except Exception as e:  # noqa: BLE001
@@ -1311,6 +1398,7 @@ def main():
     print(json.dumps({
         "months": months,
         "added": len(added),
+        "enriched": enriched,
         "jip_whole_added": len(jip_added),
         "jip_synced": jip_synced,
         "totalDeals": meta["totalDeals"],

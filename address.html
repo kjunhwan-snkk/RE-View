@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+  <meta name="robots" content="noindex, nofollow" />
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
@@ -157,7 +158,7 @@
     display: flex; justify-content: space-between; align-items: center;
     padding: 8px 0; border-bottom: 1px solid #eef3ef; font-size: var(--fs-body);
   }
-  .dc-step-row:last-child { border-bottom: none; font-weight: 800; color: var(--brand-navy); }
+  .dc-step-row:last-child, .dc-step-row:has(+ .dc-ref-box) { border-bottom: none; font-weight: 800; color: var(--brand-navy); }
 
   .dc-pick-item {
     display: flex; gap: 10px; align-items: flex-start;
@@ -420,6 +421,11 @@
     100% { box-shadow: 0 0 0 9px rgba(0, 104, 57, 0); }
   }
   .dc-pick-item.flash { border-color: var(--brand-blue); animation: dcPickFlash .8s ease-out; }
+  /* 가격검토: 참고·교차검증 줄, 괴리 경고 */
+  .dc-ref-box { margin-top:10px; padding:4px 12px; background:var(--bg); border-radius:8px; }
+  .dc-ref-row { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:13px; color:var(--fc-label); line-height:1.45; }
+  .dc-ref-row .num, .dc-step-row > .num { white-space:nowrap; flex-shrink:0; }
+  .dc-cross-warn { background:#fdf1e3; border:1px solid #eddcb0; color:#7a4d00; border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5; }
 </style>
 </head>
 <body>
@@ -576,6 +582,33 @@
       .catch(function () { return null; });
   }
 
+  // data/land_ppp.json 의 jigaFactor: 구별 '토지 실거래 평당가 ÷ 개별공시지가' 중위 배수 (교차검증·하한 상한용)
+  var JIGA = { data: null };
+  function loadJigaFactor() {
+    return fetch("data/land_ppp.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { JIGA.data = (d && d.jigaFactor) || null; return JIGA.data; })
+      .catch(function () { return null; });
+  }
+  // data/area_rules.json: 동별(서울)·시별(서울 외) 가격 규칙 (scripts/build_rules.py)
+  var RULES = { data: null };
+  function loadAreaRules() {
+    return fetch("data/area_rules.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { RULES.data = d; return d; })
+      .catch(function () { return null; });
+  }
+  function regionJiga(deal) {
+    var j = JIGA.data;
+    if (!j || !deal) return null;
+    var sg = String(deal.sg || String(deal.rid || deal.pn || "").slice(0, 5));
+    var a = j.sgg && j.sgg[sg];
+    if (a && a[0] > 0) return { mult: a[0], n: a[1], label: deal.sgName || "시군구" };
+    var b = j.sido && j.sido[deal.sido];
+    if (b && b[0] > 0) return { mult: b[0], n: b[1], label: deal.sido };
+    return null;
+  }
+
   function newbuildCost(u) {
     var s = String(u || "");
     for (var i = 0; i < NEWBUILD_WON_M2.length; i++) {
@@ -590,15 +623,16 @@
     return 45;   // 철근콘크리트조 상업·업무용
   }
   // 정액법: 연 감가율 = (1 - 잔존율) / 경제적 내용연수, 잔존율 하한 적용
-  function residualRatio(yb, u) {
+  function residualRatio(yb, u, year) {
     if (!yb) return RESIDUAL_FLOOR;
-    var age = Math.max(0, BASE_YEAR - Number(yb));
+    var age = Math.max(0, (year || BASE_YEAR) - Number(yb));
     var r = 1 - (1 - RESIDUAL_FLOOR) * age / lifeYears(u);
     return Math.max(RESIDUAL_FLOOR, Math.min(1, r));
   }
-  function bldgValueMan(ba, yb, u) {
+  // year: 사례는 거래한 해의 연식으로 건물값을 뺀다(지금 연식으로 빼면 옛 거래의 땅값이 부풀려진다)
+  function bldgValueMan(ba, yb, u, year) {
     if (!(ba > 0) || !(yb > 0)) return 0;
-    return newbuildCost(u) * ba * residualRatio(yb, u) / 10000;
+    return newbuildCost(u) * ba * residualRatio(yb, u, year) / 10000;
   }
 
   // 국토계획법상 용도지역(주거·상업·공업·녹지·관리 지역) — 리포트에서 도시지역·구역·지구보다 앞에 둔다
@@ -1616,7 +1650,224 @@
     if (vl) vl.href = href;
   }
 
+  // 용도지역·도로 등급별 토지단가 배율 (수도권 2022~2025년 실거래, 같은 동 안 비교 중위값)
+  // 용도지역: 제2종일반주거 = 1 / 도로: 이면도로(○○길) = 1, 용도지역 차이를 뺀 뒤의 값
+  var ZONE_MULT = [
+    [/전용주거/, 0.69], [/제1종일반주거/, 0.77], [/제2종일반주거/, 1.00], [/제3종일반주거/, 1.25], [/준주거/, 1.35],
+    [/준공업/, 1.38], [/근린상업|유통상업/, 1.88], [/일반상업/, 1.73], [/중심상업/, 1.73], [/일반공업|전용공업/, 1.04], [/녹지/, 0.54]
+  ];
+  function zoneMult(z) {
+    var nm = useZoneShort(z).split("·")[0] || String(z || "");
+    for (var i = 0; i < ZONE_MULT.length; i++) if (ZONE_MULT[i][0].test(nm)) return ZONE_MULT[i][1];
+    return 0;
+  }
+  function roadClass(road) {
+    var ws = String(road || "").replace(/\(.*/, "").split(/\s+/).filter(function (w) { return /(대로|로|길)$/.test(w); });
+    var w = ws[ws.length - 1];
+    if (!w) return "";
+    return /대로$/.test(w) ? "대로" : /로$/.test(w) ? "로" : "길";
+  }
+  var ROAD_MULT = { "대로": 1.33, "로": 1.25, "길": 1.00 };
+  function targetRoad() {
+    var t = S.targetDeal || {};
+    return t.road || DC.geoRoad[S.addr] || (roadClass(S.addr) ? S.addr : "");
+  }
+  // 대상지 ÷ 사례 배율. 한쪽이라도 값을 모르면 보정하지 않는다(1.0)
+  function siteAdjust(d) {
+    var t = S.targetDeal || {};
+    var zt = zoneMult(t.landUse || t.zone), zc = zoneMult(d.zone);
+    var rt = roadClass(targetRoad()), rc = roadClass(d.road);
+    return { zone: zt && zc ? zt / zc : 1, road: rt && rc ? ROAD_MULT[rt] / ROAD_MULT[rc] : 1, zoneName: d.zone, roadName: rc, known: !!(zt && zc) };
+  }
+
+  /* 대상지와 사례의 차이 점수 (작을수록 비슷함). 순위와 반영 비중에 같이 쓴다.
+     계수는 2025년 거래로 맞추고 2026년 거래로 확인한 값. 거리 항만 임의값(500m = 0.25) */
+  function farOf(d) { return d.k !== "토지" && d.ba > 0 && d.la > 0 ? Math.min(12, Math.max(0.1, d.ba / d.la)) : 0; }
+  function isPlant(u) { return /공장|창고/.test(String(u || "")); }
+  function streetOf(road) {
+    var w = String(road || "").replace(/\(.*/, "").split(/\s+/).filter(function (x) { return /(대로|로|길)$/.test(x); });
+    return w[w.length - 1] || "";
+  }
+  function compGap(d, dist) {
+    var t = S.targetDeal || {}, tLa = aggLa(), g = 0;
+    if (tLa > 0 && d.la > 0) g += Math.abs(Math.log(tLa / d.la));
+    var ft = farOf(t), fd = farOf(d);
+    g += 0.6 * (ft && fd ? Math.min(2, Math.abs(Math.log(ft / fd))) : (ft || fd ? 1 : 0));
+    var ref = DC.deals.length ? DC.deals[0].d : d.d;
+    var seoul = t.sido === "서울";
+    g += (seoul ? 0.3 : 0.1) * Math.max(0, (new Date(ref) - new Date(d.d)) / 31557600000);   // 최근 거래 우선
+    // 유사입지: 공시지가 수준이 비슷한 자리끼리 (대로변·이면·막다른 골목 차이가 필지 공시지가에 담겨 있음)
+    var gT = aggGongsi().ppp || 0;
+    if (seoul) g += gT > 0 && d.gong > 0 ? Math.abs(Math.log(gT / (d.gong * DC.PY / 10000))) : 0.3;
+    var zt = useZoneShort(t.landUse || t.zone).split("·")[0].replace(/지역$/, "");
+    if (zt !== (d.zone || "")) g += 0.4;
+    var rt = targetRoad();
+    if (roadClass(rt) !== roadClass(d.road)) g += 0.15;
+    if (isPlant(t.u) !== isPlant(d.u)) g += 0.5;
+    if (streetOf(rt) && streetOf(rt) === streetOf(d.road) && t.sg === d.sg) g -= 0.6;   // 같은 길
+    return g + (dist || 0) / 2000;
+  }
+  // 같은 동 안에서 본 대지 크기·용적·연식 차이 (수도권 2022~2025년 실거래 회귀)
+  function bodyLog(d, la) {
+    var f = farOf(d), v = -0.043 * Math.log(Math.max(la, 1) / 330);
+    if (!(f > 0 && d.yb > 0)) return v + 0.044;
+    var age = Number(String(d.d || BASE_YEAR).slice(0, 4)) - d.yb;
+    return v + 0.045 * Math.log(f / 2) + (age <= 5 ? -0.018 : age <= 15 ? -0.126 : 0);
+  }
+  // 거래 1건의 순수 토지단가(만원/평): 매매가에서 건물 잔존가치를 뺀 값
+  function landUnit(d) {
+    var b = 0;
+    if (d.k !== "토지" && d.ba > 0 && d.yb > 0 && d.p > 0 && d.la > 0) b = Math.min(d.p * 0.8, bldgValueMan(d.ba, d.yb, d.u, Number(d.d.slice(0, 4))));
+    return { ppp: d.la > 0 ? (d.p - b) / (d.la / DC.PY) : 0, bldg: b };
+  }
+  /* 구 전년 대비 등락률: 최근 12개월 거래 ÷ 그 전 12개월 거래.
+     그냥 비교하면 그해 어떤 동·용도가 많이 팔렸는지에 휘둘리므로, 동·용도지역·도로·규모 차이를 걷어낸 단가로 비교한다.
+     거래가 적은 구는 지가변동률 쪽으로 당긴다(건수 ÷ (건수 + 30)). */
+  var TREND = {};
+  function guTrend(sg, sido) {
+    var ref = DC.deals.length ? DC.deals[0].d : "";
+    var key = sg + "|" + ref + "|" + DC.deals.length;
+    if (TREND[key]) return TREND[key];
+    var byDong = {}, rows = [], t0 = new Date(ref);
+    DC.deals.forEach(function (d) {
+      if (d.sg !== sg || d.dup || !(d.la > 0) || /직거래/.test(d.dt || "")) return;
+      var u = landUnit(d);
+      if (!(u.ppp > 30)) return;
+      var q = Math.log(u.ppp * timeAdjustInfo(d.d, d.sido).factor) - Math.log(zoneMult(d.zone) || 1) -
+        Math.log(ROAD_MULT[roadClass(d.road)] || 1) - bodyLog(d, d.la);
+      var r = { dn: d.dn, q: q, y: (t0 - new Date(d.d)) / 31557600000 };
+      rows.push(r); (byDong[d.dn] = byDong[d.dn] || []).push(q);
+    });
+    Object.keys(byDong).forEach(function (k) { byDong[k] = DC.median(byDong[k]); });
+    var a = [], b = [];
+    rows.forEach(function (r) { if (r.y <= 1) a.push(r.q - byDong[r.dn] + 100); else if (r.y <= 2) b.push(r.q - byDong[r.dn] + 100); });
+    var out = { log: 0, na: a.length, nb: b.length, yoy: 0, ok: false };
+    if (a.length >= 8 && b.length >= 8) {
+      var n = 2 / (1 / a.length + 1 / b.length);
+      out.raw = DC.median(a) - DC.median(b);
+      out.log = Math.max(-0.4, Math.min(0.4, out.raw * n / (n + 30)));
+      out.ok = true;
+    }
+    var y1 = new Date(ref); y1.setFullYear(y1.getFullYear() - 1);
+    out.idx = ref ? timeAdjustInfo(y1.toISOString().slice(0, 10), sido).factor / timeAdjustInfo(ref, sido).factor : 1;
+    out.yoy = (out.idx * Math.exp(out.log) - 1) * 100;
+    return (TREND[key] = out);
+  }
+  /* 본건 과거 매매가: 같은 필지·같은 건물이 전에 팔린 가격을 지금 가격으로 환산해 사례 가격과 섞는다.
+     2021년까지는 2006년 이후 상업용 실거래로 만든 지수(같은 동 안 비교, 반기별, 2022년 상반기 = 1), 2022년부터는 지가변동률.
+     비중 = 1.03 ÷ (1 + 지난 햇수 ÷ 6). 2025·2026년 거래 시험에서 두 해 모두 오차가 줄어든 항목 */
+  var LONG_IDX = {"강남": [0.32, 0.34, 0.36, 0.35, 0.36, 0.35, 0.37, 0.38, 0.4, 0.4, 0.4, 0.39, 0.37, 0.37, 0.39, 0.4, 0.42, 0.42, 0.45, 0.47, 0.5, 0.53, 0.56, 0.59, 0.61, 0.64, 0.69, 0.76, 0.86, 0.95, 0.99, 0.99, 1.0], "서울": [0.42, 0.43, 0.45, 0.46, 0.48, 0.49, 0.5, 0.51, 0.51, 0.52, 0.51, 0.52, 0.51, 0.51, 0.51, 0.52, 0.53, 0.54, 0.57, 0.59, 0.62, 0.65, 0.68, 0.69, 0.72, 0.75, 0.79, 0.84, 0.9, 0.95, 1.0, 1.01, 1.0], "경인": [0.54, 0.56, 0.6, 0.63, 0.64, 0.63, 0.64, 0.64, 0.65, 0.66, 0.65, 0.64, 0.64, 0.65, 0.65, 0.65, 0.65, 0.67, 0.68, 0.71, 0.73, 0.75, 0.76, 0.77, 0.77, 0.78, 0.8, 0.84, 0.89, 0.95, 0.98, 1.0, 1.0]};
+  function longFactor(dateStr, sg, sido) {
+    if (dateStr >= "2022") return timeAdjustInfo(dateStr, sido).factor;
+    var a = LONG_IDX[/^(11680|11650|11710)/.test(sg) ? "강남" : sido === "서울" ? "서울" : "경인"];
+    var i = (Number(dateStr.slice(0, 4)) - 2006) * 2 + (Number(dateStr.slice(5, 7)) > 6 ? 1 : 0);
+    return timeAdjustInfo("2022-01-15", sido).factor / a[Math.max(0, Math.min(a.length - 1, i))];
+  }
+  function ownPast() {
+    var t = S.targetDeal || {}, tLa = aggLa();
+    if (!t.pn || t.k === "토지" || !(t.ba > 0) || !(tLa > 0) || aggActive()) return null;
+    var best = null;
+    [DC.deals, DC.history || []].forEach(function (arr) {
+      arr.forEach(function (d) {
+        if (d.pn !== t.pn || d.k === "토지" || !(d.la > 0) || Math.abs(d.la / tLa - 1) > 0.03) return;
+        if (d.ba > 0 && Math.abs(d.ba / t.ba - 1) > 0.05) return;
+        if (d.yb && t.yb && Math.abs(d.yb - t.yb) > 1) return;     // 다시 지은 건물은 제외
+        if (!best || d.d > best.d) best = d;
+      });
+    });
+    if (!best) return null;
+    var yrs = Math.max(0, (new Date(DC.deals[0].d) - new Date(best.d)) / 31557600000);
+    var now = best.p * longFactor(best.d, t.sg, t.sido);
+    var land = Math.max(now - bldgValueMan(t.ba, t.yb, t.u), now * 0.2) / (tLa / DC.PY);
+    return { deal: best, yrs: yrs, now: now, ppp: land, w: Math.min(1, 1.03 / (1 + yrs / 6)) };
+  }
+  /* 공시지가 방식: 같은 구에서 최근 3년 안에 팔린 비슷한 물건 15건의 '땅값 ÷ 그때 공시지가' 배수를
+     대상지 공시지가에 곱한다. 배수를 구 하나로 묶지 않고 물건마다 가까운 동·비슷한 공시지가 수준에서 뽑는다.
+     비중: 서울 60%, 서울 외 30% (서울 외 사례는 공시지가가 대부분 표준지로 추정한 값이라 낮게 둠) */
+  function gongsiSide(gPpp) {
+    var t = S.targetDeal || {}, tLa = aggLa();
+    if (!(gPpp > 0) || !(tLa > 0) || !DC.deals.length) return null;
+    var ref = new Date(DC.deals[0].d), ft = farOf(t), rt = targetRoad(), rc = roadClass(rt), st = streetOf(rt);
+    var zt = useZoneShort(t.landUse || t.zone).split("·")[0].replace(/지역$/, ""), list = [];
+    var h0 = bodyLog(t, tLa);
+    DC.deals.forEach(function (d) {
+      if (d.sg !== t.sg || !(d.gong > 0) || !(d.la > 0) || d.dup || /직거래/.test(d.dt || "") || isSameParcel(d)) return;
+      var y = (ref - new Date(d.d)) / 31557600000;
+      if (y > 3) return;
+      var u = landUnit(d), g = d.gong * DC.PY / 10000;
+      if (!(u.ppp > 30)) return;
+      var fd = farOf(d), same = st && st === streetOf(d.road);
+      var gap = Math.abs(Math.log(tLa / d.la)) + 0.3 * y + 0.5 * Math.abs(Math.log(gPpp / g)) +
+        0.4 * (ft && fd ? Math.min(2, Math.abs(Math.log(ft / fd))) : (ft || fd ? 1 : 0)) +
+        (zt !== (d.zone || "") ? 0.5 : 0) + (rc !== roadClass(d.road) ? 0.15 : 0) +
+        (isPlant(t.u) !== isPlant(d.u) ? 0.5 : 0) + (d.dn !== t.dn ? 0.5 : 0) - (same ? 0.6 : 0);
+      list.push({ gap: gap, adjPpp: u.ppp / g * Math.exp(h0 - bodyLog(d, d.la)) });
+    });
+    if (list.length < 4) return null;
+    list.sort(function (a, b) { return a.gap - b.gap; });
+    list = list.slice(0, 15);
+    list.forEach(function (x) { x.weight = Math.exp(-(x.gap - list[0].gap) / 0.6); });
+    var m = weightedMedian(list);
+    return { mult: m, n: list.length, ppp: gPpp * m, w: t.sido === "서울" ? 0.4 : 0.3 };
+  }
+  /* 지역 규칙식: 전체 → 구(시) → 동 규칙을 더해 이 땅의 '공시지가 배수'를 구하고,
+     규칙으로 설명 안 된 몫은 같은 동의 최근·유사입지 거래 15건으로 메운다. 서울은 동별, 서울 외는 시별 */
+  function areaRule(gPpp) {
+    var t = S.targetDeal || {}, tLa = aggLa(), R = RULES.data, rid = String(t.rid || "");
+    if (!R || !(gPpp > 0) || !(tLa > 0) || !rid) return null;
+    var seoul = rid.slice(0, 2) === "11", M = seoul ? R.seoul : R.other, reg = seoul ? rid.slice(0, 5) : rid.slice(0, 4);
+    if (!M) return null;
+    var base = M.base.dong[rid] || M.base.reg[reg] || M.base.all, coef = M.all.slice();
+    [M.reg[reg], M.dong[rid]].forEach(function (v) { if (v) for (var i = 0; i < coef.length; i++) coef[i] += v[i]; });
+    function calc(d, la, lg, zone, rc, year) {
+      var f = farOf(d) || 2, age = d.yb > 0 ? Math.max(0, year - d.yb) : 99;
+      var x = [1, lg - base, Math.log(la / 250), Math.log(Math.min(Math.max(f, 0.2), 12) / 2), age <= 5 ? 1 : 0,
+        age > 5 && age <= 15 ? 1 : 0, age >= 35 ? 1 : 0, rc === "대로" || rc === "로" ? 1 : 0, rc ? 0 : 1,
+        /일반상업|중심상업/.test(zone) ? 1 : 0, /제3종일반주거/.test(zone) ? 1 : 0,
+        /준주거|준공업|근린상업|유통상업/.test(zone) ? 1 : 0, isPlant(d.u) ? 1 : 0];
+      return x.reduce(function (s, v, i) { return s + v * coef[i]; }, 0);
+    }
+    var lg = Math.log(gPpp), rt = targetRoad(), rc = roadClass(rt), st = streetOf(rt);
+    var zone = useZoneShort(t.landUse || t.zone).split("·")[0], ref = new Date(DC.deals[0].d), list = [];
+    DC.deals.forEach(function (d) {
+      if (d.rid !== rid || d.k === "토지" || !(d.gong > 0) || !(d.la > 0) || !(d.ba > 0) || !(d.yb > 0) || d.dup || /직거래/.test(d.dt || "") || isSameParcel(d)) return;
+      var y = (ref - new Date(d.d)) / 31557600000, u = landUnit(d), g = Math.log(d.gong * DC.PY / 10000);
+      if (y > 5 || !(u.ppp > 30)) return;
+      var gap = 0.7 * Math.abs(Math.log(tLa / d.la)) + 0.25 * y + 0.9 * Math.abs(lg - g) + (rc !== roadClass(d.road) ? 0.3 : 0) -
+        (st && st === streetOf(d.road) ? 0.6 : 0);
+      list.push({ gap: gap, adjPpp: Math.log(u.ppp) - g - calc(d, d.la, g, d.zone, roadClass(d.road), Number(d.d.slice(0, 4))) });
+    });
+    var v = calc(t, tLa, lg, zone, rc, BASE_YEAR), n = 0;
+    if (list.length) {
+      list.sort(function (a, b) { return a.gap - b.gap; });
+      list = list.slice(0, 15); n = list.length;
+      var w = 0;
+      list.forEach(function (x) { x.weight = Math.exp(-(x.gap - list[0].gap) / 0.6); w += x.weight; });
+      v += 0.7 * weightedMedian(list) * w / (w + 2);
+    }
+    return { mult: Math.exp(v), ppp: gPpp * Math.exp(v), n: M.n[rid] || 0, name: seoul ? (t.dn || "동") : (t.sgName || "시"), w: seoul ? 0.4 : 0.3 };
+  }
+  function weightedMedian(list) {
+    var a = list.slice().sort(function (x, y) { return x.adjPpp - y.adjPpp; });
+    var tot = a.reduce(function (s, x) { return s + x.weight; }, 0), c = 0;
+    for (var i = 0; i < a.length; i++) { c += a[i].weight; if (c >= tot / 2) return a[i].adjPpp; }
+    return a.length ? a[a.length - 1].adjPpp : 0;
+  }
+  function pctText(f) { var v = Math.round((f - 1) * 1000) / 10 || 0; return (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; }
+
   function computeNearby() {
+    if (!DC.history && !S.histAsked) {   // 2006~2021년 거래(약 2MB)는 주소 조회 때 한 번만 받는다
+      S.histAsked = true;
+      DC.loadHistory().then(function () { if (S.targetDeal) renderPanel(); });
+    }
+    if (!targetRoad() && S.addr && S.roadAsked !== S.addr) {
+      S.roadAsked = S.addr;
+      DC.findRoad(S.addr, function (r) {
+        if (!r || S.roadAsked !== S.addr) return;
+        computeNearby();
+        renderPanel();
+      });
+    }
     var tLat = S.targetLat, tLng = S.targetLng;
     var tLa = aggLa();
     var list = [];    for (var i = 0; i < DC.deals.length; i++) {
@@ -1625,13 +1876,9 @@
       var ll = DC.dealLatLng(d);
       var dist = DC.haversine(tLat, tLng, ll.lat, ll.lng);
       if (dist <= 1200) {
-        var score = 100 - (dist / 12);
-        if (d.k === S.targetDeal.k) score += 20;
-        if (tLa > 0 && d.la > 0) {
-          var ratio = Math.min(d.la, tLa) / Math.max(d.la, tLa);
-          score += ratio * 25;
-        }
-        list.push({ deal: d, dist: dist, lat: ll.lat, lng: ll.lng, score: score, exact: !!ll.exact });
+        var gap = compGap(d, dist);
+        var score = 100 - gap * 20;
+        list.push({ deal: d, dist: dist, lat: ll.lat, lng: ll.lng, gap: gap, score: score, exact: !!ll.exact });
       }
     }
     list.sort(function (a, b) { return a.dist - b.dist; });
@@ -1664,7 +1911,7 @@
 
   // 가격검토 후보사례: 선택 반경·기간 안, 대상지 본인 제외
   function nearbyForDc(radiusM, years) {
-    return nearbyWithin(radiusM, years).filter(function (x) { return !isSameParcel(x.deal) && x.deal.lppp > 0; });
+    return nearbyWithin(radiusM, years).filter(function (x) { return !isSameParcel(x.deal) && !x.deal.dup && x.deal.lppp > 0; });
   }
 
   // 추천 사례에서 제외할 극단 이상치 기준 (중위 평당가의 1/5 미만 또는 5배 초과)
@@ -1716,6 +1963,7 @@
       if (!keep[k] || !S.selectedPicks[k]) delete S.selectedPicks[k];
     });
   }
+  var PICK_MAX = 10;
   function autoPick() {
     var list = nearbyForDc(S.dcRadiusM, S.dcYears).slice().sort(function (a, b) { return b.score - a.score; });
     var st = pickOutlierStat(list);
@@ -1724,7 +1972,7 @@
     S.selectedPicks = {};
     var chosen = [];
     src.forEach(function (x) {
-      if (chosen.length >= 5) return;
+      if (chosen.length >= PICK_MAX) return;
       var d = x.deal;
       var pk = d.pn || d.addr;
       // 같은 필지의 다른 계약은 1건만 (표본 부풀리기 방지)
@@ -1793,8 +2041,8 @@
     if (!item) return;
     var was = !!S.selectedPicks[key];
     var cnt = selectedPickCount();
-    if (!was && cnt >= 7) {
-      showMapToast("비교사례는 최대 <b>7건</b>까지 선택할 수 있습니다");
+    if (!was && cnt >= PICK_MAX) {
+      showMapToast("비교사례는 최대 <b>10건</b>까지 선택할 수 있습니다");
       return;
     }
     S.picksTouched = true;
@@ -1807,8 +2055,8 @@
     renderMap();
     flashPickRow(key);
     var label = (num > 0 ? num + ". " : "") + DC.esc(item.deal.shortAddr);
-    if (was) showMapToast("선택 해제 · " + label + " <b>" + after + "/7</b>");
-    else showMapToast("<b>✓ 선택</b> · " + label + " <b>" + after + "/7</b>");
+    if (was) showMapToast("선택 해제 · " + label + " <b>" + after + "/10</b>");
+    else showMapToast("<b>✓ 선택</b> · " + label + " <b>" + after + "/10</b>");
   }
 
   function computeValuation() {
@@ -1817,31 +2065,30 @@
     var picks = pool.filter(function (x) { return S.selectedPicks[dealKey(x.deal)] && x.deal.lppp > 0; });
     if (!picks.length) return null;
     var tLa = aggLa();          // 다필지면 합산 대지면적
+    var trend = guTrend(S.targetDeal.sg, S.targetDeal.sido);
+    var gap0 = Math.min.apply(null, picks.map(function (x) { return x.gap; }));
     var adjusted = picks.map(function (x) {
       var d = x.deal;
       var ta = timeAdjustInfo(d.d, d.sido);
       var timeAdj = ta.factor;
-      var sizeAdj = 1.0;
-      if (tLa > 0 && d.la > 0) {
-        var r = tLa / d.la;
-        if (r > 1.5) sizeAdj = 0.96;
-        else if (r < 0.67) sizeAdj = 1.04;
-      }
+      // 대지 크기·용적·연식 차이
+      var sizeAdj = tLa > 0 && d.la > 0 ? Math.exp(bodyLog(S.targetDeal, tLa) - bodyLog(d, d.la)) : 1;
       // 복합부동산: 총매매가에서 건물 잔존가치를 정액법 감가로 분리 → 순수 토지단가
       var bldgVal = 0, bldgShare = 0, landBasisPpp = d.lppp;
       if (d.k !== "토지" && d.ba > 0 && d.yb > 0 && d.p > 0 && d.la > 0) {
-        bldgVal = bldgValueMan(d.ba, d.yb, d.u);
+        bldgVal = bldgValueMan(d.ba, d.yb, d.u, Number(d.d.slice(0, 4)));
         if (bldgVal > d.p * 0.8) bldgVal = d.p * 0.8;   // 건물분 상한 80%
         var landVal = Math.max(d.p * 0.2, d.p - bldgVal);
         bldgShare = (1 - landVal / d.p) * 100;
         landBasisPpp = landVal / (d.la / DC.PY);
       }
-      var distW = 1 / Math.max(40, x.dist + 40);
-      var adjPpp = landBasisPpp * timeAdj * sizeAdj;
+      var w = Math.exp(-(x.gap - gap0) / 0.6);   // 비슷할수록 비중이 큼
+      var site = siteAdjust(d);
+      var adjPpp = landBasisPpp * timeAdj * sizeAdj * site.zone * site.road;
       return {
         item: x, rawPpp: landBasisPpp, grossPpp: d.lppp, adjPpp: adjPpp, timeAdj: timeAdj,
         timePct: ta.pct, timeLabel: ta.label, timeFallback: ta.fallback,
-        sizeAdj: sizeAdj, weight: distW, bldgVal: bldgVal, bldgShare: bldgShare,
+        sizeAdj: sizeAdj, site: site, weight: w, bldgVal: bldgVal, bldgShare: bldgShare,
         outlier: isOutlierPick(d, st), share: 0
       };
     });
@@ -1849,15 +2096,29 @@
     var used = adjusted.filter(function (a) { return !a.outlier; });
     var excludedCount = adjusted.length - used.length;
     if (!used.length) { used = adjusted; excludedCount = 0; adjusted.forEach(function (a) { a.outlier = false; }); }
-    var sumW = used.reduce(function (s, a) { return s + a.weight; }, 0) || 1;
-    used.forEach(function (a) { a.share = (a.weight / sumW) * 100; });
-    var rawEstLandPpp = used.reduce(function (s, a) { return s + a.adjPpp * (a.weight / sumW); }, 0);
+    var wSum = used.reduce(function (s, a) { return s + a.weight; }, 0);
+    used.forEach(function (a) { a.share = a.weight / wSum * 100; });
+    // 튀는 사례 한 건에 끌려가지 않도록 평균 대신, 비슷한 사례에 비중을 더 준 중위값을 쓴다
+    var compLandPpp = weightedMedian(used);
     var gongsiPpp = aggGongsi().ppp || 0;   // 다필지면 면적가중 평균 공시지가
+    var gside = gongsiSide(gongsiPpp);
+    var rule = areaRule(gongsiPpp);
+    // 비중: 서울 규칙 40·배수 40·사례 20, 서울 외 규칙 30·배수 30·사례 40 (2024~2026년 거래 시험)
+    var wComp = S.targetDeal.sido === "서울" ? 0.2 : 0.4;
+    var mixed = [[wComp, compLandPpp]].concat(rule ? [[rule.w, rule.ppp]] : [], gside ? [[gside.w, gside.ppp]] : []);
+    var wAll = mixed.reduce(function (s, v) { return s + v[0]; }, 0);
+    var blendPpp = Math.exp(mixed.reduce(function (s, v) { return s + v[0] * Math.log(v[1]); }, 0) / wAll);
+    var ownFound = ownPast();
+    var own = S.ownOff === S.addr ? null : ownFound;   // 매입 뒤 리모델링한 건물은 사용자가 끌 수 있다
+    var rawEstLandPpp = own ? blendPpp * Math.exp(own.w * Math.max(-1.2, Math.min(1.2, Math.log(own.ppp / blendPpp)))) : blendPpp;
     var gongsiMultApplied = 0;
+    var regJ = regionJiga(S.targetDeal);
     var estLandPpp = rawEstLandPpp;
     if (gongsiPpp > 0) {
       var minMult = (S.targetDeal.sido === "서울") ? (gongsiPpp >= 5000 ? 2.2 : 1.9) : 1.5;
-      if (rawEstLandPpp < gongsiPpp * minMult) {
+      // 하한이 그 구의 실제 거래 배수보다 높아지지 않게 제한 (예: 구 배수 1.31배 → 하한도 1.31배)
+      if (regJ && regJ.mult < minMult) minMult = regJ.mult;
+      if (!gside && rawEstLandPpp < gongsiPpp * minMult) {   // 공시지가 방식을 이미 섞었으면 하한은 쓰지 않는다(시험에서 오차가 커짐)
         gongsiMultApplied = minMult;
         estLandPpp = gongsiPpp * minMult;
       }
@@ -1873,6 +2134,11 @@
     var bLife = lifeYears(S.targetDeal.u);
     var estBldgTotal = (hasArea && hasBldgInfo) ? bldgValueMan(S.targetDeal.ba, S.targetDeal.yb, S.targetDeal.u) : 0;
     var totalEst = estLandTotal + estBldgTotal;
+    // 교차검증: 개별공시지가 × 구별 실거래 배수 (용도지역·도로조건 차이가 공시지가에 담겨 있음)
+    var crossPpp = (!gside && gongsiPpp > 0 && regJ) ? gongsiPpp * regJ.mult : 0;
+    var crossTotal = (crossPpp > 0 && hasArea) ? crossPpp * targetLandPy + estBldgTotal : 0;
+    var crossGapPct = gside ? (compLandPpp - gside.ppp) / gside.ppp * 100 : crossPpp > 0 ? (rawEstLandPpp - crossPpp) / crossPpp * 100 : null;
+    var noFloorTotal = hasArea ? rawEstLandPpp * targetLandPy + estBldgTotal : 0;
     var avgRawTotal = picks.reduce(function (s, x) { return s + x.deal.p; }, 0) / picks.length;
     var medRawPpp = DC.median(adjusted.map(function (a) { return a.rawPpp; }));
     var minAdj = Math.min.apply(null, adjusted.map(function (a) { return a.adjPpp; }));
@@ -1881,6 +2147,7 @@
     var recentP = S.targetDeal.p || 0;
     var recentGapPct = (recentP > 0 && totalEst > 0) ? (totalEst - recentP) / recentP * 100 : null;
     return {
+      trend: trend, own: own, ownFound: ownFound, gside: gside, rule: rule, wAll: wAll, wComp: wComp, blendPpp: blendPpp, compLandPpp: compLandPpp,
       picks: adjusted,
       usedCount: used.length,
       excludedCount: excludedCount,
@@ -1894,6 +2161,8 @@
       rawEstLandPpp: rawEstLandPpp,
       gongsiPpp: gongsiPpp,
       gongsiMultApplied: gongsiMultApplied,
+      floorUpPct: gongsiMultApplied > 0 ? (estLandPpp / rawEstLandPpp - 1) * 100 : 0,
+      regJ: regJ, crossPpp: crossPpp, crossTotal: crossTotal, crossGapPct: crossGapPct, noFloorTotal: noFloorTotal,
       estLandPpp: estLandPpp,
       estLandTotal: estLandTotal,
       estBldgTotal: estBldgTotal,
@@ -1910,7 +2179,16 @@
 
   // 공시지가 최소 배수 하한이 적용된 경우의 표기 (계산식·수치는 그대로 두고 메모만 표시)
   function gongsiMultLabel(v) {
-    return (v && v.gongsiMultApplied > 0) ? ("공시지가 ×" + v.gongsiMultApplied.toFixed(1) + " 하한 적용") : "";
+    return (v && v.gongsiMultApplied > 0) ? ("공시지가 ×" + v.gongsiMultApplied.toFixed(2).replace(/0$/, "") + " 하한 적용 · 사례보다 +" + Math.round(v.floorUpPct) + "%") : "";
+  }
+  // 사례 중위값과 '공시지가 × 구 배수'가 30% 이상 벌어지면 경고
+  function crossWarnHtml(v, cls) {
+    if (!v || v.crossGapPct == null || Math.abs(v.crossGapPct) < 30) return "";
+    return '<div class="' + cls + '">사례 중위값이 공시지가 기준값보다 <b>' + (v.crossGapPct >= 0 ? "+" : "") + Math.round(v.crossGapPct) +
+      '%</b> 차이 납니다. 용도지역이나 도로 조건이 다른 사례가 섞였을 수 있으니 사례를 다시 확인하세요.</div>';
+  }
+  function crossRowText(v) {
+    return "공시지가 " + DC.fmtPppShort(v.gongsiPpp) + " × " + DC.esc(v.regJ.label) + " 실거래 배수 " + v.regJ.mult.toFixed(2) + " (표본 " + v.regJ.n + "건)";
   }
   function gongsiMultBadge(v, dark) {
     var t = gongsiMultLabel(v);
@@ -2058,7 +2336,7 @@
       // 비교사례 후보 핀: 선택/미선택을 스타일로 구분, 핀 탭으로 선택↔해제(필지 추가 모드에서는 숨김)
       var pinsDc = S.parcelPickMode ? [] : dcPinList();
       var cntPick = selectedPickCount();
-      DC.$("#ad-map-hint").textContent = "핀을 눌러 선택·해제 · 사례 " + cntPick + "/7개 선택 · 반경 " + S.dcRadiusM + "m";
+      DC.$("#ad-map-hint").textContent = "핀을 눌러 선택·해제 · 사례 " + cntPick + "/10개 선택 · 반경 " + S.dcRadiusM + "m";
       pinsDc.forEach(function (p) {
         addDcPickPin(p.x, p.num, !!S.selectedPicks[dealKey(p.x.deal)]);
       });
@@ -2384,7 +2662,7 @@
             '<div><div class="fs-label" style="color:var(--muted); font-weight:700">인근 유사 사례 비교</div><h3>주변 사례 가격검토</h3></div>' +
             '<button type="button" class="dc-btn dc-btn-navy fs-label" id="ov-go-dc" style="padding:6px 12px">가격검토 →</button>' +
           '</div>' +
-          '<p class="fs-body" style="color:var(--muted)">주변 유사 거래 3~7건을 선택해 토지 보정 적정가(비준가격)를 산출합니다.</p>' +
+          '<p class="fs-body" style="color:var(--muted)">주변 유사 거래 3~10건을 선택해 토지 보정 적정가(비준가격)를 산출합니다.</p>' +
         '</div>';
       DC.$("#ov-detail-btn").onclick = function () { DC.openDetailModal(d); };
       var emptyToggle = DC.$("#ov-empty-toggle");
@@ -2539,20 +2817,20 @@
           parcelBoxHtml() +
           '<div class="ad-sec">' +
             '<h2 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
-            '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~7건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다. <b style="color:var(--brand-blue)">지도에서 사례 핀을 눌러도 바로 선택·해제</b>됩니다. (선택된 핀은 진한 초록, 미선택은 연회색)</p>' +
+            '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~10건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다. <b style="color:var(--brand-blue)">지도에서 사례 핀을 눌러도 바로 선택·해제</b>됩니다. (선택된 핀은 진한 초록, 미선택은 연회색)</p>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:12px">' +
               '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' +
               '<select id="dc-yr-sel" class="tx-sel"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' +
               '<button type="button" class="dc-btn dc-btn-navy" id="dc-requery" style="height:34px;padding:0 12px">조회</button>' +
             '</div>' +
             '<div class="fs-label" style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; flex-wrap:wrap">' +
-              '<span>후보 <b class="num">' + poolDc.length + '건</b>' + (poolDc.length > listDc.length ? ' 중 <b class="num">' + listDc.length + '건 표시</b>' : '') + ' · <strong class="num" id="dc-pick-count" style="color:var(--brand-blue)">' + pickedCnt + '/7건 선택</strong></span>' +
+              '<span>후보 <b class="num">' + poolDc.length + '건</b>' + (poolDc.length > listDc.length ? ' 중 <b class="num">' + listDc.length + '건 표시</b>' : '') + ' · <strong class="num" id="dc-pick-count" style="color:var(--brand-blue)">' + pickedCnt + '/10건 선택</strong></span>' +
               '<button type="button" class="dc-btn fs-label' + (pickedCnt > 0 ? '' : ' dc-btn-navy') + '" id="dc-auto-pick" style="padding:4px 9px" title="' + (pickedCnt > 0 ? '누르면 선택한 사례가 모두 취소됩니다' : '추천 사례로 다시 채웁니다') + '">' + (pickedCnt > 0 ? '선택 전체 취소' : '추천 사례 선택') + '</button>' +
             '</div>' +
             (pickedCnt === 0
               ? '<div class="dc-empty-note" id="dc-empty-note">사례를 1건 이상 선택하세요 — 목록의 체크박스나 지도 핀을 누르면 선택·해제됩니다.</div>'
               : (pickedCnt < 3 ? '<div class="ad-sub-warn">선택이 3건 미만이면 표본이 적어 산출 신뢰도가 낮습니다.</div>' : '')) +
-            (outlierCnt > 0 ? '<div class="ad-sub-warn">중위 평당가의 1/5 미만·5배 초과 사례 ' + outlierCnt + '건은 추천에서 제외했습니다(최대 7건).</div>' : '') +
+            (outlierCnt > 0 ? '<div class="ad-sub-warn">중위 평당가의 1/5 미만·5배 초과 사례 ' + outlierCnt + '건은 추천에서 제외했습니다(최대 10건).</div>' : '') +
             (d.p ? '<div class="fs-label" style="margin-top:10px; padding:9px 11px; background:#f4f8f4; border:1px solid var(--line); border-radius:9px; color:var(--fc-label)">' +
               '<b style="color:var(--brand-navy)">본건 최근 거래</b> · ' + d.d + ' ' + DC.fmtEokFull(d.p) + ' (' + DC.fmtPpp(d.lppp) + ') ' +
               (targetHist.length > 1 ? '· 동일 필지 이력 ' + targetHist.length + '건(상세)' : '') +
@@ -2612,9 +2890,9 @@
         DC.$$(".dc-pick-item").forEach(function (el) {
           el.querySelector("input").onchange = function (e) {
             var k = el.getAttribute("data-k");
-            if (e.target.checked && selectedPickCount() >= 7) {
+            if (e.target.checked && selectedPickCount() >= PICK_MAX) {
               e.target.checked = false;
-              alert("비교사례는 최대 7건까지 선택할 수 있습니다.");
+              alert("비교사례는 최대 10건까지 선택할 수 있습니다.");
               return;
             }
             S.picksTouched = true;
@@ -2664,8 +2942,9 @@
             ? '<div class="ad-warn">본건 최근 거래(' + d.d + ' ' + DC.fmtEokFull(val.recentP) + ') 대비 <b>' + (val.recentGapPct >= 0 ? '+' : '') + val.recentGapPct.toFixed(1) + '%</b> 차이 — 큰 차이입니다. 사례와 보정 기준을 재검토하세요.</div>'
             : '') +
           (val.excludedCount > 0
-            ? '<div class="ad-sub-warn">극단 이상치(중위의 1/5 미만·5배 초과) ' + val.excludedCount + '건은 가중 평균에서 제외했습니다(중위 ' + DC.fmtPppShort(val.outlierMed) + ').</div>'
+            ? '<div class="ad-sub-warn">극단 이상치(중위의 1/5 미만·5배 초과) ' + val.excludedCount + '건은 산정에서 제외했습니다(중위 ' + DC.fmtPppShort(val.outlierMed) + ').</div>'
             : '') +
+          crossWarnHtml(val, "dc-cross-warn") +
           '<div class="dc-hero-card">' +
             '<div style="display:flex;justify-content:space-between;align-items:center">' +
               '<span class="fs-label" style="color:#cce3d6; font-weight:600">' + DC.esc(d.shortAddr) + ' · 사례로 보정한 적정가(비준가격)</span>' +
@@ -2686,18 +2965,30 @@
               '<div class="dc-dist-dot" style="left:' + posEst + '%;background:#112b23;width:15px;height:15px" title="대상지"></div>' +
             '</div>' +
             '<p style="color:var(--fc-label)" class="num fs-label">대상지 보정 평당가 <b>' + DC.fmtPpp(val.estLandPpp) + '</b> · 선택 사례 범위 ' + DC.fmtPppShort(val.minAdj) + '~' + DC.fmtPppShort(val.maxAdj) + ' (중위 ' + DC.fmtPppShort(val.medAdj) + ')</p>' +
-            (val.gongsiMultApplied > 0 ? '<p style="margin-top:6px">' + gongsiMultBadge(val) + ' <span class="fs-caption" style="color:var(--muted); margin-left:4px">사례 단순평균 ' + DC.fmtPppShort(val.rawEstLandPpp) + '보다 낮아 공시지가 배수를 하한으로 적용</span></p>' : '') +
+            (val.gongsiMultApplied > 0 ? '<p style="margin-top:6px">' + gongsiMultBadge(val) + ' <span class="fs-caption" style="color:var(--muted); margin-left:4px">사례 중위값 ' + DC.fmtPppShort(val.rawEstLandPpp) + '이 하한보다 낮아 공시지가 배수를 적용</span></p>' : '') +
           '</div>' +
           '<div class="ad-sec">' +
             '<h3 class="fs-h3" style="font-weight:800; color:var(--brand-navy); margin-bottom:8px">가격 산출 과정</h3>' +
             '<div class="dc-step-row"><span>① 사용자 선택 사례</span><span class="num">' + val.picks.length + '건 (반영 ' + val.usedCount + '건)</span></div>' +
             '<div class="dc-step-row"><span>② 거래가격 단순 평균</span><span class="num">' + DC.fmtEokFull(val.avgRawTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>③ 보정 전 순수토지단가 중위</span><span class="num">' + DC.fmtPpp(val.medRawPpp) + '</span></div>' +
-            '<div class="dc-step-row"><span>④ 시점수정(계약 시점→현재 보정)·규모보정 후 평당가</span><span class="num">' + DC.fmtPpp(val.rawEstLandPpp) + '</span></div>' +
-            (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ ' + gongsiMultLabel(val) + ' (사례 단순평균 ' + DC.fmtPppShort(val.rawEstLandPpp) + ' → 공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × ' + val.gongsiMultApplied.toFixed(1) + ')</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
+            (val.trend.ok ? '<div class="dc-step-row"><span>' + DC.esc(d.sgName || '') + ' 전년 대비 (참고) <span class="fs-caption" style="color:var(--muted)">최근 1년 ' + val.trend.na + '건 ÷ 이전 1년 ' + val.trend.nb + '건, 동·용도 차이 제거</span></span><span class="num" style="white-space:nowrap">' + (val.trend.yoy >= 0 ? '+' : '') + val.trend.yoy.toFixed(1) + '%</span></div>' : '') +
+            '<div class="dc-step-row"><span>④ 사례별 보정 후 평당가 (비슷한 사례에 비중)</span><span class="num">' + DC.fmtPpp(val.compLandPpp) + '</span></div>' +
+            (val.rule ? '<div class="dc-step-row"><span>④-1 ' + DC.esc(val.rule.name) + ' 규칙 <span class="fs-caption" style="color:var(--muted)">공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × 배수 ' + val.rule.mult.toFixed(2) + ' · 이 동 거래 ' + val.rule.n + '건 · 비중 ' + Math.round(val.rule.w / val.wAll * 100) + '%</span></span><span class="num" style="white-space:nowrap">' + DC.fmtPpp(val.rule.ppp) + '</span></div>' : '') +
+            (val.gside ? '<div class="dc-step-row"><span>④-2 비슷한 물건 배수 <span class="fs-caption" style="color:var(--muted)">공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × 비슷한 ' + val.gside.n + '건 배수 ' + val.gside.mult.toFixed(2) + ' · 비중 ' + Math.round(val.gside.w / val.wAll * 100) + '%</span></span><span class="num" style="white-space:nowrap">' + DC.fmtPpp(val.gside.ppp) + '</span></div>' : '') +
+            (val.gside || val.rule ? '<div class="dc-step-row"><span>세 방식을 섞은 평당가 <span class="fs-caption" style="color:var(--muted)">④ 사례 비중 ' + Math.round(val.wComp / val.wAll * 100) + '%</span></span><span class="num" style="white-space:nowrap">' + DC.fmtPpp(val.blendPpp) + '</span></div>' : '') +
+            (val.own ? '<div class="dc-step-row"><span>' + (val.gside ? '④-3' : '④-1') + ' 본건 과거 매매 반영 <span class="fs-caption" style="color:var(--muted)">' + val.own.deal.d.slice(0, 7).replace("-", ".") + ' ' + DC.fmtEokFull(val.own.deal.p) + ' → 지금 가격 ' + DC.fmtEokFull(val.own.now) + ' · 비중 ' + Math.round(val.own.w * 100) + '%</span></span><span class="num" style="white-space:nowrap">' + DC.fmtPpp(val.rawEstLandPpp) + '</span></div>' : '') +
+            (val.ownFound ? '<div class="fs-label" style="padding:8px 0;border-bottom:1px solid #eef3ef;color:var(--muted)">' +
+              (Math.abs(Math.log(val.ownFound.ppp / val.blendPpp)) > 0.25 ? '과거 매매가를 지금 가격으로 바꾼 값이 주변 시세와 ' + Math.round(Math.abs(val.ownFound.ppp / val.blendPpp - 1) * 100) + '% 차이 납니다. 매입 뒤 리모델링·대수선했다면 빼고 보세요. ' : '') +
+              '<button type="button" class="dc-btn fs-label" id="dc-own-toggle" style="margin-top:6px">' + (val.own ? '본건 과거 매매 빼고 계산' : '본건 과거 매매(' + val.ownFound.deal.d.slice(0, 7).replace("-", ".") + ' ' + DC.fmtEokFull(val.ownFound.deal.p) + ') 넣고 계산') + '</button></div>' : '') +
+            (val.gongsiMultApplied > 0 ? '<div class="dc-step-row"><span>⑤ ' + gongsiMultLabel(val) + ' (사례 중위값 ' + DC.fmtPppShort(val.rawEstLandPpp) + ' → 공시지가 ' + DC.fmtPppShort(val.gongsiPpp) + ' × ' + val.gongsiMultApplied.toFixed(2) + ')</span><span class="num" style="color:var(--brand-blue)">' + DC.fmtPpp(val.estLandPpp) + '</span></div>' : '') +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑥' : '⑤') + ' 대상 토지가치</span><span class="num">' + DC.fmtEokFull(val.estLandTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑦' : '⑥') + ' 현재 대상 건물 잔존가치</span><span class="num">' + DC.fmtEokFull(val.estBldgTotal) + '</span></div>' +
             '<div class="dc-step-row"><span>' + (val.gongsiMultApplied > 0 ? '⑧' : '⑦') + ' 비준가격(사례로 보정한 적정가)</span><span class="num">' + DC.fmtEokFull(val.totalEst) + '</span></div>' +
+            (val.crossTotal > 0 || (val.gongsiMultApplied > 0 && val.hasArea) ? '<div class="dc-ref-box">' : '') +
+            (val.gongsiMultApplied > 0 && val.hasArea ? '<div class="dc-ref-row"><span>참고 · 하한 적용 전 가격</span><span class="num">' + DC.fmtEokFull(val.noFloorTotal) + '</span></div>' : '') +
+            (val.crossTotal > 0 ? '<div class="dc-ref-row"><span>교차검증 · ' + crossRowText(val) + '</span><span class="num">' + DC.fmtEokFull(val.crossTotal) + '</span></div>' : '') +
+            (val.crossTotal > 0 || (val.gongsiMultApplied > 0 && val.hasArea) ? '</div>' : '') +
           '</div>' +
           '<div class="ad-sec">' +
             '<h3 class="fs-h3" style="font-weight:800; color:var(--brand-navy); margin-bottom:10px">사례에 따른 토지 보정가격</h3>' +
@@ -2706,15 +2997,25 @@
               return '<div style="padding:10px 0;border-bottom:1px solid #eef3ef">' +
                 '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
                   '<strong class="fs-body" style="color:var(--brand-navy)">' + (i + 1) + '. ' + DC.esc(pd.shortAddr) + '</strong>' +
-                  '<span class="dc-chip num"' + (p.outlier ? ' style="background:#fdf1e3;color:#8c5412"' : '') + '>' + (p.outlier ? '가중 제외' : '가중치 ' + p.share.toFixed(1) + '%') + '</span>' +
+                  '<span class="dc-chip num"' + (p.outlier ? ' style="background:#fdf1e3;color:#8c5412"' : '') + '>' + (p.outlier ? '산정 제외' : '비중 ' + p.share.toFixed(0) + '%') + '</span>' +
                 '</div>' +
                 '<div style="color:var(--fc-label); margin-top:3px" class="num fs-label">' +
-                  '<span style="white-space:nowrap">거래 ' + DC.fmtEokFull(pd.p) + (p.bldgShare > 0 ? ' · 건물분 ' + p.bldgShare.toFixed(0) + '%' : '') + '</span> · 거리 ' + Math.round(p.item.dist) + 'm</div>' +
-                '<div style="color:var(--muted); margin-top:2px" class="num fs-label">시점수정 ' + (p.timePct >= 0 ? '+' : '') + p.timePct.toFixed(1) + '% <span class="fs-caption" >(' + DC.esc(p.timeLabel) + ')</span> · 규모보정 ' + ((p.sizeAdj - 1) * 100 >= 0 ? '+' : '') + ((p.sizeAdj - 1) * 100).toFixed(1) + '% → <strong style="color:var(--brand-blue);white-space:nowrap">보정 후 ' + DC.fmtPpp(p.adjPpp) + '</strong></div>' +
+                  '<span style="white-space:nowrap">거래 ' + DC.fmtEokFull(pd.p) + (p.bldgShare > 0 ? ' · 건물분 ' + p.bldgShare.toFixed(0) + '%' : '') + '</span> · 거리 ' + Math.round(p.item.dist) + 'm · ' + (p.site.zoneName ? DC.esc(p.site.zoneName) : '용도지역 미확인') + ' · ' + (p.site.roadName ? ({ "대로": "대로변", "로": "로변", "길": "이면" })[p.site.roadName] : '도로 미확인') + (pd.gong > 0 ? ' · 공시지가 ' + DC.fmtPppShort(pd.gong * DC.PY / 10000) + (pd.gsrc ? '(추정)' : '') : '') + '</div>' +
+                '<div class="num fs-label" style="display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:5px;color:var(--muted)">' +
+                  '<span>보정 전 토지단가</span><span style="text-align:right">' + DC.fmtPpp(p.rawPpp) + '</span>' +
+                  [['지가변동률 ' + pd.d.slice(0, 7).replace("-", ".") + '→' + (val.timeLatest ? val.timeLatest.slice(0, 4) + "." + val.timeLatest.slice(4) : '현재'), p.timeAdj],
+                   ['대지·용적·연식 차이', p.sizeAdj], ['용도지역 차이', p.site.zone], ['도로 차이', p.site.road]
+                  ].filter(function (r) { return Math.abs(r[1] - 1) >= 0.0005; }).map(function (r) {
+                    return '<span>' + r[0] + '</span><span style="text-align:right">' + pctText(r[1]) + '</span>';
+                  }).join("") +
+                  '<strong style="color:var(--brand-blue)">보정 후</strong><strong style="color:var(--brand-blue);text-align:right">' + DC.fmtPpp(p.adjPpp) + '</strong>' +
+                '</div>' +
               '</div>';
             }).join("") +
           '</div>';
 
+        var ownBtn = DC.$("#dc-own-toggle");
+        if (ownBtn) ownBtn.onclick = function () { S.ownOff = S.ownOff === S.addr ? "" : S.addr; renderPanel(); };
         DC.$("#dc-repick").onclick = function () { S.dcCalculated = false; renderPanel(); renderMap(); };
         DC.$("#dc-res-detail").onclick = function () { DC.openDetailModal(d); };
         DC.$("#dc-go-rep").onclick = function () { switchTab("report"); };
@@ -2743,7 +3044,7 @@
                 '<div style="font-weight:800; margin-top:2px" class="num fs-h1">' + (valR.hasArea ? DC.fmtEokFull(valR.totalEst) : DC.fmtPpp(valR.estLandPpp)) + '</div>' +
                 '<div style="color:#cce3d6; margin-top:2px" class="num fs-label">' + (valR.hasArea
                   ? (valR.gongsiMultApplied > 0
-                    ? gongsiMultBadge(valR, true) + ' <span style="margin-left:4px">공시지가 ' + DC.fmtPpp(valR.gongsiPpp) + ' · 사례 단순평균 ' + DC.fmtPppShort(valR.rawEstLandPpp) + '</span>'
+                    ? gongsiMultBadge(valR, true) + ' <span style="margin-left:4px">공시지가 ' + DC.fmtPpp(valR.gongsiPpp) + ' · 사례 중위값 ' + DC.fmtPppShort(valR.rawEstLandPpp) + '</span>'
                     : '반영 사례 범위 ' + DC.fmtEokFull(valR.minAdj * (aggLa() / DC.PY)) + ' ~ ' + DC.fmtEokFull(valR.maxAdj * (aggLa() / DC.PY)))
                   : '보정 단가 범위 ' + DC.fmtPppShort(valR.minAdj) + ' ~ ' + DC.fmtPppShort(valR.maxAdj) + ' (대지면적 미확인)') + '</div>' +
               '</div>' +
@@ -2761,7 +3062,7 @@
               '<div class="kpi"><span class="kpi-label">단가 범위</span><strong class="num fs-body" >' + DC.fmtPppShort(valR.minAdj) + '~' + DC.fmtPppShort(valR.maxAdj) + '</strong></div>' +
               '<div class="kpi"><span class="kpi-label">주변 ' + repR + 'm 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med500R) + '</strong></div>' +
             '</div>' :
-            '<div class="rep-callout rep-avoid-break">가격검토 탭에서 주변 유사 사례를 3~7건 선택해 주시면 정밀 비준가격이 산출됩니다.</div>') +
+            '<div class="rep-callout rep-avoid-break">가격검토 탭에서 주변 유사 사례를 3~10건 선택해 주시면 정밀 비준가격이 산출됩니다.</div>') +
 
           (d.p > 0 ?
             '<div class="rep-callout rep-avoid-break">' +
@@ -2832,20 +3133,23 @@
               '<div class="rep-sec-title"><span>가격 산정 근거 (산식)</span></div>' +
               '<table class="rep-tbl rep-calc-tbl rep-avoid-break">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
-                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 거리 가중 · 시점수정·규모보정 평균</td></tr>' +
-                (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>' + gongsiMultLabel(valR) + ' — 공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') 기준, 사례 단순평균(' + DC.fmtPppShort(valR.rawEstLandPpp) + ')보다 낮아 하한으로 보정</td></tr>' : '') +
+                '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>순수토지단가 · 시점·구 등락률·규모·용도지역·도로 보정 후 비중 중위값</td></tr>' +
+                (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>' + gongsiMultLabel(valR) + ' — 공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') 기준, 사례 중위값(' + DC.fmtPppShort(valR.rawEstLandPpp) + ')이 하한보다 낮아 상향 보정</td></tr>' : '') +
                 '<tr><td>× 대상 대지면적' + (aggActive() ? ' (필지 합산)' : '') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggLa()) + '</td><td>' + (aggActive() ? '체크한 ' + checkedParcelRows().length + '필지 공부상 대지면적 합' : '공부상 대지면적') + '</td></tr>' +
                 '<tr><td>= 대상 토지가치</td><td class="num" style="text-align:right"><b>' + DC.fmtEokFull(valR.estLandTotal) + '</b></td><td>토지 단가 × 대지면적</td></tr>' +
                 '<tr><td>+ 현재 건물 잔존가치</td><td class="num" style="text-align:right">' + (valR.hasBldgInfo ? DC.fmtEokFull(valR.estBldgTotal) : '-') + '</td><td>' + (valR.hasBldgInfo
                   ? (valR.bUnitWon / 10000).toFixed(0) + '만원/㎡ × 연면적 × 잔가율 ' + Math.round(valR.bResidRatio * 100) + '% (경과 ' + valR.bAge + '년/' + valR.bLife + '년)'
                   : '건물 연면적·준공연도 미확인으로 미반영') + '</td></tr>' +
                 '<tr class="fs-body"><td><b>예상가격</b></td><td class="num" style="text-align:right"><b style="color:var(--brand-blue)">' + DC.fmtEokFull(valR.totalEst) + '</b></td><td><b>토지가치 + 건물가치</b></td></tr>' +
+                (valR.gongsiMultApplied > 0 && valR.hasArea ? '<tr><td>참고 · 하한 적용 전</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.noFloorTotal) + '</td><td>사례 중위값만 적용한 가격</td></tr>' : '') +
+                (valR.crossTotal > 0 ? '<tr><td>교차검증</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.crossTotal) + '</td><td>' + crossRowText(valR) + '</td></tr>' : '') +
               '</table>' +
+              crossWarnHtml(valR, "dc-cross-warn rep-avoid-break") +
               '<div class="rep-sec-title" style="margin-top:16px"><span>선택 비교사례 상세 및 보정내역</span></div>' +
               (valR.recentGapPct != null && Math.abs(valR.recentGapPct) >= 30 && !aggActive()
                 ? '<div class="rep-callout rep-avoid-break" style="background:#fdf1e3;border-color:#eddcb0;color:#7a4d00">본건 최근 거래(' + d.d + ' ' + DC.fmtEokFull(valR.recentP) + ') 대비 비준가격 차이 <b>' + (valR.recentGapPct >= 0 ? '+' : '') + valR.recentGapPct.toFixed(1) + '%</b> — 사례 구성과 보정 기준을 재검토하세요.</div>' : '') +
               '<div class="rep-tbl-scroll"><table class="rep-tbl rep-avoid-break">' +
-                '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액 (건물분)</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">가중치</th><th style="text-align:right">거리</th></tr>' +
+                '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액 (건물분)</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">산정</th><th style="text-align:right">거리</th></tr>' +
                 valR.picks.map(function (p, i) {
                   var pd = p.item.deal;
                   return '<tr class="is-pick">' +
@@ -2856,7 +3160,7 @@
                     '<td class="num" style="text-align:right">' + DC.fmtPppShort(p.rawPpp) + '</td>' +
                     '<td class="num" style="text-align:right">' + (p.timePct >= 0 ? '+' : '') + p.timePct.toFixed(1) + '%</td>' +
                     '<td class="num" style="text-align:right"><b>' + DC.fmtPppShort(p.adjPpp) + '</b></td>' +
-                    '<td class="num" style="text-align:right">' + (p.outlier ? '제외' : p.share.toFixed(1) + '%') + '</td>' +
+                    '<td class="num" style="text-align:right">' + (p.outlier ? '제외' : '반영') + '</td>' +
                     '<td class="num" style="text-align:right">' + Math.round(p.item.dist) + 'm</td>' +
                   '</tr>';
                 }).join("") +
@@ -3021,6 +3325,8 @@
   Promise.all([
     DC.loadData(),
     loadLandIndex(),
+    loadJigaFactor(),
+    loadAreaRules(),
     new Promise(function (res) { DC.loadNaverMaps(res); })
   ]).then(function () {
     DC.attachAutocomplete(DC.$("#ad-search-input"), DC.$("#ad-suggest"), navigateNewAddr);

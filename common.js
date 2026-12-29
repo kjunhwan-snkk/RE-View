@@ -190,6 +190,20 @@
     if (lat && lng) { DC.geoCache[addr] = [lat, lng]; saveGeoCache(); }
   };
 
+  // 지번 주소 → 도로명 주소 (도로 등급 판정용). 네이버 지도가 없거나 실패하면 빈 값
+  DC.geoRoad = {};
+  DC.findRoad = function (addr, cb) {
+    if (DC.geoRoad[addr] !== undefined) { cb(DC.geoRoad[addr]); return; }
+    if (!window.naver || !naver.maps || !naver.maps.Service) { cb(""); return; }
+    try {
+      naver.maps.Service.geocode({ query: addr }, function (status, resp) {
+        var a = resp && resp.v2 && resp.v2.addresses && resp.v2.addresses[0];
+        DC.geoRoad[addr] = (a && a.roadAddress) || "";
+        cb(DC.geoRoad[addr]);
+      });
+    } catch (e) { cb(""); }
+  };
+
   DC.geocode = function (addr, cb) {
     var cached = DC.geoCache[addr];
     if (cached && cached[0]) { cb(cached[0], cached[1]); return; }
@@ -204,6 +218,7 @@
           var a = resp.v2.addresses[0];
           var lat = parseFloat(a.y), lng = parseFloat(a.x);
           DC.setGeo(addr, lat, lng);
+          if (a.roadAddress) DC.geoRoad[addr] = a.roadAddress;
           cb(lat, lng);
         } else {
           DC.geoFail[addr] = 1;
@@ -441,6 +456,7 @@
             var r = arr[i];
             // 동일 거래 중복 행 제거 (PNU·계약일·금액·대지면적 기준)
             // 연면적은 키에서 빼고, 같은 거래가 면적만 다르게 두 번 있으면 큰 연면적으로 합친다.
+            if (r[14]) continue;   // 해제 신고된 거래는 화면·통계·비교사례에서 제외(데이터에는 표시로 남음)
             var dk = (r[1] || (r[0] + "|" + r[2])) + "|" + r[3] + "|" + r[7] + "|" + (r[8] || 0);
             var prev = seenR[dk];
             if (prev) {
@@ -456,11 +472,26 @@
           }
         });
         all.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : b.p - a.p; });
+        markDuplicates(all);
         DC.deals = all;
         return DC;
       });
     return DC._dataPromise;
   };
+
+  // 같은 필지·면적이 같은 금액으로 6개월 안에 다시 실린 기록은 최신 1건만 남기고 dup 표시한다.
+  // 데이터는 지우지 않고, 가격검토 비교사례에서만 뺀다. (정정·재신고로 추정)
+  function markDuplicates(list) {   // list: 최신순
+    var last = {}, n = 0;
+    list.forEach(function (d) {
+      if (!d.j || d.j.indexOf("*") >= 0) return;
+      var key = [d.rid, d.j, Math.round(d.la * 10), Math.round((d.ba || 0) * 10)].join("|");
+      var p = last[key];
+      if (p && Math.abs(d.p / p.p - 1) < 0.005 && (new Date(p.d) - new Date(d.d)) / 864e5 <= 183) { d.dup = true; n++; }
+      last[key] = d;
+    });
+    DC.dupCount = n;
+  }
 
   // 레코드 1건 → 화면용 객체. index=true면 bySgg/byDong/byPnu 색인에도 넣는다.
   function toDeal(r, index) {
@@ -481,6 +512,11 @@
       rid: r[0], pn: r[1] || "", j: jibunDisp, d: r[3], ym: r[3].slice(0, 7),
       k: r[4], u: r[5], yb: r[6] || 0, p: price, la: la, ba: ba,
       dt: r[10], by: r[11], memo: r[12] || "",
+      zone: r[13] || "", cancel: r[14] || "", seller: r[15] || "",
+      road: r[16] && r[16] !== "-" ? r[16] : "", gf: r[17] || 0, uf: r[18] || 0,
+      elv: r[19] === undefined ? "" : r[19], park: r[20] === undefined ? "" : r[20],
+      strc: r[21] || "", bcr: r[22] || 0, far: r[23] || 0, apr: r[24] || "",
+      gong: r[25] || 0, gsrc: r[26] || "",
       sido: dm.sido, sg: dm.sgCode, sgName: dm.sgName, dn: dm.name,
       lat: dm.lat, lng: dm.lng,
       lppp: lppp, bppp: bppp,
@@ -613,7 +649,9 @@
             '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:5px">' +
               '<span class="dc-chip ' + b.cls + '">' + esc(b.label) + '</span>' +
               (d.dt ? '<span class="dc-chip gray">' + esc(d.dt) + '</span>' : '') +
+              (d.seller ? '<span class="dc-chip gray">매도 ' + esc(d.seller) + '</span>' : '') +
               (d.by ? '<span class="dc-chip gray">매수 ' + esc(d.by) + '</span>' : '') +
+              (d.cancel ? '<span class="dc-chip memo">' + esc(d.cancel) + '</span>' : '') +
               (d.memo ? '<span class="dc-chip memo" title="비고">' + esc(d.memo) + '</span>' : '') +
             '</div>' +
             '<h3 class="fs-h2" style="font-weight:800; color:var(--brand-navy)">' + esc(d.addr) + '</h3>' +
@@ -628,6 +666,10 @@
           '<div class="dc-modal-cell"><span>건물 규모 (연면적)</span><strong class="num">' + (d.ba > 0 ? fmtArea(d.ba) : (d.k === '토지' ? '토지만 거래' : '-')) + '</strong></div>' +
           '<div class="dc-modal-cell"><span>건물 평단가</span><strong class="num" style="color:var(--brand-blue)">' + (d.ba > 0 ? fmtPpp(d.bppp) : '-') + '</strong></div>' +
           '<div class="dc-modal-cell"><span>건축 연도 (준공)</span><strong>' + (d.yb ? d.yb + '년 준공' + (d.yb <= 2026 ? ' (' + (2026 - d.yb) + '년차)' : '') : (d.k === '토지' ? '-' : '확인 필요')) + '</strong></div>' +
+          (d.zone ? '<div class="dc-modal-cell"><span>용도지역</span><strong>' + esc(d.zone) + '</strong></div>' : '') +
+          (d.gf ? '<div class="dc-modal-cell"><span>층수</span><strong class="num">지상 ' + d.gf + '층' + (d.uf ? ' · 지하 ' + d.uf + '층' : '') + '</strong></div>' : '') +
+          (d.far ? '<div class="dc-modal-cell"><span>용적률</span><strong class="num">' + Math.round(d.far) + '%</strong></div>' : '') +
+          (d.gf && d.elv !== "" ? '<div class="dc-modal-cell"><span>승강기 · 주차</span><strong class="num">' + (d.elv ? d.elv + '대' : '없음') + ' · ' + (d.park ? d.park + '대' : '없음') + '</strong></div>' : '') +
         '</div>' +
         (d.memo ? '<div class="dc-modal-memo"><span>비고</span><strong>' + esc(d.memo) + '</strong></div>' : '') +
         '<div class="dc-modal-hist">' +
