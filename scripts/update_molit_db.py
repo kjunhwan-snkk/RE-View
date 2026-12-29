@@ -26,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extra_fields  # noqa: E402 - 같은 폴더
+import seoul_jiga  # noqa: E402 - 같은 폴더(서울시 개별공시지가 로컬 인덱스)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -534,6 +535,17 @@ def _save_json(path, obj):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(tmp, path)
+
+
+def _seoul_jiga_index():
+    """서울시 개별공시지가 로컬 인덱스(저장소 밖 tmp/jiga_src, 1회만 로드). 파일이 없으면 {}."""
+    if not hasattr(_seoul_jiga_index, "cache"):
+        try:
+            _seoul_jiga_index.cache = seoul_jiga.load_index()
+        except Exception as e:  # noqa: BLE001 - 인덱스 문제로 일일 갱신을 막지 않는다
+            print("SEOUL_JIGA_WARN:", e, file=sys.stderr)
+            _seoul_jiga_index.cache = {}
+    return _seoul_jiga_index.cache
 
 
 def dong_center_map(meta) -> dict:
@@ -1240,6 +1252,9 @@ def main():
             for r in arr:
                 by_dong.setdefault(r[0], []).append(r)
         for r in added:
+            # 서울은 추정(fill_gongsi)보다 먼저 서울시 개별공시지가 실제 값으로 채운다
+            if str(r[0]).startswith("11") and seoul_jiga.fill_record(r, _seoul_jiga_index()):
+                continue
             extra_fields.fill_gongsi(r, by_dong)
 
     # 신규 수집분은 지번 역추적보다 먼저 저장한다(역추적이 길어져도 수집분이 날아가지 않게).
@@ -1293,7 +1308,9 @@ def main():
             for r in arr:
                 by_dong.setdefault(r[0], []).append(r)
         for yr, r in gong_todo:
-            if extra_fields.fill_gongsi(r, by_dong):
+            # 서울은 추정(fill_gongsi)보다 먼저 서울시 개별공시지가 실제 값으로 채운다(gsrc="")
+            seoul_hit = str(r[0]).startswith("11") and seoul_jiga.fill_record(r, _seoul_jiga_index())
+            if seoul_hit or extra_fields.fill_gongsi(r, by_dong):
                 gong_filled += 1
                 if yr not in gong_years:
                     gong_years.append(yr)
