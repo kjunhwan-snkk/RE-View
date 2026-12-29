@@ -222,7 +222,7 @@
         </div>
       </div>
       <button type="button" class="tx-filter-more" id="tx-filter-more" aria-expanded="false">필터 더보기 ▾</button>
-      <div class="tx-mask-note">지번은 국토부 공개자료 기준 · 2026.12 이후 공개분은 일부 마스킹(*) · <b>지번이 가려진 거래는 위치 특정이 어려워 동 단위로만 확인됩니다.</b></div>
+      <div class="tx-mask-note">지번은 국토부 공개자료 기준 · 2026.12 이후 공개분은 일부 마스킹(*) · <b>지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다.</b></div>
     </div>
 
     <div class="tx-summary-bar">
@@ -393,6 +393,7 @@
     if (MAP.iw) MAP.iw.close();
     clearTimeout(MAP.geoTimer);
     MAP.geoQueue = [];
+    MAP.geoGen = (MAP.geoGen || 0) + 1;
   }
 
   function drawRadiusCircle(lat, lng) {
@@ -462,6 +463,34 @@
     });
   }
 
+  function addToPin(d, ll) {
+    var key = ll.lat.toFixed(4) + "," + ll.lng.toFixed(4);
+    var g = MAP.buckets[key];
+    if (g) {
+      g.list.push(d);
+      try { g.mk.setMap(null); } catch (e) {}
+      var i = MAP.markers.indexOf(g.mk); if (i >= 0) MAP.markers.splice(i, 1);
+    } else {
+      g = MAP.buckets[key] = { ll: ll, list: [d] };
+    }
+    var d0 = g.list[0];
+    var b = DC.kindBadge(d0.k);
+    var txt = S.unit === "total" ? DC.fmtEok(d0.p) : (d0.lppp ? DC.fmtPpp(d0.lppp) : DC.fmtEok(d0.p));
+    var extra = g.list.length > 1 ? '<span class="dc-pill-count num">+' + (g.list.length - 1) + '</span>' : '';
+    var mk = new naver.maps.Marker({
+      position: new naver.maps.LatLng(g.ll.lat, g.ll.lng),
+      map: MAP.map,
+      zIndex: 30 + g.list.length,
+      icon: {
+        content: '<div class="dc-pill-pin"><span class="dc-pill-badge ' + b.cls + '">' + b.code + '</span><span class="num">' + DC.esc(txt) + '</span>' + extra + '</div>',
+        anchor: new naver.maps.Point(34, 14)
+      }
+    });
+    naver.maps.Event.addListener(mk, "click", function () { openPinInfo(mk, d0, g.list); });
+    g.mk = mk;
+    MAP.markers.push(mk);
+  }
+
   function pumpGeo() {
     var pill = DC.$("#geo-pill");
     if (!MAP.geoQueue.length) {
@@ -473,11 +502,11 @@
       pill.textContent = "필지 좌표 확인 중 (" + MAP.geoQueue.length + "건 남음)";
     }
     var job = MAP.geoQueue.shift();
+    var gen = MAP.geoGen;
     DC.geocode(job.d.addr, function (lat, lng) {
-      if (lat && lng) {
-        try { job.mk.setPosition(new naver.maps.LatLng(lat, lng)); } catch (e) {}
-      }
-      MAP.geoTimer = setTimeout(pumpGeo, 140);
+      if (gen !== MAP.geoGen) return; // 필터가 바뀌어 다시 그린 경우 옛 결과 버림
+      if (lat && lng) addToPin(job.d, { lat: lat, lng: lng, exact: true });
+      MAP.geoTimer = setTimeout(pumpGeo, DC.geoCache[job.d.addr] ? 0 : 140);
     });
   }
 
@@ -661,36 +690,16 @@
 
       if (MAP.ready) {
         clearOverlays();
-        // 같은 좌표(같은 필지·근접) 다건은 "+N" 묶음 핀 하나로 표시
-        var buckets = {}, order = [];
+        // 같은 좌표(같은 필지·근접) 다건은 "+N" 묶음 핀 하나로 표시.
+        // 좌표가 확인된 거래만 핀으로 그림. 확인 전 거래는 동 중심 근처 임의 위치(공원 등)에
+        // 찍히던 문제가 있어, 좌표 확인(geocode) 후에만 핀을 추가하고 실패하면 목록에만 남김.
+        MAP.buckets = {};
         showRows.forEach(function (d, idx) {
+          // 지번이 가려진(*) 거래는 위치를 특정할 수 없어 지도 핀 없이 목록에만 표시
+          if (String(d.j || "").indexOf("*") >= 0) return;
           var ll = DC.dealLatLng(d, idx);
-          var key = ll.lat.toFixed(4) + "," + ll.lng.toFixed(4);
-          if (!buckets[key]) { buckets[key] = { ll: ll, list: [] }; order.push(key); }
-          buckets[key].list.push(d);
-          buckets[key].ll = buckets[key].ll || ll;
-        });
-        order.forEach(function (key, gi) {
-          var g = buckets[key];
-          var d = g.list[0];
-          var ll = g.ll;
-          var b = DC.kindBadge(d.k);
-          var txt = S.unit === "total" ? DC.fmtEok(d.p) : (d.lppp ? DC.fmtPpp(d.lppp) : DC.fmtEok(d.p));
-          var extra = g.list.length > 1 ? '<span class="dc-pill-count num">+' + (g.list.length - 1) + '</span>' : '';
-          var mk = new naver.maps.Marker({
-            position: new naver.maps.LatLng(ll.lat, ll.lng),
-            map: MAP.map,
-            zIndex: 30 + g.list.length,
-            icon: {
-              content: '<div class="dc-pill-pin"><span class="dc-pill-badge ' + b.cls + '">' + b.code + '</span><span class="num">' + DC.esc(txt) + '</span>' + extra + '</div>',
-              anchor: new naver.maps.Point(34, 14)
-            }
-          });
-          naver.maps.Event.addListener(mk, "click", function () { openPinInfo(mk, d, g.list); });
-          MAP.markers.push(mk);
-          if (!ll.exact && gi < 45 && g.list.length === 1 && !DC.geoFail[d.addr]) {
-            MAP.geoQueue.push({ d: d, mk: mk });
-          }
+          if (ll.exact) addToPin(d, ll);
+          else if (!DC.geoFail[d.addr] && MAP.geoQueue.length < 200) MAP.geoQueue.push({ d: d });
         });
         pumpGeo();
       }
