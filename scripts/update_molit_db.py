@@ -1334,6 +1334,24 @@ def main():
                 print("LANDPPP:", (r.stdout or "").strip()[:400], file=sys.stderr)
         except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
             print("LANDPPP_WARN:", e, file=sys.stderr)
+    # 홈 첫 화면 요약(data/home.json) 갱신 — deals_*.json/meta.json 을 바꾼 모든 경우(수집·역추적·이력 동기화) 뒤에 실행.
+    # 실패해도 홈은 home.json 형식 검사·사후 비교로 전체 데이터 경로로 되돌아가므로 수집을 막지 않는다.
+    if not args.dry_run:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_home_summary.py")],
+                               capture_output=True, text=True, timeout=120)
+            ok_home = r.returncode == 0
+            print((r.stdout if ok_home else "HOME_SUMMARY_WARN: " + (r.stderr or "")).strip()[:400], file=sys.stderr)
+        except Exception as e:  # noqa: BLE001
+            ok_home = False
+            print("HOME_SUMMARY_WARN:", e, file=sys.stderr)
+        if not ok_home:
+            # 예전 요약이 남아 틀린 숫자를 보여주니 지워서 홈이 전체 데이터 경로를 쓰게 한다
+            try:
+                os.remove(os.path.join(DATA_DIR, "home.json"))
+                print("HOME_SUMMARY_WARN: data/home.json 삭제(홈은 전체 데이터로 표시)", file=sys.stderr)
+            except FileNotFoundError:
+                pass
     do_export = (added or enriched or jip_added or jip_synced or args.export_excel or args.export_only or resolved_now) and not args.dry_run
     if do_export:
         try:

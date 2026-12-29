@@ -329,61 +329,147 @@
     });
   });
 
-  DC.loadData().then(function () {
-    DC.attachAutocomplete(input, suggest, goAddress);
+  // ── 첫 화면 데이터 ──
+  // 빠른 길: data/home.json(수 KB, build_home_summary.py 가 실거래 데이터와 함께 생성)으로 바로 그림.
+  // 전체 실거래(meta.json + deals_*.json, 약 550KB)는 검색창 자동완성처럼 꼭 필요할 때만 받는다.
+  // home.json 이 없거나 형식이 다르거나 받지 못하면 예전처럼 전체 데이터를 받아 그린다.
+  var container = DC.$("#recent-deals");
+  var home = null;          // home.json 내용 (빠른 길로 그렸을 때)
+  var homeRecentByKey = {}; // pnu|계약일 → 카드 데이터(동일 필지 이력 포함)
 
+  function renderView(v) {
+    // v: { count, latest, period, recent[], market{ym,n,sum,seoulMed} }
     var footDate = DC.$("#home-foot-date");
-    if (footDate && DC.meta && DC.meta.meta) {
-      var latest = DC.deals.length ? DC.deals[0].d : (DC.meta.meta.period || "").split("~").pop().trim();
-      footDate.textContent = "기준일 " + DC.fmtDate(latest) + " · 데이터 " + DC.num(DC.deals.length) + "건";
-    }
+    if (footDate) footDate.textContent = "기준일 " + DC.fmtDate(v.latest) + " · 데이터 " + DC.num(v.count) + "건";
 
     var dbText = DC.$("#home-db-text");
-    if (dbText) {
-      dbText.textContent = "실거래·가격검토 DB: " + (DC.meta.meta.period || "2022.01~2026.12") +
-        " (" + DC.num(DC.deals.length) + "건)";
-    }
+    if (dbText) dbText.textContent = "실거래·가격검토 DB: " + (v.period || "2022.01~2026.12") + " (" + DC.num(v.count) + "건)";
 
-    var top6 = DC.deals.filter(function (d) {
-      return d.sido === "서울" && d.pn && d.j && String(d.j).indexOf("*") === -1;
-    }).slice(0, 6);
-    var container = DC.$("#recent-deals");
-    container.innerHTML = top6.map(function (d) {
+    container.innerHTML = v.recent.map(function (d) {
       return DC.renderDealCard(d, { hideSummaryLink: false });
     }).join("");
 
-    function openFromCard(card) {
-      var pnu = card.getAttribute("data-pnu");
-      var dt = card.getAttribute("data-d");
-      var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
-      if (deal) DC.openDetailModal(deal);
-    }
-    container.addEventListener("click", function (e) {
-      var card = e.target.closest(".deal-card");
-      if (!card) return;
-      if (e.target.closest("a")) return;
-      openFromCard(card);
-    });
-    container.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" && e.key !== " ") return;
-      var card = e.target.closest(".deal-card");
-      if (!card) return;
-      e.preventDefault();
-      openFromCard(card);
-    });
+    var m = v.market;
+    DC.$("#mkt-period").textContent = "최신 월(" + m.ym + ") 기준 · 실거래 DB " + v.period;
+    DC.$("#mkt-kpis").innerHTML =
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(m.n) + '건</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(m.sum) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 서울 중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(m.seoulMed) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">전체 누적 DB (10억+)</span><strong class="kpi-val num">' + DC.num(v.count) + '건</strong></div>';
+  }
 
+  // 전체 실거래에서 화면 값을 계산(예전 방식 그대로) — 폴백과 사후 검증에 사용
+  function viewFromFull() {
     var latestYm = DC.deals.length ? DC.deals[0].ym : "";
     var ymDeals = DC.deals.filter(function (d) { return d.ym === latestYm; });
     var seoulYm = ymDeals.filter(function (d) { return d.sido === "서울"; });
-    var totalSum = ymDeals.reduce(function (s, d) { return s + d.p; }, 0);
-    var seoulMed = DC.median(seoulYm.map(function (d) { return d.lppp; }));
-    DC.$("#mkt-period").textContent = "최신 월(" + latestYm + ") 기준 · 실거래 DB " + DC.meta.meta.period;
-    DC.$("#mkt-kpis").innerHTML =
-      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(ymDeals.length) + '건</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(totalSum) + '</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">' + latestYm + ' 서울 중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(seoulMed) + '</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">전체 누적 DB (10억+)</span><strong class="kpi-val num">' + DC.num(DC.deals.length) + '건</strong></div>';
+    return {
+      count: DC.deals.length,
+      latest: DC.deals.length ? DC.deals[0].d : (DC.meta.meta.period || "").split("~").pop().trim(),
+      period: DC.meta.meta.period,
+      recent: DC.deals.filter(function (d) {
+        return d.sido === "서울" && d.pn && d.j && String(d.j).indexOf("*") === -1;
+      }).slice(0, 6),
+      market: {
+        ym: latestYm,
+        n: ymDeals.length,
+        sum: ymDeals.reduce(function (s, d) { return s + d.p; }, 0),
+        seoulMed: DC.median(seoulYm.map(function (d) { return d.lppp; }))
+      }
+    };
+  }
+
+  function sameView(a, b) {
+    if (a.count !== b.count || a.latest !== b.latest || a.period !== b.period) return false;
+    if (a.market.ym !== b.market.ym || a.market.n !== b.market.n || a.market.sum !== b.market.sum ||
+        Math.abs(a.market.seoulMed - b.market.seoulMed) > 1e-6) return false;
+    if (a.recent.length !== b.recent.length) return false;
+    for (var i = 0; i < a.recent.length; i++) {
+      var x = a.recent[i], y = b.recent[i];
+      if (x.pn !== y.pn || x.d !== y.d || x.p !== y.p || x.ba !== y.ba || x.memo !== y.memo) return false;
+    }
+    return true;
+  }
+
+  var fullPromise = null;
+  function loadFull() {
+    if (fullPromise) return fullPromise;
+    fullPromise = DC.loadData().then(function () {
+      DC.attachAutocomplete(input, suggest, goAddress);
+      var v = viewFromFull();
+      // 요약 파일이 늦게 갱신됐으면(숫자 불일치) 전체 데이터 기준으로 다시 그린다
+      if (!home || !sameView(home, v)) {
+        if (home && window.console) console.warn("[home] home.json 이 실거래 데이터와 달라 전체 데이터로 다시 그림", home.src);
+        renderView(v);
+      }
+      home = null;
+      return DC;
+    });
+    return fullPromise;
+  }
+
+  // 자동완성은 전체 실거래가 필요 — 검색창을 처음 건드릴 때 받는다
+  function onFirstIntent() {
+    input.removeEventListener("focus", onFirstIntent);
+    input.removeEventListener("pointerdown", onFirstIntent);
+    loadFull().then(function () {
+      // 받는 사이 입력한 글자가 있으면 자동완성을 바로 띄운다
+      if (document.activeElement === input && input.value.trim()) input.dispatchEvent(new Event("focus"));
+    });
+  }
+  input.addEventListener("focus", onFirstIntent);
+  input.addEventListener("pointerdown", onFirstIntent);
+
+  function openFromCard(card) {
+    var pnu = card.getAttribute("data-pnu");
+    var dt = card.getAttribute("data-d");
+    if (DC.deals.length) {
+      var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
+      if (deal) DC.openDetailModal(deal);
+      return;
+    }
+    var hd = homeRecentByKey[pnu + "|" + dt];
+    if (!hd) { loadFull().then(function () { openFromCard(card); }); return; }
+    // 요약 파일에 담긴 동일 필지 이력으로 모달을 바로 연다(전체 데이터 없이)
+    var had = Object.prototype.hasOwnProperty.call(DC.byPnu, pnu);
+    var saved = DC.byPnu[pnu];
+    DC.byPnu[pnu] = hd.hist;
+    try { DC.openDetailModal(hd); }
+    finally { if (had) DC.byPnu[pnu] = saved; else delete DC.byPnu[pnu]; }
+  }
+  container.addEventListener("click", function (e) {
+    var card = e.target.closest(".deal-card");
+    if (!card) return;
+    if (e.target.closest("a")) return;
+    openFromCard(card);
   });
+  container.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    var card = e.target.closest(".deal-card");
+    if (!card) return;
+    e.preventDefault();
+    openFromCard(card);
+  });
+
+  function validHome(h) {
+    return h && h.schema === 1 && typeof h.count === "number" && h.count > 0 && h.latest && h.period &&
+      Array.isArray(h.recent) && h.recent.length > 0 && h.market && h.market.ym &&
+      typeof h.market.n === "number" && typeof h.market.sum === "number" && typeof h.market.seoulMed === "number";
+  }
+
+  fetch("data/home.json")
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (h) {
+      if (!validHome(h)) throw new Error("home.json 형식 불일치");
+      if (DC.deals.length) return; // 그사이 전체 데이터가 이미 그려졌으면 그대로 둔다
+      home = h;
+      h.recent.forEach(function (d) { homeRecentByKey[d.pn + "|" + d.d] = d; });
+      renderView(h);
+    })
+    .catch(function (err) {
+      if (window.console) console.warn("[home] 요약 파일 사용 불가 → 전체 데이터로 표시:", err && err.message);
+      loadFull();
+    });
 })();
 </script>
 </body>

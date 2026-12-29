@@ -19,6 +19,17 @@ def r1(v):
     return None if v is None else round(float(v), 1)
 
 
+def write_home_summary(out_dir):
+    """홈 첫 화면용 data/home.json — meta.json·deals_*.json 을 쓴 직후 같은 결과로 만든다."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'build_home_summary', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts', 'build_home_summary.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    path, obj = mod.write(out_dir)
+    print('home.json %.1f KB  거래 %d건 · 최신 %s' % (os.path.getsize(path) / 1024, obj['count'], obj['latest']))
+
+
 def main():
     con = sqlite3.connect(DB)
     con.row_factory = sqlite3.Row
@@ -118,6 +129,8 @@ def main():
     print('meta.json %.0f KB' % (os.path.getsize(os.path.join(OUT, 'meta.json')) / 1024))
     print('rows', len(rows), '→ unique', uniq_all, '| 10억 이상', total, '(raw', len([r for r in rows if r['price'] >= MIN_PRICE]), ')')
     print('sgg', len(sgg_list), 'dongs', sum(len(v) for v in dongs.values()))
+
+    write_home_summary(OUT)
 
     # 검증
     recs = [r for v in by_year.values() for r in v]

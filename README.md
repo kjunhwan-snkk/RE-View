@@ -23,6 +23,7 @@
     common.js                 공통 데이터 로딩·지도·연도 필터·상단 내비게이션
     styles.css / volume.css   화면·인쇄 스타일
     data/meta.json            지역(시·군·구/법정동)·기간·건수 메타
+    data/home.json            홈 첫 화면 요약(최근 카드 6장·시장 현황·건수, 약 3KB) — 실거래 갱신 때 자동 생성
     data/deals_YYYY.json      연도별 실거래 (2022~2026, 10억 이상, compact 배열 · 집합 전환분은 13번째 필드 비고)
     data/history/             2006~2021 통합 이력 (시장분석 전용 · 87,180건, 지번 복원 58,646건 포함)
     data/jip_whole_deals.json 집합건축물 1개동 전체거래 일반전환 원장(205건) — deals_*.json 과 함께 갱신
@@ -34,6 +35,7 @@
     scripts/dedupe_deals.py     data/deals_*.json 동일 거래 중복 정리(수동 실행)
     scripts/build_land_ppp.py   data/land_ppp.json 생성 (매일 갱신 시 자동 실행)
     scripts/subset_fonts.py     원신한 글꼴 서브셋(fonts/*-ks.woff2) + styles.css @font-face 재생성 (수동 실행)
+    scripts/build_home_summary.py data/home.json 생성 (매일 갱신·중복정리 시 자동 실행, --check 로 최신 여부 확인)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
 
 ## 데이터
