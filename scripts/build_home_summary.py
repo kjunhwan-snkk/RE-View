@@ -80,7 +80,8 @@ def build(data_dir=DEFAULT_DATA_DIR):
     by_pnu = {}
     for arr in year_arrays:
         for r in arr:
-            r = list(r) + [None] * (13 - len(r))
+            r = list(r) + [None] * (15 - len(r))
+            if r[14]: continue   # 해제 신고된 거래는 common.js DC.loadData 와 똑같이 제외(데이터에는 표시로 남음)
             dk = "|".join([r[1] or (_js_str(r[0]) + "|" + _js_str(r[2])),
                            _js_str(r[3]), _js_str(r[7]), _js_str(r[8] or 0)])
             prev = seen.get(dk)

@@ -1722,7 +1722,7 @@
     if (tLa > 0 && d.la > 0) g += Math.abs(Math.log(tLa / d.la));
     var ft = farOf(t), fd = farOf(d);
     g += 0.6 * (ft && fd ? Math.min(2, Math.abs(Math.log(ft / fd))) : (ft || fd ? 1 : 0));
-    var ref = DC.deals.length ? DC.deals[0].d : d.d;
+    var ref = DC.deals.length ? DC.latestDeal() : d.d;
     var seoul = t.sido === "서울";
     g += (seoul ? 0.3 : 0.1) * Math.max(0, (new Date(ref) - new Date(d.d)) / 31557600000);   // 최근 거래 우선
     // 유사입지: 공시지가 수준이 비슷한 자리끼리 (대로변·이면·막다른 골목 차이가 필지 공시지가에 담겨 있음)
@@ -1754,7 +1754,7 @@
      거래가 적은 구는 지가변동률 쪽으로 당긴다(건수 ÷ (건수 + 30)). */
   var TREND = {};
   function guTrend(sg, sido) {
-    var ref = DC.deals.length ? DC.deals[0].d : "";
+    var ref = DC.deals.length ? DC.latestDeal() : "";
     var key = sg + "|" + ref + "|" + DC.deals.length;
     if (TREND[key]) return TREND[key];
     var byDong = {}, rows = [], t0 = new Date(ref);
@@ -1805,7 +1805,7 @@
       });
     });
     if (!best) return null;
-    var yrs = Math.max(0, (new Date(DC.deals[0].d) - new Date(best.d)) / 31557600000);
+    var yrs = Math.max(0, (new Date(DC.latestDeal()) - new Date(best.d)) / 31557600000);
     var now = best.p * longFactor(best.d, t.sg, t.sido);
     var land = Math.max(now - bldgValueMan(t.ba, t.yb, t.u), now * 0.2) / (tLa / DC.PY);
     return { deal: best, yrs: yrs, now: now, ppp: land, w: Math.min(1, 1.03 / (1 + yrs / 6)) };
@@ -1823,7 +1823,7 @@
   function oddStat(sg) {
     if (ODD_ST.arr !== DC.deals) ODD_ST = { arr: DC.deals, sg: {} };
     if (ODD_ST.sg[sg]) return ODD_ST.sg[sg];
-    var ref = new Date(DC.deals[0].d), all = [], by = {}, out = { all: 0, dong: {} };
+    var ref = new Date(DC.latestDeal()), all = [], by = {}, out = { all: 0, dong: {} };
     DC.deals.forEach(function (d) {
       if (d.sg !== sg || d.dup || /직거래/.test(d.dt || "") || (ref - new Date(d.d)) / 31557600000 > 5) return;
       var m = dealMult(d);
@@ -1849,7 +1849,7 @@
   function gongsiSide(gPpp) {
     var t = S.targetDeal || {}, tLa = aggLa();
     if (!(gPpp > 0) || !(tLa > 0) || !DC.deals.length) return null;
-    var ref = new Date(DC.deals[0].d), ft = farOf(t), rt = targetRoad(), rc = roadClass(rt), st = streetOf(rt);
+    var ref = new Date(DC.latestDeal()), ft = farOf(t), rt = targetRoad(), rc = roadClass(rt), st = streetOf(rt);
     var zt = useZoneShort(t.landUse || t.zone).split("·")[0].replace(/지역$/, ""), list = [];
     var h0 = bodyLog(t, tLa);
     DC.deals.forEach(function (d) {
@@ -1890,7 +1890,7 @@
       return x.reduce(function (s, v, i) { return s + v * coef[i]; }, 0);
     }
     var lg = Math.log(gPpp), rt = targetRoad(), rc = roadClass(rt), st = streetOf(rt);
-    var zone = useZoneShort(t.landUse || t.zone).split("·")[0], ref = new Date(DC.deals[0].d), list = [];
+    var zone = useZoneShort(t.landUse || t.zone).split("·")[0], ref = new Date(DC.latestDeal()), list = [];
     DC.deals.forEach(function (d) {
       if (d.rid !== rid || d.k === "토지" || !(d.gong > 0) || !(d.la > 0) || !(d.ba > 0) || !(d.yb > 0) || d.dup || /직거래/.test(d.dt || "") || isSameParcel(d)) return;
       var y = (ref - new Date(d.d)) / 31557600000, u = landUnit(d), g = Math.log(d.gong * DC.PY / 10000);
@@ -1924,7 +1924,7 @@
      가격 계산에는 넣지 않는다(시험에서 오차가 의미 있게 줄지 않음) */
   function dealFlow(t) {
     if (!DC.deals.length || !t.rid) return null;
-    var end = new Date(DC.deals[0].d).getTime() - 30 * 864e5, Y = 365 * 864e5, o = { dn: [0, 0], sg: [0, 0] };
+    var end = new Date(DC.latestDeal()).getTime() - 30 * 864e5, Y = 365 * 864e5, o = { dn: [0, 0], sg: [0, 0] };
     DC.deals.forEach(function (d) {
       if (d.sg !== t.sg || d.dup || /직거래/.test(d.dt || "")) return;
       var a = (end - new Date(d.d).getTime()) / Y, i = a < 0 ? -1 : a < 1 ? 0 : a < 2 ? 1 : -1;

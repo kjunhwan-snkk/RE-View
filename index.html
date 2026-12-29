@@ -457,7 +457,7 @@
       typeof h.market.n === "number" && typeof h.market.sum === "number" && typeof h.market.seoulMed === "number";
   }
 
-  fetch("data/home.json")
+  DC.fetchData("home.json")
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function (h) {
       if (!validHome(h)) throw new Error("home.json 형식 불일치");
