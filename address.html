@@ -1174,6 +1174,11 @@
     var td = S.targetDeal;
     if (conf.pnu && !td.pn) td.pn = conf.pnu;
     S.targetPnu = td.pn || "";
+    // 거래 이력이 없는 주소에도 법정동 코드를 넣는다. 비어 있으면 지역 규칙(areaRule)과 동 거래량이 통째로 빠진다
+    if (!td.rid) {
+      var dc0 = String(td.pn || "").slice(0, 10);
+      td.rid = DC.dongMap[dc0] ? dc0 : (dmInfo && dmInfo.code) || "";
+    }
     S.lookupState = "ok";
 
     // 공부 정보 보강 (VWorld). DB 미등록 필지는 대지면적을 받아야 총액이 나오므로 기다린다.
