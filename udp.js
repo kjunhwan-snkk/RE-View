@@ -99,7 +99,7 @@
   function area(m2) { return '<b class="num">' + py(m2) + '</b> <span class="num">(' + Math.round(m2).toLocaleString() + "㎡)</span>"; }
   function lim(s) { return esc(s).replace(/\s*이하/g, " 이하").replace(/X/g, "×"); }
   function gname(c) { var g = DC.sggMap && DC.sggMap[c]; return g ? g.name : ""; }
-  var FLAG = { "기": ["변경 전 값", 1], "불": ["고시와 다름", 1], "비": ["고시와 비교 불가", 0] };
+  var FLAG = { "갱": ["247호 반영", 0], "불": ["고시와 다름", 1], "비": ["고시와 비교 불가", 0] };
   function farHtml(d, i) {
     if (!d || !d.f) return '<p class="udp-none">' + (i.nw ? "새로 고시된 구역이라 서울시 공개 지도에 아직 수치가 없습니다. " : "") + "개별 시행지침 확인 필요</p>";
     var tot = d.f.reduce(function (s, r) { return s + r[5]; }, 0);
@@ -109,14 +109,15 @@
       var cell = function (t, v, no) { return "<div><dt>" + t + "</dt><dd" + (v ? "" : ' class="no"') + ">" + (v ? lim(v) : no) + "</dd></div>"; };
       return '<li><div class="udp-rt">' + (name ? esc(name) + (cnt ? " <span>" + cnt + "</span>" : "") : cnt) + (fl ? ' <em class="' + (fl[1] ? "w" : "") + '">' + fl[0] + "</em>" : "") + "</div>" +
         '<dl' + (wide ? ' class="wide"' : "") + ">" + cell("건폐율", r[0], "지침 확인") + cell("기준", r[1], "값 없음") + cell("허용", r[2], "값 없음") + "</dl>" +
-        (r[7] ? '<div class="udp-rs"><b>고시 제2025-247호 변경값</b> 기준 ' + (lim(r[7][0]) || "없음") + " · 허용 " + (lim(r[7][1]) || "없음") + "</div>" : "") +
+        (r[7] ? '<div class="udp-rs">서울시 포털(변경 전): 기준 ' + (lim(r[7][0]) || "없음") + " · 허용 " + (lim(r[7][1]) || "없음") + (r[7][2] ? " · 상한 " + lim(r[7][2]) : "") + "</div>" : "") +
         (r[3] || r[4] ? '<div class="udp-rs">' + (r[3] ? "상한 " + lim(r[3]) : "") + (r[3] && r[4] ? "<br>" : "") + (r[4] ? "높이 " + lim(r[4]) : "") + "</div>" : "") + "</li>";
     };
     var m = d.m, rest = d.f.length - 2;
-    return (m ? '<p class="udp-mix"><b>고시 제2025-247호와 섞여 있음 · 원문 확인 필요</b>변경값과 일치 ' + m[0] + " · 변경 전 값 " + m[1] + " · 고시와 다름 " + m[2] + " · 비교 불가 " + m[3] + "개 획지</p>" : "") +
+    return (d.late ? '<p class="udp-mix"><b>원문 확인 필요</b>고시 제2025-247호 뒤에 ' + esc(d.late) + " 고시가 있어, 용적률이 다시 바뀌었는지 확인해야 합니다</p>" : "") +
+      (m ? '<p class="udp-mix"><b>' + (d.g ? "일부 획지는 고시 제2025-247호와 다름" : "고시 제2025-247호와 섞여 있음") + " · 원문 확인 필요</b>" + (d.g ? "247호 값 일치·반영 " + m[0] : "변경값과 일치 " + m[0] + " · 변경 전 값 " + m[1]) + " · 고시와 다름 " + m[2] + " · 비교 불가 " + m[3] + "개 획지</p>" : "") +
       '<ul class="udp-far">' + d.f.slice(0, 2).map(row).join("") + "</ul>" +
       (rest > 0 ? '<details class="udp-more"><summary>나머지 ' + rest + '개 조건 보기</summary><ul class="udp-far">' + d.f.slice(2).map(row).join("") + "</ul></details>" : "") +
-      '<p class="udp-src">출처: ' + esc(d.s) + (d.v ? ", 시행지침 원문 확인" : "") + (d.q ? " · 고시 제2025-247호 변경값 반영" : "") + (d.z ? " · 값이 비어 있는 획지 " + d.z + "개" : "") + "</p>";
+      '<p class="udp-src">출처: ' + esc(d.s) + (d.v ? ", 시행지침 원문 확인" : "") + (d.g ? " · 기준·허용은 고시 제2025-247호 변경값 " + d.g.toLocaleString() + "개 획지 반영" : d.q ? " · 고시 제2025-247호 변경값 반영" : "") + (d.z ? " · 값이 비어 있는 획지 " + d.z + "개" : "") + "</p>";
   }
   function useHtml(u) {
     if (!u) return '<p class="udp-none">개별 시행지침 확인 필요</p>';
