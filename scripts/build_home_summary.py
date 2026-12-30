@@ -17,6 +17,7 @@ import hashlib
 import json
 import os
 import sys
+from datetime import date, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DATA_DIR = os.path.join(ROOT, "data")
@@ -50,6 +51,14 @@ def median(arr):
         return 0
     m = len(a) // 2
     return a[m] if len(a) % 2 else (a[m - 1] + a[m]) / 2
+
+
+def _minus_years(d, n):
+    # JS setFullYear 와 같음(2월 29일은 3월 1일이 됨)
+    try:
+        return d.replace(year=d.year - n)
+    except ValueError:
+        return date(d.year - n, 3, 1)
 
 
 def build(data_dir=DEFAULT_DATA_DIR):
@@ -131,6 +140,16 @@ def build(data_dir=DEFAULT_DATA_DIR):
     ym_deals = [d for d in all_deals if d["ym"] == latest_ym]
     seoul_ym = [d for d in ym_deals if d["sido"] == "서울"]
 
+    # 서울 최근 1년(시장분석 기본 화면과 같은 기간 계산: stats.html getCutoffs(1), 한국 시간)
+    seoul_y = None
+    if all_deals:
+        end = date.fromisoformat(all_deals[0]["d"])
+        cut = [(_minus_years(end, k) - timedelta(days=1)).isoformat() for k in (1, 2)]
+        cur = [d for d in all_deals if d["sido"] == "서울" and d["d"] >= cut[0]]
+        prev = [d for d in all_deals if d["sido"] == "서울" and cut[1] <= d["d"] < cut[0]]
+        seoul_y = {"n": len(cur), "med": _num(median([d["lppp"] for d in cur])),
+                   "chg": (len(cur) - len(prev)) / len(prev) * 100 if prev else None}
+
     period = meta["meta"].get("period") or ""
     return {
         "schema": SCHEMA,
@@ -150,6 +169,7 @@ def build(data_dir=DEFAULT_DATA_DIR):
             "sum": _num(sum(d["p"] for d in ym_deals)),
             "seoulMed": _num(median([d["lppp"] for d in seoul_ym])),
         },
+        "seoulYear": seoul_y,
     }
 
 

@@ -676,3 +676,31 @@ button, input, select { font-family: inherit; }
 .dc-trust tr.on td { font-weight: 800; color: var(--brand-navy); background: #f2f8f4; }
 .dc-trust p { margin: 10px 0 0; line-height: 1.55; color: var(--muted); word-break: keep-all; }
 .dc-trust .dc-trust-warn { font-size: var(--fs-body); color: var(--ink); }
+
+
+/* ========== 목록형 화면 부품 (2026-12-31 화면 정리) ========== */
+.dl-list { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm); padding: 0 14px; }
+.deal-card.dl-row {
+  display: flex; align-items: flex-start; gap: 10px; background: transparent; border: 0; border-bottom: 1px solid #e4ede7;
+  border-radius: 0; box-shadow: none; padding: 11px 0; min-height: 44px;
+}
+.deal-card.dl-row:last-child { border-bottom: 0; }
+@media (hover: hover) { .deal-card.dl-row:hover { box-shadow: none; border-color: #e4ede7; background: #f7faf8; } }
+.deal-card.dl-row.active { background: var(--brand-blue-soft); box-shadow: none; border-color: #e4ede7; }
+.deal-card.dl-row:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: -2px; }
+.dl-main { flex: 1; min-width: 0; }
+.dl-addr { font-size: var(--fs-h3); font-weight: 700; color: var(--ink); line-height: 1.4; }
+.dl-sub { font-size: var(--fs-label); color: var(--muted); margin-top: 3px; line-height: 1.5; }
+.dl-side { flex-shrink: 0; text-align: right; }
+.dl-price { font-size: var(--fs-h3); font-weight: 700; color: var(--brand-navy); line-height: 1.4; }
+.dl-date { font-size: var(--fs-label); color: var(--muted); margin-top: 3px; line-height: 1.5; }
+.dl-tag { display: inline-block; font-size: var(--fs-caption); font-weight: 500; line-height: 1.35; color: #7a5a17; border: 1px solid #e6cf9d; border-radius: 4px; padding: 0 5px; background: #fffdf8; white-space: nowrap; }
+.sg-seg { display: inline-flex; background: #e6eee9; padding: 3px; border-radius: 10px; gap: 2px; }
+.sg-seg button { height: 34px; padding: 0 11px; border: 0; border-radius: var(--radius-btn); background: transparent; font-size: var(--fs-label); font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.sg-seg button.on { background: var(--paper); color: var(--brand-navy); box-shadow: 0 1px 3px rgba(17,43,35,.12); }
+.sg-seg button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 1px; }
+.ic-i { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; color: var(--muted); cursor: pointer; vertical-align: -3px; position: relative; }
+.ic-i svg { width: 16px; height: 16px; display: block; }
+.ic-i::after { content: ""; position: absolute; inset: -12px; }
+.ic-chev { width: 14px; height: 14px; flex-shrink: 0; transition: transform .15s; }
+[aria-expanded="true"] > .ic-chev, details[open] > summary .ic-chev { transform: rotate(180deg); }

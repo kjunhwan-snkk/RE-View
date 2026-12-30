@@ -1023,6 +1023,27 @@
     '</article>';
   };
 
+  // 공통 아이콘
+  DC.icoInfo = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2" stroke-linecap="round"/></svg>';
+  DC.icoChev = '<svg class="ic-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+
+  // 목록형 거래 행 (홈·실거래·가격검토 공통). 카드와 같은 deal-card 클래스·data 속성이라 누르면 같은 상세가 열린다
+  DC.renderDealRow = function (d, opts) {
+    opts = opts || {};
+    var masked = String(d.j || "").indexOf("*") >= 0;
+    var sub = [];
+    if (opts.kindFirst) sub.push(esc(kindBadge(d.k).label));
+    sub.push('토지 ' + (d.lppp ? '<span class="num">' + fmtPpp(d.lppp) + '</span>' : '-'));
+    if (!opts.kindFirst) sub.push(esc(kindBadge(d.k).label));
+    if (opts.dist != null) sub.push('<span class="num">' + (opts.approx ? '약 ' : '') + Math.round(opts.dist) + 'm</span>');
+    return '<article class="deal-card dl-row' + (opts.active ? ' active' : '') + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '" tabindex="0" role="button" aria-label="' + esc(d.shortAddr + ' ' + fmtEok(d.p) + ' 상세') + '">' +
+      (opts.num != null ? '<span class="deal-num-badge num">' + opts.num + '</span>' : '') +
+      '<div class="dl-main"><div class="dl-addr" title="' + esc(d.addr) + '">' + esc(d.shortAddr) + '</div>' +
+        '<div class="dl-sub">' + sub.join(' · ') + (masked ? ' <span class="dl-tag">지번 비공개</span>' : '') + '</div></div>' +
+      '<div class="dl-side"><div class="dl-price num">' + fmtEok(d.p) + '</div><div class="dl-date num">' + esc(fmtDate(d.d)) + '</div></div>' +
+    '</article>';
+  };
+
   // Search Autocomplete
   DC.attachAutocomplete = function (inputEl, suggestEl, onPick) {
     if (!inputEl || !suggestEl) return;

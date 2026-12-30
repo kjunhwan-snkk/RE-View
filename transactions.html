@@ -47,40 +47,43 @@
   }
   @media (hover: hover) { .tx-filter-more:hover { border-color: var(--brand-blue); color: var(--brand-blue); } }
   .tx-filter-more .cnt { color: var(--brand-blue); font-weight: 800; }
-  .tx-view-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-btn); overflow: hidden; flex-shrink: 0; }
-  .tx-view-toggle button {
-    height: 26px; padding: 0 9px; border: none; background: var(--paper); color: var(--fc-label);
-    font-size: var(--fs-caption); font-weight: 700; cursor: pointer;
-  }
-  .tx-view-toggle button.on { background: var(--brand-navy); color: #fff; }
   .tx-sel {
     width: 100%; height: 33px; padding: 0 5px; border-radius: var(--radius-btn);
     border: 1px solid var(--line); background: var(--bg);
     font-size: var(--fs-label); font-weight: 500; color: var(--ink); min-width: 0;
   }
   @media (max-width: 420px) { .tx-sel { font-size: var(--fs-label); padding: 0 4px; } }
-  .tx-summary-bar {
-    padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    flex-shrink: 0;
-  }
-  .tx-summary-title { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); }
-  .tx-summary-sub { font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
+  .tx-summary-bar { padding: 12px 16px; background: var(--paper); border-bottom: 1px solid #e4ede7; flex-shrink: 0; }
+  .tx-sheet-grab { display: none; }
+  .tx-sumrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .tx-sumrow .dc-btn { flex-shrink: 0; min-height: 36px; font-size: var(--fs-label); }
+  .tx-summary-title { font-size: 17px; font-weight: 700; color: var(--brand-navy); line-height: 1.35; }
+  .tx-summary-sub { font-size: var(--fs-label); color: var(--muted); margin-top: 1px; }
+  .tx-note { font-size: var(--fs-label); color: var(--muted); line-height: 1.6; margin-top: 8px; }
+  .tx-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 16px; background: var(--paper); border-bottom: 1px solid #e4ede7; flex-shrink: 0; }
+  .tx-vt { display: flex; align-items: center; color: #9aa8a1; font-size: var(--fs-body); } .tx-vt i { font-style: normal; }
+  .tx-vt button { border: 0; background: none; min-height: 36px; padding: 0 6px; font-size: var(--fs-body); color: var(--muted); cursor: pointer; } .tx-vt button.on { color: var(--ink); font-weight: 700; }
+  .tx-dl { padding: 0 16px; }
+  /* 조건 버튼과 조건 창 */
+  .tx-shell { position: relative; }
+  .tx-cond { position: absolute; z-index: 38; top: 10px; left: 14px; width: 372px; min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 9px 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: var(--fs-body); font-weight: 700; color: var(--ink); cursor: pointer; }
+  .tx-cond-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tx-cond i { font-style: normal; color: #9aa8a1; }
+  .tx-cond b { margin-left: auto; flex-shrink: 0; background: var(--brand-navy); color: #fff; font-size: var(--fs-label); font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .tx-cond:focus-visible, .tx-sgg-item:focus-visible, .tx-vt button:focus-visible, .tx-filter-more:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+  .tx-grab, .tx-ftitle { display: none; }
+  .tx-fok { width: 100%; min-height: 40px; margin-top: 12px; }
+  .tx-side { padding-top: 62px; }
   .tx-list {
-    flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    flex: 1; overflow-y: auto; background: var(--paper);
   }
   .tx-sgg-item {
-    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-btn);
-    padding: 11px 14px; display: flex; align-items: center; justify-content: space-between;
-    cursor: pointer; transition: border-color .15s; flex-shrink: 0;
+    width: 100%; min-height: 46px; padding: 0 16px; border: 0; background: transparent; cursor: pointer; text-align: left; color: var(--ink);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; position: relative;
   }
-  @media (hover: hover) { .tx-sgg-item:hover { border-color: var(--brand-blue); } }
-  .tx-sgg-name { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); }
-  .tx-sgg-meta { font-size: var(--fs-label); color: var(--muted); margin-top: 2px; }
-  .tx-sgg-cnt {
-    font-size: var(--fs-body); font-weight: 800; color: var(--brand-blue);
-    background: var(--brand-blue-soft); padding: 4px 10px; border-radius: var(--radius-chip); flex-shrink: 0;
-  }
+  .tx-sgg-item::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; border-bottom: 1px solid #e4ede7; }
+  @media (hover: hover) { .tx-sgg-item:hover { background: #f3f8f5; } }
+  .tx-sgg-name { font-size: var(--fs-h3); font-weight: 700; min-width: 0; } .tx-sgg-name small { font-size: var(--fs-body); font-weight: 300; color: var(--muted); margin-left: 7px; white-space: nowrap; }
+  .tx-sgg-cnt { font-size: var(--fs-h3); font-weight: 700; flex-shrink: 0; }
 
   .tx-map-wrap { flex: 1; position: relative; height: 100%; background: #dde8e1; }
   #nmap { width: 100%; height: 100%; }
@@ -90,11 +93,8 @@
     background: rgba(17, 43, 35, .86); color: #fff; font-size: var(--fs-label); font-weight: 600;
     padding: 5px 12px; border-radius: var(--radius-chip); pointer-events: none; white-space: nowrap;
   }
-  .tx-mask-note { font-size: var(--fs-caption); color: var(--muted); margin-top: 6px; line-height: 1.4; }
-
-  .sum-basis { color: var(--muted); font-weight: 500; }
   .tx-empty { padding: 24px; text-align: center; color: var(--muted); font-size: var(--fs-body); }
-  .tx-table-wrap { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: auto; }
+  .tx-table-wrap { background: var(--paper); overflow: auto; }
   .tx-table { width: 100%; border-collapse: collapse; font-size: var(--fs-label); min-width: 640px; }
   .tx-table th {
     position: sticky; top: 0; z-index: 2; background: #eef3ef; color: var(--brand-navy);
@@ -141,10 +141,20 @@
     .tx-shell { flex-direction: column-reverse; height: auto; }
     .tx-map-wrap { height: 44vh; min-height: 290px; flex: none; }
     .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
-    /* Keep list compact (~8 sgg rows) with inner scroll box */
-    .tx-list { max-height: 460px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .tx-side { padding-top: 0; overflow: visible; }
+    .tx-list { overflow: visible; }
+    .tx-summary-bar { border-radius: 14px 14px 0 0; margin-top: -14px; position: relative; z-index: 40; padding-top: 8px; }
+    .tx-sheet-grab { display: block; width: 36px; height: 4px; border-radius: 2px; background: #d3e0d8; margin: 0 auto 8px; }
+    .tx-side { border-top: 0; }
+    .tx-cond { left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 104px); top: 14px; border-color: transparent; box-shadow: var(--shadow); }
+    .tx-fbg:not([hidden]) { position: fixed; inset: 0; z-index: 105; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; }
+    .tx-fbg .tx-filters { width: 100%; max-height: 88vh; overflow-y: auto; border: 0; border-radius: 18px 18px 0 0; padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); }
+    .tx-grab { display: block; width: 36px; height: 4px; border-radius: 2px; background: #d3e0d8; margin: 2px auto 12px; }
+    .tx-ftitle { display: block; font-size: 17px; font-weight: 700; color: var(--brand-navy); margin-bottom: 14px; }
+    .tx-sel { height: 44px; background: var(--paper); font-size: var(--fs-body); padding: 0 8px; } .tx-filter-row { margin-bottom: 9px; gap: 8px; grid-template-columns: 38px minmax(0,1fr) minmax(0,1fr); } .tx-filter-row.g2 { grid-template-columns: 38px minmax(0,1fr) 38px minmax(0,1fr); } .tx-flabel { font-size: var(--fs-label); }
+    .tx-filter-more { height: 38px; padding: 0 14px; font-size: var(--fs-label); } .tx-fok { min-height: 48px; font-size: var(--fs-h3); }
     /* 모바일: 네이버 지도 확대·축소(좌상단)와 겹치지 않게 가장자리 메뉴를 아래쪽 구석에 둔다 */
-    .tx-map-wrap .dc-edge-dock { top: auto; bottom: 22px; transform: none; }
+    .tx-map-wrap .dc-edge-dock { top: auto; bottom: 34px; transform: none; }
   }
 </style>
 </head>
@@ -152,8 +162,12 @@
 <nav id="dc-nav"></nav>
 
 <main class="tx-shell">
+  <button type="button" class="tx-cond" id="tx-cond" aria-haspopup="dialog" aria-expanded="false"><span class="tx-cond-t" id="tx-cond-t">서울 · 10억+</span><svg class="ic-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><b class="num" id="tx-cond-n">-</b></button>
   <aside class="tx-side">
-    <div class="tx-filters">
+    <div class="tx-fbg" id="tx-fbg" hidden>
+    <div class="tx-filters" role="dialog" aria-label="조건 설정">
+      <div class="tx-grab"></div>
+      <h2 class="tx-ftitle">조건 설정</h2>
       <div class="tx-filter-row">
         <span class="tx-flabel">지역</span>
         <select id="f-sido" class="tx-sel" aria-label="시도 선택">
@@ -221,22 +235,25 @@
           </select>
         </div>
       </div>
-      <button type="button" class="tx-filter-more" id="tx-filter-more" aria-expanded="false">필터 더보기 ▾</button>
-      <div class="tx-mask-note">지번은 국토부 공개자료 기준 · 2026.12 이후 공개분은 일부 마스킹(*) · <b>지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다.</b></div>
+      <button type="button" class="tx-filter-more" id="tx-filter-more" aria-expanded="false">유형·면적·연식</button>
+      <button type="button" class="dc-btn dc-btn-navy tx-fok" id="tx-fok">보기</button>
+    </div>
     </div>
 
     <div class="tx-summary-bar">
-      <div>
-        <div class="tx-summary-title" id="tx-sum-title">불러오는 중...</div>
-        <div class="tx-summary-sub num" id="tx-sum-sub"></div>
-      </div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <div class="tx-view-toggle" id="tx-view-toggle">
-          <button type="button" data-view="card" class="on">카드</button>
-          <button type="button" data-view="table">표</button>
+      <div class="tx-sheet-grab" aria-hidden="true"></div>
+      <div class="tx-sumrow">
+        <div>
+          <h1 class="tx-summary-title" id="tx-sum-title">불러오는 중</h1>
+          <div class="tx-summary-sub num"><span id="tx-sum-sub"></span> <button type="button" class="ic-i" id="tx-info" aria-expanded="false" aria-label="집계 기준 자세히"></button></div>
         </div>
-        <button type="button" class="dc-btn fs-label" id="btn-back-sgg" hidden style="padding:5px 10px">전체 지역</button>
+        <button type="button" class="dc-btn" id="btn-back-sgg" hidden>전체 지역</button>
       </div>
+      <div class="tx-note" id="tx-info-t" hidden></div>
+    </div>
+    <div class="tx-tools" id="tx-tools">
+      <div class="sg-seg" id="tx-sort" role="group" aria-label="정렬"><button type="button" data-k="d">최신순</button><button type="button" data-k="p">금액순</button><button type="button" data-k="lppp">평당가순</button></div>
+      <div class="tx-vt" id="tx-view-toggle" role="group" aria-label="보기 방식"><button type="button" data-view="card">목록</button><i>·</i><button type="button" data-view="table">표</button></div>
     </div>
 
     <div class="tx-list" id="tx-list"></div>
@@ -319,8 +336,14 @@
   function summaryLine(rows) {
     var sum = rows.reduce(function (a, d) { return a + (d.p || 0); }, 0);
     var med = DC.median(rows.map(function (d) { return d.lppp; }));
-    return "거래 " + DC.num(rows.length) + "건 · 합계 " + DC.fmtEok(sum) + " · 중위 " + DC.fmtPpp(med) +
-      "<span class=\"sum-basis\"> (기준: " + periodLabel() + ")</span>";
+    var sggMode = S.sg === "all" && !S.dong;
+    DC.$("#tx-cond-n").textContent = DC.num(rows.length) + "건";
+    DC.$("#tx-fok").textContent = DC.num(rows.length) + "건 보기";
+    var reg = S.dong || (S.sg !== "all" && DC.sggMap[S.sg] ? DC.sggMap[S.sg].name : S.sido);
+    var n = advCount();
+    DC.$("#tx-cond-t").innerHTML = DC.esc(reg) + " <i>·</i> " + DC.formatYearLabel(S.selectedYears, 2022).replace(/ \(.*\)$/, "") + " <i>·</i> " + S.minEok + "억+" + (n ? " <i>·</i> 조건 " + n : "");
+    DC.$("#tx-info-t").innerHTML = "거래 " + DC.num(rows.length) + "건, 합계 " + DC.fmtEok(sum) + " (기준: " + periodLabel() + "). 지번은 국토부 공개자료 기준이며 2026년 12월 이후 공개분은 일부가 가려져 있습니다(*). 지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다.";
+    return "중위 " + DC.fmtPpp(med) + (sggMode ? " · 거래량순" : " · 합계 " + DC.fmtEok(sum));
   }
 
   var MAP = { map: null, ready: false, cad: null, iw: null, clickMarker: null, markers: [], circles: [], geoTimer: null, geoQueue: [] };
@@ -566,13 +589,15 @@
     var shell = document.querySelector(".tx-shell");
     if (shell) shell.classList.toggle("table-mode", S.view === "table");
     var toggle = DC.$("#tx-view-toggle");
-    if (toggle) toggle.style.display = (S.sg === "all" && !S.dong) ? "none" : "";
+    DC.$("#tx-tools").hidden = S.sg === "all" && !S.dong;
+    var sk = S.view === "card" && ["d", "p", "lppp"].indexOf(S.sort.key) < 0 ? "d" : S.sort.key;
+    DC.$$("#tx-sort button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-k") === sk && (S.view === "card" || S.sort.dir === "desc")); });
     DC.$$("#tx-view-toggle button").forEach(function (b) {
       b.classList.toggle("on", b.getAttribute("data-view") === S.view);
     });
 
     if (S.sg === "all" && !S.dong) {
-      DC.$("#tx-sum-title").textContent = (S.sido === "수도권" ? "수도권" : S.sido) + " 시군구별 실거래";
+      DC.$("#tx-sum-title").textContent = "시군구별 실거래";
       DC.$("#tx-sum-sub").innerHTML = summaryLine(rows);
 
       var groups = {};
@@ -584,13 +609,7 @@
       var gArr = Object.values(groups).sort(function (a, b) { return b.list.length - a.list.length; });
       DC.$("#tx-list").innerHTML = gArr.map(function (g, idx) {
         var gm = DC.median(g.list.map(function (d) { return d.lppp; }));
-        return '<div class="tx-sgg-item" data-sg="' + g.code + '">' +
-          '<div>' +
-            '<div class="tx-sgg-name">' + (idx + 1) + '. ' + (S.sido === "수도권" ? g.sido + " " : "") + DC.esc(g.name) + '</div>' +
-            '<div class="tx-sgg-meta num">중위 ' + DC.fmtPpp(gm) + '</div>' +
-          '</div>' +
-          '<span class="tx-sgg-cnt num">' + DC.num(g.list.length) + '건</span>' +
-        '</div>';
+        return '<button type="button" class="tx-sgg-item" data-sg="' + g.code + '"><span class="tx-sgg-name"><span class="num">' + (idx + 1) + '.</span> ' + (S.sido === "수도권" ? g.sido + " " : "") + DC.esc(g.name) + '<small class="num">' + DC.fmtPpp(gm) + '</small></span><span class="tx-sgg-cnt num">' + DC.num(g.list.length) + '건</span></button>';
       }).join("") || '<div class="tx-empty">조건에 맞는 거래가 없습니다.</div>';
 
       DC.$$(".tx-sgg-item").forEach(function (el) {
@@ -660,16 +679,16 @@
       }
     } else {
       var sggObj = DC.sggMap[S.sg];
-      DC.$("#tx-sum-title").textContent = (sggObj ? sggObj.name : "") + " " + (S.dong || "") + " 실거래";
+      DC.$("#tx-sum-title").textContent = ((sggObj ? sggObj.name + " " : "") + (S.dong ? S.dong + " " : "")) + "실거래";
       DC.$("#tx-sum-sub").innerHTML = summaryLine(rows);
 
       var showLimit = S.listLimit || 120;
-      var ordered = S.view === "table" ? sortRows(rows) : rows;
+      var ordered = S.view === "table" ? sortRows(rows) : sk === "d" ? rows : rows.slice().sort(function (a, b) { return (b[sk] || 0) - (a[sk] || 0); });
       var showRows = ordered.slice(0, showLimit);
       var restCnt = Math.max(0, rows.length - showRows.length);
       DC.$("#tx-list").innerHTML = (S.view === "table"
         ? (showRows.length ? renderTable(showRows) : '<div class="tx-empty">조건에 맞는 거래가 없습니다.</div>')
-        : (showRows.map(function (d) { return DC.renderDealCard(d); }).join("") || '<div class="tx-empty">조건에 맞는 거래가 없습니다.</div>')) +
+        : ((showRows.length ? '<div class="tx-dl">' + showRows.map(function (d) { return DC.renderDealRow(d); }).join("") + "</div>" : "") || '<div class="tx-empty">조건에 맞는 거래가 없습니다.</div>')) +
         (restCnt > 0
           ? '<div class="tx-more-box"><div>상위 <b class="num">' + showRows.length + '건</b> 표시 · 나머지 <b class="num">' + restCnt + '건</b> 남음</div>' +
             '<button type="button" class="dc-btn" id="tx-more-btn">더 보기 (' + DC.num(restCnt) + '건 남음)</button></div>'
@@ -772,6 +791,28 @@
     };
   });
 
+  DC.$$("#tx-sort button").forEach(function (b) {
+    b.onclick = function () {
+      S.sort = { key: b.getAttribute("data-k"), dir: "desc" };
+      try { localStorage.setItem("review.tx.sort", JSON.stringify(S.sort)); } catch (e) {}
+      render();
+    };
+  });
+
+  // 조건 창 열고 닫기 (휴대폰은 아래에서 올라오는 창, 넓은 화면은 목록 위에 펼침)
+  var condBtn = DC.$("#tx-cond"), fbg = DC.$("#tx-fbg");
+  function openCond(v) {
+    fbg.hidden = !v; condBtn.setAttribute("aria-expanded", v ? "true" : "false");
+    document.body.style.overflow = v && window.innerWidth <= 860 ? "hidden" : "";
+    if (v) DC.$("#f-sido").focus({ preventScroll: true });
+  }
+  condBtn.onclick = function () { openCond(fbg.hidden); };
+  DC.$("#tx-fok").onclick = function () { openCond(false); condBtn.focus({ preventScroll: true }); };
+  fbg.addEventListener("click", function (e) { if (e.target === fbg) openCond(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !fbg.hidden && !document.querySelector(".dc-yr-pop")) { openCond(false); condBtn.focus({ preventScroll: true }); } });
+  var infoBtn = DC.$("#tx-info"); infoBtn.innerHTML = DC.icoInfo;
+  infoBtn.onclick = function () { var t = DC.$("#tx-info-t"); t.hidden = !t.hidden; infoBtn.setAttribute("aria-expanded", !t.hidden); };
+
   // 필터 더보기 (유형·규모는 기본 숨김)
   var adv = DC.$("#tx-filter-adv"), moreBtn2 = DC.$("#tx-filter-more");
   function advCount() {
@@ -784,7 +825,7 @@
   }
   function syncMoreBtn() {
     var n = advCount();
-    moreBtn2.innerHTML = "필터 더보기 ▾" + (n ? ' <span class="cnt">' + n + '</span>' : "");
+    moreBtn2.innerHTML = "유형·면적·연식" + (n ? ' <span class="cnt">' + n + '</span>' : "") + DC.icoChev;
     moreBtn2.setAttribute("aria-expanded", adv.hidden ? "false" : "true");
   }
   moreBtn2.onclick = function () { adv.hidden = !adv.hidden; syncMoreBtn(); };

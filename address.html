@@ -77,23 +77,22 @@
     background: var(--paper); border-bottom: 1px solid var(--line);
     padding: 14px 16px 0; flex-shrink: 0;
   }
-  .ad-kicker { font-size: var(--fs-label); font-weight: 700; color: var(--muted); }
-  .ad-title { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); margin-top: 2px; line-height: 1.25; }
+  .ad-title { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); line-height: 1.3; }
 
   .ad-tabs {
-    display: flex; gap: 4px; margin-top: 12px; padding-bottom: 10px;
+    display: flex; gap: 2px; margin-top: 8px;
   }
   .ad-tab {
-    flex: 1; height: 32px; border-radius: var(--radius-btn); border: 1px solid transparent;
-    background: transparent; color: var(--fc-label); font-size: var(--fs-body); font-weight: 700;
+    flex: 1; height: 40px; border-radius: 0; border: 0;
+    background: transparent; color: var(--muted); font-size: var(--fs-body); font-weight: 700;
     cursor: pointer; transition: all .15s; white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
   }
   /* 터치 기기에서 탭을 누른 뒤 이전 탭에 :hover 회색 배경이 남지 않도록 hover 가능한 기기에서만 적용 */
-  @media (hover: hover) { .ad-tab:hover { background: var(--bg); color: var(--ink); } }
+  @media (hover: hover) { .ad-tab:hover { color: var(--ink); } }
   .ad-tab:focus { outline: none; }
   .ad-tab:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
-  .ad-tab.on { background: var(--brand-navy); color: #fff; }
+  .ad-tab.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--brand-navy); }
 
   .ad-body {
     flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
@@ -243,15 +242,7 @@
     .rep-calc-tbl th, .rep-calc-tbl td { padding: 4px 4px; }
   }
   .rep-sheet h2.rep-addr { white-space: nowrap; font-size: var(--fs-h2); }
-  @media (max-width: 640px) { .rep-sheet h2.rep-addr { white-space: normal; font-size: var(--fs-h3); } }
-  .ad-vol-banner {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    background: linear-gradient(120deg, #112b23 0%, #006839 100%); color: #fff;
-    border-radius: var(--radius-btn); padding: 11px 13px; font-size: var(--fs-body); font-weight: 700;
-    box-shadow: var(--shadow-sm);
-  }
-  .ad-vol-banner span { font-size: var(--fs-label); color: #cce3d6; font-weight: 600; }
-  @media (hover: hover) { .ad-vol-banner:hover { filter: brightness(1.06); } }
+  @media (max-width: 640px) { .rep-sheet h2.rep-addr { white-space: normal; font-size: var(--fs-h2); text-wrap: balance; line-height: 1.35; } }
   .ad-sub-warn { font-size: var(--fs-label); color: #8c5412; margin-top: 6px; font-weight: 600; }
 
   /* ===== 대상 필지 (다필지 합산) ===== */
@@ -306,7 +297,7 @@
   @media (max-width: 900px) {
     .ad-map-hint { display: none !important; }
     .ad-pick-banner { top: 58px; bottom: auto; left: 10px; right: 10px; transform: none; width: auto; max-width: none; }
-    .ad-map-wrap { height: 38vh; min-height: 250px; }
+    .ad-map-wrap { height: 32vh; min-height: 240px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
     .ad-search-box { top: 10px; left: 10px; width: calc(100% - 20px); }
     /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
@@ -432,6 +423,62 @@
   .dc-ref-row { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:13px; color:var(--fc-label); line-height:1.45; }
   .dc-ref-row .num, .dc-step-row > .num { white-space:nowrap; flex-shrink:0; }
   .dc-cross-warn { background:#fdf1e3; border:1px solid #eddcb0; color:#7a4d00; border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5; }
+
+  /* ===== 화면 정리 (2026-12-31) ===== */
+  .ad-body > * { flex-shrink: 0; }
+  .ad-parcel-addrow .dc-search-wrap { width: 100%; }
+  .ov-hero { background: var(--brand-navy); color: #fff; border-radius: var(--radius-card); padding: 16px 16px 14px; }
+  .ov-hero-k { font-size: var(--fs-label); color: #bcd6c8; }
+  .ov-hero-v { font-size: 27px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; } .ov-hero-v small { font-size: var(--fs-h3); font-weight: 500; letter-spacing: 0; }
+  .ov-hero-s { font-size: var(--fs-body); color: #dbeae2; }
+  .ov-hero-f { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 8px; font-size: var(--fs-label); color: #cce3d6; } .ov-hero-f b { color: #fff; font-weight: 700; } .ov-hero-f .up { color: #ff9a8d; } .ov-hero-f .dn { color: #93b6fb; }
+  .ov-hero-b { width: 100%; min-height: 44px; margin-top: 13px; border: 0; border-radius: var(--radius-btn); background: #fff; color: var(--brand-navy); font-size: var(--fs-h3); font-weight: 700; cursor: pointer; }
+  .pl { padding: 2px 2px; border-bottom: 1px solid #dfe8e2; }
+  .pl.multi { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 8px 14px 12px; }
+  .pl-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; font-size: 14px; color: var(--fc-label); } .pl-line b { color: var(--ink); font-weight: 700; }
+  .pl-add { flex-shrink: 0; min-height: 34px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--brand-blue); font-size: var(--fs-label); font-weight: 700; cursor: pointer; }
+  .pl-info { font-size: var(--fs-label); color: var(--muted); line-height: 1.6; padding: 0 0 11px; }
+  .pl .ad-parcel-box { background: none; border: 0; padding: 0; } .pl .ad-parcel-addbox { margin: 2px 0 10px; } .pl .ad-parcel-msg { margin: 0 0 9px; }
+  .ad-fold { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); }
+  .ad-fold > summary, a.ad-fold { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 7px; min-height: 52px; padding: 0 16px; font-size: var(--fs-h3); font-weight: 700; color: var(--brand-navy); }
+  .ad-fold > summary::-webkit-details-marker { display: none; }
+  .ad-fold > summary > span, a.ad-fold > span { margin-left: auto; font-size: var(--fs-label); font-weight: 300; color: var(--muted); } .ad-fold .ic-chev { color: var(--muted); }
+  .ad-fold-b { padding: 0 16px 16px; }
+  .ov-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: var(--fs-body); color: var(--fc-label); padding: 10px 0; border-top: 1px solid #e4ede7; } .ov-kv b { text-align: right; color: var(--ink); font-weight: 700; }
+  .k3 { display: grid; grid-template-columns: 1fr 1fr 1.18fr; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); }
+  .k3 > div { padding: 12px 6px 11px 14px; min-width: 0; } .k3 > div + div { border-left: 1px solid #e4ede7; }
+  .k3 span { display: block; font-size: var(--fs-label); color: var(--muted); } .k3 b { display: block; font-size: 18px; font-weight: 700; color: var(--ink); margin-top: 3px; line-height: 1.3; white-space: nowrap; } .k3 b small { font-size: var(--fs-body); font-weight: 300; color: var(--fc-label); } .k3 b.sm { font-size: var(--fs-h3); line-height: 23px; }
+  .k3.in { border: 0; border-top: 1px solid #e4ede7; border-radius: 0; margin-top: 12px; } .k3.in > div { padding: 12px 4px 0 14px; } .k3.in > div:first-child { padding-left: 0; }
+  .nt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .nv { display: flex; align-items: center; color: #9aa8a1; } .nv i { font-style: normal; } .nv button { border: 0; background: none; min-height: 36px; padding: 0 5px; font-size: var(--fs-body); color: var(--muted); cursor: pointer; } .nv button.on { color: var(--ink); font-weight: 700; }
+  .dl-list .deal-num-badge { width: 21px; height: 21px; margin-top: 1px; font-size: var(--fs-caption); }
+  .sth { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; } .sth h2, .sth h3 { font-size: 16px; font-weight: 700; color: var(--brand-navy); } .sth a { font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); padding: 8px 0; } .sth small { font-size: var(--fs-label); color: var(--muted); } .sth small b { color: var(--ink); font-weight: 700; } .sth strong { font-size: 14px; font-weight: 700; color: var(--brand-blue); }
+  .mb { display: flex; align-items: flex-end; gap: 6px; height: 128px; margin-top: 8px; }
+  .mb-c { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; } .mb-c i { width: 100%; background: #8ec2a7; border-radius: 4px 4px 0 0; } .mb-c.hi i { background: var(--brand-blue); } .mb-c.pv i { background: #d9e8df; }
+  .mb-c span { font-size: var(--fs-label); font-weight: 700; color: var(--ink); margin-bottom: 4px; white-space: nowrap; } .mb-c.pv span { color: #8c5412; } .mb-c em { font-style: normal; font-size: var(--fs-label); color: var(--muted); height: 20px; line-height: 22px; white-space: nowrap; }
+  .bar100 { display: flex; gap: 2px; height: 13px; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+  .tb5 { width: 100%; border-collapse: collapse; font-size: 14px; } .tb5 th { font-size: var(--fs-label); font-weight: 300; color: var(--muted); text-align: right; padding: 5px 0; } .tb5 td { text-align: right; padding: 8px 0; border-top: 1px solid #e4ede7; } .tb5 th:first-child, .tb5 td:first-child { text-align: left; } .tb5 td:first-child { font-weight: 700; } .tb5 i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  .pk-bar { height: 6px; border-radius: 3px; background: #dfeae4; overflow: hidden; margin: 7px 0 11px; } .pk-bar i { display: block; height: 100%; background: var(--brand-blue); border-radius: 3px; }
+  .pk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pk-sel { position: relative; display: inline-flex; } .pk-sel select { appearance: none; -webkit-appearance: none; height: 36px; padding: 0 25px 0 12px; field-sizing: content; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font-size: var(--fs-label); font-weight: 700; color: var(--ink); cursor: pointer; } .pk-sel .ic-chev { position: absolute; right: 9px; top: 11px; pointer-events: none; }
+  .pk-n { margin-left: auto; font-size: var(--fs-label); color: var(--muted); white-space: nowrap; } .pk-n button { border: 0; background: none; padding: 9px 0; font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); cursor: pointer; }
+  .pk-list { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+  .pk-list .dc-pick-item { border: 0; border-bottom: 1px solid #e4ede7; border-radius: 0; background: transparent; padding: 11px 14px; } .pk-list .dc-pick-item:last-child { border-bottom: 0; } .pk-list .dc-pick-item.checked { background: #eef6f1; }
+  .pk-t { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; } .pk-t strong { font-weight: 700; color: var(--ink); } .pk-t span { flex-shrink: 0; font-size: var(--fs-label); color: var(--muted); }
+  .pk-p { font-size: 14px; font-weight: 700; color: var(--brand-blue); margin-top: 1px; } .pk-p span { font-size: var(--fs-body); } .pk-m { font-size: var(--fs-label); color: var(--muted); margin-top: 1px; }
+  .rep-sheet .kpi-row-4 { gap: 0; border: 1px solid var(--line); border-radius: var(--radius-card); } .rep-sheet .kpi-row-4 .kpi { border: 0; border-radius: 0; background: none; padding: 10px 12px; } .rep-sheet .kpi-row-4 .kpi + .kpi { border-left: 1px solid #e4ede7; } .rep-sheet .kpi-row-4 strong { display: block; margin-top: 2px; }
+  .rep-one { font-size: var(--fs-body); color: var(--fc-label); padding: 6px 0 4px; } .rep-one b { color: var(--ink); font-weight: 700; } .rep-one button { border: 0; background: none; padding: 8px 6px; font-size: var(--fs-body); font-weight: 700; color: var(--brand-blue); cursor: pointer; }
+  .rep-zone summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 5px; min-height: 24px; } .rep-zone summary::-webkit-details-marker { display: none; } .rep-zone div { font-size: var(--fs-label); color: var(--fc-label); line-height: 1.55; padding-top: 4px; }
+  .rep-near > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 12px; border-bottom: 1px solid var(--line); font-size: var(--fs-h3); font-weight: 700; color: var(--brand-navy); } .rep-near > summary::-webkit-details-marker { display: none; } .rep-near > summary span { margin-left: auto; font-size: var(--fs-label); font-weight: 300; color: var(--muted); }
+  .rep-cards { border: 1px solid var(--line); border-radius: var(--radius-card); padding: 0 12px; } .rep-c { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e4ede7; } .rep-c:last-child { border-bottom: 0; } .rep-c > span { font-size: var(--fs-label); color: var(--muted); padding-top: 2px; } .rep-c > div { flex: 1; min-width: 0; } .rep-c > div:last-child { flex: 0 0 auto; text-align: right; } .rep-c b { display: block; font-size: 14px; font-weight: 700; } .rep-c small { display: block; font-size: var(--fs-label); color: var(--muted); } .rep-c > div:last-child small { color: var(--brand-blue); font-weight: 700; }
+  .rep-sheet .dc-cross-warn { margin-top: 10px; }
+  .only-n { display: none; }
+  @media screen and (max-width: 640px) {
+    .only-n { display: block; } .only-w { display: none; }
+    .rep-calc-tbl.nodesc th:nth-child(3), .rep-calc-tbl.nodesc td:nth-child(3) { display: none; } .rep-calc-tbl.nodesc th, .rep-calc-tbl.nodesc td { padding: 6px 4px; font-size: var(--fs-label); }
+    .rep-sheet .kpi-row-4 .kpi:nth-child(3) { border-left: 0; } .rep-sheet .kpi-row-4 .kpi:nth-child(n+3) { border-top: 1px solid #e4ede7; }
+  }
+  .ov-hero-b:focus-visible, .pl-add:focus-visible, .nv button:focus-visible, .pk-n button:focus-visible, .ad-fold > summary:focus-visible, a.ad-fold:focus-visible, .rep-near > summary:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -502,7 +549,6 @@
 
   <aside class="ad-panel">
     <div class="ad-panel-head">
-      <div class="ad-kicker">선택한 대상지</div>
       <h1 class="ad-title" id="ad-h1">불러오는 중...</h1>
 
       <div class="ad-tabs" role="tablist">
@@ -1328,6 +1374,14 @@
     return (zones.length ? zones : names).slice(0, 2).join("·");
   }
 
+  // "제2종일반주거지역, 제3종일반주거지역" → "제2·3종일반주거"
+  function zoneTiny(landUse) {
+    var t = String(useZoneShort(landUse) || "").split("·").map(function (z) { return z.replace(/지역$/, "").trim(); }).filter(Boolean);
+    var m = t.map(function (z) { return /^제(\d)종(.+)$/.exec(z); });
+    if (t.length > 1 && m.every(Boolean) && m.every(function (x) { return x[2] === m[0][2]; })) return "제" + m.map(function (x) { return x[1]; }).join("·") + "종" + m[0][2];
+    return DC.esc(t.join("·"));
+  }
+
   function parcelItemHtml(r) {
     var meta = [];
     if (r.jimok) meta.push("지목 " + DC.esc(r.jimok));
@@ -1356,11 +1410,11 @@
       sum.push('개별공시지가 합계 <b class="num">' + DC.fmtEok(g.total) + '</b>' +
         (g.n > 1 ? ' <span class="ad-parcel-sub">(면적가중 평균 ' + DC.fmtPpp(g.ppp) + ')</span>' : ''));
     }
-    return '<div class="ad-sec" id="ad-parcel-sec">' +
-      '<div class="ad-sec-head" style="margin-bottom:8px">' +
-        '<h3>대상 필지 <span class="fs-caption" style="color:var(--muted); font-weight:600">' + (isMultiParcel() ? '2개 이상 필지 합산 검토' : '필지 1개') + '</span></h3>' +
-        '<button type="button" class="dc-btn fs-label" id="ad-parcel-add" style="padding:5px 10px">＋ 필지 추가</button>' +
-      '</div>' +
+    var multi = isMultiParcel();
+    var third = S.tab === "overview" ? zoneTiny((S.targetDeal || {}).landUse) : (g.ppp > 0 ? '공시지가 <span class="num">' + DC.fmtPpp(g.ppp) + '</span>' : '');
+    return '<div class="pl' + (multi ? ' multi' : '') + '" id="ad-parcel-sec">' +
+      '<div class="pl-line"><span><b>' + (cs.length > 1 ? cs.length + '필지 합산' : '1필지') + '</b> · <span class="num">' + (la > 0 ? DC.fmtArea(la) : '면적 미확인') + '</span>' + (third ? ' · ' + third : '') + '</span>' +
+        '<button type="button" class="pl-add" id="ad-parcel-add" aria-label="필지 추가">＋ 필지</button></div>' +
       '<div class="ad-parcel-box">' +
         '<div class="ad-parcel-addbox" id="ad-parcel-addbox"' + (S.parcelPickMode ? '' : ' hidden') + '>' +
           '<div class="ad-parcel-addrow">' +
@@ -1375,11 +1429,10 @@
           '</div>' +
           '<div class="ad-parcel-addhint">주소를 입력하거나 <b>지도를 클릭(탭)</b>해 추가할 필지를 선택하세요.</div>' +
         '</div>' +
-        '<div class="ad-parcel-list">' + rows.map(parcelItemHtml).join("") + '</div>' +
-        '<div class="ad-parcel-sum">' + sum.join(' · ') + '</div>' +
         (S.parcelMsg ? '<div class="ad-parcel-msg">' + DC.esc(S.parcelMsg) + '</div>' : '') +
-        '<div class="ad-parcel-note">대표 필지를 기준으로 인근 실거래·상권·지도를 조회하고, 대지면적과 공시지가는 체크한 필지를 합산해 가격을 계산합니다.' +
-          (isMultiParcel() ? ' 건물 잔존가치는 대표 필지 기준입니다.' : '') + '</div>' +
+        (multi ? '<div class="ad-parcel-list">' + rows.map(parcelItemHtml).join("") + '</div>' +
+          '<div class="ad-parcel-sum">' + sum.join(' · ') + '</div>' +
+          '<div class="ad-parcel-note">대지면적과 공시지가는 체크한 필지를 합산하고, 주변 거래와 건물 잔존가치는 대표 필지 기준입니다.</div>' : '') +
       '</div>' +
     '</div>';
   }
@@ -2502,13 +2555,8 @@
         if (b2) b2.onclick = function () { closeInfoPanel(); switchTab("dealcheck"); };
       };
       if (isNarrow()) {
-        // 같은 대상지에서는 자동으로 다시 열지 않는다 (필지 추가·삭제 후 재렌더링 때 시트가 덮지 않도록)
-        var shEl = document.getElementById("ad-sheet");
-        var sheetOpen = !!(shEl && shEl.classList.contains("on"));
-        if (!S.parcelPickMode && (sheetOpen || S.sheetFor !== S.addr)) {
-          S.sheetFor = S.addr;
-          openInfoPanel(iwHtml, bindTargetIw);
-        }
+        // 휴대폰은 같은 내용이 바로 아래에 있어 정보창을 띄우지 않는다
+        closeInfoPanel();
       } else {
         closeInfoPanel();
         MAP.iw.setContent(iwHtml);
@@ -2727,6 +2775,9 @@
       if (d.k === "토지") typeTxt = (d.fl || d.ba) ? "토지 (지상 건물 있음)" : "토지";
       var baTxt = d.ba ? DC.fmtArea(d.ba) : (d.fl ? '구조 ' + DC.esc(d.fl) : '');
       var aggObj = { la: aggLa(), gongsi: aggGongsi() };
+      var scaleTxt = d.fl
+        ? (d.fl + (d.yb ? ' · ' + d.yb + '년 준공' : ''))
+        : (d.yb ? d.yb + '년 준공' : '');
       var kvItems = [
         { k: '유형 · 주용도', v: typeTxt },
         { k: '최근 거래가', v: (d.p ? DC.fmtEok(d.p) + ' <span class="fs-label" style="font-weight:500; color:var(--muted)">(' + DC.fmtDate(d.d) + ')</span>' : ''), num: true },
@@ -2741,26 +2792,16 @@
       var kvHtml = '<div class="ad-kv-grid">' + (kvShown.length ? kvShown.map(function (it) {
         return '<div class="ad-kv"><span>' + it.k + '</span><strong class="' + (it.num ? "num" : "") + '">' + (it.v || DC.empty()) + '</strong></div>';
       }).join("") : '<div class="ad-kv" style="grid-column:1/-1"><span>표시할 항목</span><strong>' + DC.empty() + '</strong></div>') + '</div>';
-      var scaleTxt = d.fl
-        ? (d.fl + (d.yb ? ' · ' + d.yb + '년 준공' : ''))
-        : (d.yb ? d.yb + '년 준공' : '');
 
       var sang = nearestSangwon(S.targetLat, S.targetLng);
       var flow = landFlow(S.dcRadiusM);
       var ovR = S.dcRadiusM;
-      var sangHtml =
-        '<div class="ad-sec">' +
-          '<div class="ad-sec-head"><h3>입지 · 상권</h3><span class="dc-chip gray">참고자료</span></div>' +
-          '<div style="background:#f7fbf9;border:1px solid var(--line);border-radius:10px;padding:11px 12px">' +
-            '<div class="fs-body" style="font-weight:800; color:var(--brand-navy)">' + (sang && sang.inside ? DC.esc(sang.name) + ' 상권 인접 (약 ' + Math.round(sang.dist) + 'm)' : '공공 상권 경계 밖') + '</div>' +
-            '<p class="fs-label" style="color:var(--muted); margin-top:5px; line-height:1.55">' +
-              (sang && sang.inside
-                ? '주요 상권 중심점 기준 약 ' + Math.round(sang.dist) + 'm 거리입니다. 상권 경계는 공개 상권분석 데이터 연동 전이라 중심점 거리로만 표시합니다.'
-                : (sang ? '가장 가까운 주요 상권은 ' + DC.esc(sang.name) + '(약 ' + Math.round(sang.dist) + 'm)입니다. 대상지 좌표가 자체 상권 중심점 반경에 포함되지 않습니다.' : '상권 정보를 계산하지 못했습니다.')) +
-            '</p>' +
-            '<div class="fs-caption" style="color:var(--muted); margin-top:6px">출처: 주요 상권 중심점 자체 기준 · 서울시·소상공인 공공 상권 경계 미연동</div>' +
-          '</div>' +
-        '</div>';
+      var sangHtml = '<div class="pl"><div class="pl-line"><span>입지 · 상권 <b>' + (sang && sang.inside ? DC.esc(sang.name) + ' 상권 인접' : '공공 상권 경계 밖') + '</b>' + (sang ? ' · ' + (sang.inside ? '' : DC.esc(sang.name) + ' ') + '<span class="num">' + Math.round(sang.dist) + 'm</span>' : '') + '</span>' +
+        '<button type="button" class="ic-i" data-info="ov-sang" aria-expanded="false" aria-label="입지·상권 기준 자세히">' + DC.icoInfo + '</button></div>' +
+        '<p class="pl-info" id="ov-sang" hidden>' + (sang && sang.inside
+          ? '주요 상권 중심점 기준 약 ' + Math.round(sang.dist) + 'm 거리입니다.'
+          : (sang ? '가장 가까운 주요 상권은 ' + DC.esc(sang.name) + '(약 ' + Math.round(sang.dist) + 'm)입니다. 대상지가 자체 상권 중심점 반경에 들어가지 않습니다.' : '상권 정보를 계산하지 못했습니다.')) +
+          ' 서울시·소상공인 공공 상권 경계는 연동하지 않아 중심점 거리로만 표시합니다.</p></div>';
 
       var lastY = flow.yearMeds.length ? flow.yearMeds[flow.yearMeds.length - 1] : null;
       var trendLbl = flow.trend == null ? '-' : (flow.trend > 0 ? '상승' : flow.trend < 0 ? '하락' : '보합');
@@ -2776,21 +2817,20 @@
           }).join("")
         : '<tr><td colspan="3" class="is-empty">표본 없음</td></tr>';
       var flowBasis = "반경 " + ovR + "m · 최근 3년";
-      var flowLine = "거래 <b class=\"num\">" + DC.num(flow.n) + "건</b> · 중위 <b class=\"num\">" +
-        (flow.med ? DC.fmtPpp(flow.med) : "-") + "</b> · 3년 흐름 <b>" + trendLbl +
-        "</b> <span class=\"sum-basis\">(기준: " + flowBasis + ")</span>";
+      var heroHtml =
+        '<section class="ov-hero"><div class="ov-hero-k">주변 토지 시세 · ' + flowBasis + '</div>' +
+          (flow.med ? '<div class="ov-hero-v num">' + DC.fmtPppShort(flow.med).replace("/평", "") + '<small>/평 (중위)</small></div>' : '<div class="ov-hero-v">거래 없음</div>') +
+          '<div class="ov-hero-s num">' + (flow.n ? '주요 거래 범위 ' + DC.fmtPppShort(flow.q25).replace("/평", "") + ' ~ ' + DC.fmtPppShort(flow.q75) : '반경을 넓혀 확인해 주세요') + '</div>' +
+          '<div class="ov-hero-f"><span>표본 <b class="num">' + DC.num(flow.n) + '건</b></span><span>3년 흐름 <b class="' + (flow.trend > 0 ? 'up' : flow.trend < 0 ? 'dn' : '') + '">' + trendLbl + '</b></span>' +
+            (aggObj.gongsi.ppp ? '<span>공시지가 <b class="num">' + DC.fmtPpp(aggObj.gongsi.ppp) + '</b></span>' : '') + '</div>' +
+          '<button type="button" class="ov-hero-b" id="ov-go-dc">사례 비교로 적정가 산출 →</button></section>';
       var flowHtml =
-        '<div class="ad-sec">' +
-          '<div class="ad-sec-head"><h3>주변 토지가격 흐름</h3><span class="dc-chip gray">' + flowBasis + '</span></div>' +
-          '<div class="ad-summary-line num">' + flowLine + '</div>' +
-          '<div class="ad-kpi-row" style="grid-template-columns:repeat(2,1fr)">' +
-            '<div class="kpi"><span class="kpi-label">주요 거래 범위</span><strong class="kpi-val-sm num">' + (flow.n ? DC.fmtPppShort(flow.q25) + '~' + DC.fmtPppShort(flow.q75) : '-') + '</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">3년 흐름</span><strong class="kpi-val-sm">' + trendLbl + '</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">유효 표본</span><strong class="kpi-val-sm num">' + flow.n + '건 · 최근 1년 ' + flow.recentN + '건</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">대상지 접도</span><strong class="kpi-val-sm">' + (d.roadFlag ? '도로 ' + DC.esc(d.roadFlag) : '도로 접함 여부 미확인') + '</strong></div>' +
+        '<details class="ad-fold" id="ov-fold"><summary>근거·사례 보기 <span>산출 근거 · 표 · 지도</span>' + DC.icoChev + '</summary><div class="ad-fold-b">' +
+          '<div class="ov-kv">' +
+            '<span>250m 중위</span><b class="num">' + DC.fmtPppShort(med250) + '</b>' +
+            '<span>최근 1년 거래</span><b class="num">' + flow.recentN + '건</b>' +
+            '<span>대상지 접도</span><b>' + (d.roadFlag ? '도로 ' + DC.esc(d.roadFlag) : '미확인') + '</b>' +
           '</div>' +
-          '<details class="ad-details">' +
-            '<summary>근거 보기 ▾</summary>' +
             '<div class="ad-details-body">' +
               '<ul class="fs-label">' +
                 '<li>비교사례를 보정하기 위해 주변 <b>반경 ' + ovR + 'm·최근 3년</b> 범위로 넓혀 반영했습니다.</li>' +
@@ -2799,21 +2839,16 @@
                 (gapTxt ? '<li>' + gapTxt + '</li>' : '') +
               '</ul>' +
             '</div>' +
-          '</details>' +
-          '<details class="ad-details">' +
-            '<summary>표로 보기 ▾</summary>' +
             '<div class="ad-details-body">' +
               '<table class="ad-tbl"><thead><tr><th>연도</th><th>거래</th><th>중위 평당가</th></tr></thead><tbody>' + yearRows + '</tbody></table>' +
             '</div>' +
-          '</details>' +
-          '<button type="button" class="dc-btn fs-label" id="ov-flow-go" style="width:100%; height:34px; margin-top:10px">적용 사례 확인하기 →</button>' +
-        '</div>';
+          '<button type="button" class="dc-btn" id="ov-go-deals" style="width:100%; min-height:40px; margin-top:12px">주변 거래를 지도에서 보기 →</button>' +
+        '</div></details>';
 
       body.innerHTML =
+        heroHtml +
         parcelBoxHtml() +
-        '<a class="ad-vol-banner" href="volume.html?address=' + encodeURIComponent(d.addr) + '">' +
-          '<span class="fs-body" style="color:#fff; font-weight:700">이 ' + (aggActive() ? checkedParcelRows().length + '필지로' : '필지로') + ' 신축 규모·수지 검토하기</span>' +
-          '<span>규모검토 →</span></a>' +
+        sangHtml +
         '<div class="ad-sec">' +
           '<div class="ad-sec-head">' +
             '<h2>대상 부동산 정보</h2>' +
@@ -2825,8 +2860,6 @@
           kvHtml +
           '<div style="margin-top:8px"><button type="button" class="ad-empty-toggle" id="ov-empty-toggle">빈 항목 숨기기 ' + (S.hideEmpty ? '✓' : '') + '</button></div>' +
         '</div>' +
-        sangHtml +
-        flowHtml +
         '<div class="ad-sec" id="ov-manual-box" style="' + ((d.la > 0 && !S.showManualBox) ? 'display:none;' : '') + 'border-color:var(--brand-blue);background:#f6faf7">' +
           '<div class="ad-sec-head" style="margin-bottom:8px">' +
             '<h3 class="fs-h3" >' + (isMultiParcel() ? '대표 필지' : '미등록 필지') + ' 공부 제원 입력 · 자동 조회</h3>' +
@@ -2843,26 +2876,11 @@
             '<button type="button" class="dc-btn dc-btn-navy fs-body" id="ov-save-manual" style="flex:1; height:34px">저장 후 가격검토 →</button>' +
           '</div>' +
           '<div class="fs-label" style="margin-top:10px; padding-top:9px; border-top:1px dashed var(--line); color:var(--muted)">토지대장·공시지가·건물 연면적은 저장된 공공데이터 연동으로 자동 조회됩니다.</div>' +
-          '</div>' +
         '</div>' +
-        '<div class="ad-sec">' +
-          '<div class="ad-sec-head">' +
-            '<div><div class="fs-label" style="color:var(--muted); font-weight:700">반경 ' + ovR + 'm · 최근 3년</div><h3>주변 실거래 요약</h3></div>' +
-            '<button type="button" class="dc-btn fs-label" id="ov-go-deals" style="padding:6px 12px">지도에서 보기 →</button>' +
-          '</div>' +
-          '<div class="ad-kpi-row">' +
-            '<div class="kpi"><span class="kpi-label">최근 거래</span><strong class="kpi-val num">' + nearR.length + '건</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(medR) + '</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">250m 중위</span><strong class="kpi-val num">' + DC.fmtPppShort(med250) + '</strong></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="ad-sec">' +
-          '<div class="ad-sec-head">' +
-            '<div><div class="fs-label" style="color:var(--muted); font-weight:700">인근 유사 사례 비교</div><h3>주변 사례 가격검토</h3></div>' +
-            '<button type="button" class="dc-btn dc-btn-navy fs-label" id="ov-go-dc" style="padding:6px 12px">가격검토 →</button>' +
-          '</div>' +
-          '<p class="fs-body" style="color:var(--muted)">주변 유사 거래 3~10건을 선택해 토지 보정 적정가(비준가격)를 산출합니다.</p>' +
-        '</div>';
+        flowHtml +
+        '<a class="ad-fold ad-vol-banner" href="volume.html?address=' + encodeURIComponent(d.addr) + '">신축 규모·수지 검토 <span>규모검토 ›</span></a>';
+      DC.$$("#ad-body [data-info]").forEach(function (b) { b.onclick = function () { var t = document.getElementById(b.getAttribute("data-info")); t.hidden = !t.hidden; b.setAttribute("aria-expanded", t.hidden ? "false" : "true"); }; });
+      var fold = DC.$("#ov-fold"); fold.open = !!S.ovFold; fold.ontoggle = function () { S.ovFold = fold.open; };
       DC.$("#ov-detail-btn").onclick = function () { DC.openDetailModal(d); };
       var emptyToggle = DC.$("#ov-empty-toggle");
       if (emptyToggle) emptyToggle.onclick = function () {
@@ -2891,37 +2909,37 @@
       };
       DC.$("#ov-go-deals").onclick = function () { switchTab("deals"); };
       DC.$("#ov-go-dc").onclick = function () { switchTab("dealcheck"); };
-      var flowGo = DC.$("#ov-flow-go");
-      if (flowGo) flowGo.onclick = function () { switchTab("dealcheck"); };
     } else if (S.tab === "deals") {
       var list = nearbyWithin(S.dcRadiusM, 3).slice(0, 60);
       var ppps = list.map(function (x) { return x.deal.lppp; }).filter(Boolean);
       var med = DC.median(ppps);
       var q25 = DC.quantile(ppps, 0.25), q75 = DC.quantile(ppps, 0.75);
+      var nSort = S.nearSort || "dist", nView = S.nearView || "list";
+      list.forEach(function (x, i) { x.no = i + 1; }); // 번호는 지도 핀과 같게 거리순으로 고정
+      var shown = list.slice();
+      if (nSort === "d") shown.sort(function (a, b) { return a.deal.d < b.deal.d ? 1 : a.deal.d > b.deal.d ? -1 : 0; });
+      if (nSort === "lppp") shown.sort(function (a, b) { return (b.deal.lppp || 0) - (a.deal.lppp || 0); });
+      function noU(v) { return DC.fmtPppShort(v).replace("/평", ""); }
+      function bigU(t) { var m = /^([\d,.~]+)(.*)$/.exec(t); return m ? m[1] + "<small>" + m[2] + "</small>" : t; }
+      var lo = noU(q25), hi = noU(q75), same = lo.slice(-1) === hi.slice(-1);
       body.innerHTML =
-        '<div class="ad-sec">' +
-          '<div class="fs-label" style="color:var(--muted); font-weight:700">반경 ' + S.dcRadiusM + 'm · 최근 3년</div>' +
-          '<h2 class="fs-h2" style="font-weight:800; color:var(--brand-navy); margin-top:2px">주변 실거래</h2>' +
-          '<div class="ad-summary-line num">거래 <b>' + DC.num(list.length) + '건</b> · 합계 <b>' +
-            DC.fmtEok(list.reduce(function (a, x) { return a + (x.deal.p || 0); }, 0)) + '</b> · 중위 <b>' + DC.fmtPpp(med) +
-            '</b> <span class="sum-basis">(기준: 반경 ' + S.dcRadiusM + 'm · 최근 3년)</span></div>' +
-          '<div class="ad-kpi-row">' +
-            '<div class="kpi"><span class="kpi-label">최근 거래</span><strong class="kpi-val num">' + list.length + '건</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(med) + '</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">중간 50%</span><strong class="kpi-val-sm num" style="letter-spacing:-.02em">' + DC.fmtPppShort(q25) + '~' + DC.fmtPppShort(q75) + '</strong></div>' +
-          '</div>' +
-          '<p class="fs-label" style="color:var(--muted); margin-top:10px">지도 번호 또는 아래 거래를 누르면 같은 지도에서 위치를 확인합니다.</p>' +
-        '</div>' +
+        '<div class="k3"><div><span>거래 건수</span><b class="num">' + bigU(DC.num(list.length) + "건") + '</b></div><div><span>중위 평당가</span><b class="num">' + bigU(noU(med)) + '</b></div><div><span>중간 50% 범위</span><b class="num sm">' + (same ? bigU(lo.slice(0, -1) + "~" + hi) : lo + "~" + hi) + '</b></div></div>' +
+        '<div class="nt"><div class="sg-seg" id="n-sort" role="group" aria-label="정렬">' + [["dist", "거리순"], ["d", "최신순"], ["lppp", "평당가순"]].map(function (s) { return '<button type="button" data-k="' + s[0] + '" class="' + (nSort === s[0] ? "on" : "") + '">' + s[1] + '</button>'; }).join("") + '</div>' +
+          '<div class="nv" id="n-view" role="group" aria-label="보기 방식"><button type="button" data-v="card" class="' + (nView === "card" ? "on" : "") + '">카드</button><i>·</i><button type="button" data-v="list" class="' + (nView === "list" ? "on" : "") + '">목록</button></div></div>' +
         '<div class="ad-ref-card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
             '<strong class="fs-body" style="color:var(--brand-navy)">대 · ' + DC.esc(d.shortAddr) + ' (비교 기준)</strong>' +
             '<button type="button" class="deal-detail-btn" id="ref-detail-btn">상세</button>' +
           '</div>' +
-          '<div style="color:var(--fc-label); margin-top:4px" class="num fs-label">토지 ' + DC.fmtArea(d.la) + ' · 연면적 ' + DC.fmtArea(d.ba) + '</div>' +
+          '<div style="color:var(--fc-label); margin-top:4px" class="num fs-label">토지 ' + DC.fmtArea(d.la) + (d.ba ? ' · 연면적 ' + DC.fmtArea(d.ba) : '') + ' · 반경 ' + S.dcRadiusM + 'm · 최근 3년</div>' +
         '</div>' +
-        list.map(function (x, i) {
-          return DC.renderDealCard(x.deal, { num: i + 1, dist: x.dist, approx: !x.exact, hideSummaryLink: true });
-        }).join("");
+        (nView === "list" ? '<div class="dl-list">' : '') +
+        shown.map(function (x) {
+          return nView === "list" ? DC.renderDealRow(x.deal, { num: x.no, dist: x.dist, approx: !x.exact })
+            : DC.renderDealCard(x.deal, { num: x.no, dist: x.dist, approx: !x.exact, hideSummaryLink: true });
+        }).join("") + (nView === "list" ? '</div>' : '');
+      DC.$$("#n-sort button").forEach(function (b) { b.onclick = function () { S.nearSort = b.getAttribute("data-k"); renderPanel(); }; });
+      DC.$$("#n-view button").forEach(function (b) { b.onclick = function () { S.nearView = b.getAttribute("data-v"); renderPanel(); }; });
 
       var refBtn = DC.$("#ref-detail-btn");
       if (refBtn) refBtn.onclick = function () { DC.openDetailModal(d); };
@@ -2952,7 +2970,7 @@
       var mMap = {};
       sgDeals.forEach(function (x) { mMap[x.ym] = (mMap[x.ym] || 0) + 1; });
       var months = Object.keys(mMap).sort().slice(-12);
-      var maxM = Math.max(1, Math.max.apply(null, months.map(function (m) { return mMap[m]; })));
+      var maxM;
 
       var pBuckets = [
         { lbl: "10~30억", fn: function (x) { return x.p < 300000; } },
@@ -2962,38 +2980,34 @@
         { lbl: "300억+", fn: function (x) { return x.p >= 3000000; } }
       ];
 
+      function noU2(v) { return DC.fmtPppShort(v).replace("/평", ""); }
+      function bigU2(t) { var m = /^([\d,.]+)(.*)$/.exec(t); return m ? m[1] + "<small>" + m[2] + "</small>" : t; }
+      var lastYm = latestDealD.slice(0, 7), done = months.filter(function (m) { return m !== lastYm; });
+      maxM = Math.max(1, Math.max.apply(null, done.map(function (m) { return mMap[m]; })));
+      var peakM = done.filter(function (m) { return mMap[m] === maxM; })[0], recM = done[done.length - 1];
+      var bk5 = pBuckets.map(function (bk) { var sub = sgDeals.filter(bk.fn); return { l: bk.lbl, n: sub.length, m: DC.median(sub.map(function (x) { return x.lppp; })) }; });
+      var topB = bk5.slice().sort(function (a, b) { return b.n - a.n; })[0], shB = ["#e3ede7", "#cfe1d7", "#5f9f7f", "#006839", "#a3c7b3"];
+      function pcB(b) { return DC.fmtPct(sgDeals.length ? b.n / sgDeals.length * 100 : 0); }
       body.innerHTML =
         '<div class="ad-sec">' +
-          '<div class="fs-label" style="color:var(--muted); font-weight:700">' + DC.esc(d.sgName) + ' · 최근 1년 (' + statsCut + '~) · 10억+</div>' +
-          '<h2 class="fs-h2" style="font-weight:800; color:var(--brand-navy); margin-top:2px">' + DC.esc(d.sgName) + ' 시장 통계</h2>' +
-          '<div class="ad-kpi-row">' +
-            '<div class="kpi"><span class="kpi-label">거래 건수</span><strong class="kpi-val num">' + DC.num(sgDeals.length) + '건</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(sgMed) + '</strong></div>' +
-            '<div class="kpi"><span class="kpi-label">거래 총액</span><strong class="kpi-val num">' + DC.fmtEokFull(sgSum) + '</strong></div>' +
-          '</div>' +
+          '<div class="sth"><h2>' + DC.esc(d.sgName) + ' 시장</h2><a href="stats.html?sgg=' + encodeURIComponent(d.sg || "") + '">시장분석에서 보기 ›</a></div>' +
+          '<p class="fs-label" style="color:var(--muted)">최근 1년 · 10억+ · 계약일 기준</p>' +
+          '<div class="k3 in"><div><span>거래</span><b class="num">' + bigU2(DC.num(sgDeals.length) + "건") + '</b></div><div><span>중위 평당가</span><b class="num">' + bigU2(noU2(sgMed)) + '</b></div><div><span>거래 총액</span><b class="num">' + bigU2(DC.fmtEokFull(sgSum)) + '</b></div></div>' +
         '</div>' +
         '<div class="ad-sec">' +
-          '<div class="ad-sec-head"><h3>월별 거래량</h3><span class="fs-label" style="color:var(--muted)">최근 12개월</span></div>' +
-          '<div class="st-bars">' +
-            months.map(function (m) {
-              var c = mMap[m];
-              var h = Math.round((c / maxM) * 72);
-              return '<div class="st-bar-col"><span class="st-bar-val num">' + c + '</span><div class="st-bar ' + (c === maxM ? 'hi' : '') + '" style="height:' + h + 'px"></div><span class="st-bar-lbl">' + m.slice(5) + '</span></div>';
+          '<div class="sth"><h3>월별 거래량</h3><small>최근 12개월' + (mMap[lastYm] ? ' · ' + Number(lastYm.slice(5)) + '월 잠정' : '') + '</small></div>' +
+          '<div class="mb" role="img" aria-label="' + months.map(function (m) { return Number(m.slice(5)) + "월 " + mMap[m] + "건"; }).join(", ") + '">' +
+            months.map(function (m, i) {
+              var prov = m === lastYm, h = Math.max(3, Math.min(84, Math.round(mMap[m] / maxM * 78)));
+              return '<div class="mb-c' + (prov ? ' pv' : m === peakM ? ' hi' : '') + '" title="' + m + ' ' + mMap[m] + '건"><span class="num">' + (prov ? '잠정' : m === peakM || m === recM ? mMap[m] : '') + '</span><i style="height:' + h + 'px"></i><em class="num">' + (i === months.length - 1 || (i % 3 === 0 && i < months.length - 2) ? Number(m.slice(5)) + '월' : '') + '</em></div>';
             }).join("") +
           '</div>' +
         '</div>' +
         '<div class="ad-sec">' +
-          '<div class="ad-sec-head"><h3>거래금액 분포</h3><span class="fs-label" style="color:var(--muted)">비중 · 중위 평당가</span></div>' +
-          pBuckets.map(function (bk) {
-            var sub = sgDeals.filter(bk.fn);
-            var pct = sgDeals.length ? (sub.length / sgDeals.length * 100) : 0;
-            var m = DC.median(sub.map(function (x) { return x.lppp; }));
-            return '<div class="st-hrow">' +
-              '<span class="st-hrow-lbl">' + bk.lbl + '</span>' +
-              '<div class="st-hrow-track"><div class="st-hrow-fill" style="width:' + Math.round(pct) + '%"></div></div>' +
-              '<span class="st-hrow-num num">' + pct.toFixed(1) + '% · ' + DC.fmtPppShort(m) + '</span>' +
-            '</div>';
-          }).join("") +
+          '<div class="sth"><h3>거래금액 분포</h3><small class="num">주력 <b>' + topB.l + ' ' + pcB(topB) + '</b></small></div>' +
+          '<div class="bar100" aria-hidden="true">' + bk5.map(function (b, i) { return b.n ? '<i style="flex:' + b.n + ';background:' + shB[i] + '"></i>' : ''; }).join("") + '</div>' +
+          '<table class="tb5"><thead><tr><th>구간</th><th>비중</th><th>중위 평당가</th></tr></thead><tbody>' +
+          bk5.map(function (b, i) { return '<tr><td><i style="background:' + shB[i] + '"></i>' + b.l + '</td><td class="num">' + pcB(b) + '</td><td class="num">' + noU2(b.m) + '</td></tr>'; }).join("") + '</tbody></table>' +
         '</div>';
     } else if (S.tab === "dealcheck") {
       if (!S.dcCalculated) {
@@ -3015,27 +3029,23 @@
         body.innerHTML =
           parcelBoxHtml() +
           '<div class="ad-sec">' +
-            '<h2 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">비슷하다고 생각하는 거래를 골라주세요</h2>' +
-            '<p class="fs-label" style="color:var(--muted); margin-top:4px">대상지와 비교할 거래를 <b>3~10건</b> 선택하세요. 용도·대지규모·위치가 비슷한 사례일수록 가격 검토에 더 도움이 됩니다. <b style="color:var(--brand-blue)">지도에서 사례 핀을 눌러도 바로 선택·해제</b>됩니다. (선택된 핀은 진한 초록, 미선택은 연회색)</p>' +
-            '<div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:12px">' +
-              '<select id="dc-rad-sel" class="tx-sel"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' +
-              '<select id="dc-yr-sel" class="tx-sel"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' +
-              '<button type="button" class="dc-btn dc-btn-navy" id="dc-requery" style="height:34px;padding:0 12px">조회</button>' +
-            '</div>' +
-            '<div class="fs-label" style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:8px; flex-wrap:wrap">' +
-              '<span>후보 <b class="num">' + poolDc.length + '건</b>' + (poolDc.length > listDc.length ? ' 중 <b class="num">' + listDc.length + '건 표시</b>' : '') + ' · <strong class="num" id="dc-pick-count" style="color:var(--brand-blue)">' + pickedCnt + '/10건 선택</strong></span>' +
-              '<button type="button" class="dc-btn fs-label' + (pickedCnt > 0 ? '' : ' dc-btn-navy') + '" id="dc-auto-pick" style="padding:4px 9px" title="' + (pickedCnt > 0 ? '누르면 선택한 사례가 모두 취소됩니다' : '추천 사례로 다시 채웁니다') + '">' + (pickedCnt > 0 ? '선택 전체 취소' : '추천 사례 선택') + '</button>' +
+            '<div class="sth"><h2>비교 사례 선택</h2><strong class="num" id="dc-pick-count">' + pickedCnt + ' / ' + PICK_MAX + '건</strong></div>' +
+            '<div class="pk-bar" aria-hidden="true"><i style="width:' + Math.min(100, pickedCnt / PICK_MAX * 100) + '%"></i></div>' +
+            '<div class="pk-row">' +
+              '<span class="pk-sel"><select id="dc-rad-sel" aria-label="반경"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' + DC.icoChev + '</span>' +
+              '<span class="pk-sel"><select id="dc-yr-sel" aria-label="기간"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' + DC.icoChev + '</span>' +
+              '<span class="pk-n">후보 <span class="num">' + poolDc.length + '건</span> · <button type="button" id="dc-auto-pick">' + (pickedCnt > 0 ? '전체 해제' : '추천 선택') + '</button></span>' +
             '</div>' +
             (pickedCnt === 0
               ? '<div class="dc-empty-note" id="dc-empty-note">사례를 1건 이상 선택하세요 — 목록의 체크박스나 지도 핀을 누르면 선택·해제됩니다.</div>'
               : (pickedCnt < 3 ? '<div class="ad-sub-warn">선택이 3건 미만이면 표본이 적어 산출 신뢰도가 낮습니다.</div>' : '')) +
-            (outlierCnt > 0 ? '<div class="ad-sub-warn">중위 평당가의 1/5 미만·5배 초과 사례 ' + outlierCnt + '건은 추천에서 제외했습니다(최대 10건).</div>' : '') +
+            (outlierCnt > 0 ? '<p class="fs-label" style="color:var(--muted); margin-top:9px">중위 평당가의 1/5 미만·5배 초과 ' + outlierCnt + '건은 추천에서 제외</p>' : '') +
             (d.p ? '<div class="fs-label" style="margin-top:10px; padding:9px 11px; background:#f4f8f4; border:1px solid var(--line); border-radius:9px; color:var(--fc-label)">' +
               '<b style="color:var(--brand-navy)">본건 최근 거래</b> · ' + d.d + ' ' + DC.fmtEokFull(d.p) + ' (' + DC.fmtPpp(d.lppp) + ') ' +
               (targetHist.length > 1 ? '· 동일 필지 이력 ' + targetHist.length + '건(상세)' : '') +
               '</div>' : '') +
           '</div>' +
-          listDc.map(function (x, i) {
+          '<div class="pk-list">' + listDc.map(function (x, i) {
             var k = dealKey(x.deal);
             var chk = !!S.selectedPicks[k];
             var isOut = isOutlierPick(x.deal, stDc);
@@ -3043,24 +3053,22 @@
             return '<label class="dc-pick-item ' + (chk ? 'checked' : '') + '" data-k="' + DC.esc(k) + '">' +
               '<input type="checkbox" ' + (chk ? 'checked' : '') + ' />' +
               '<div style="flex:1;min-width:0">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
-                  '<strong class="fs-body" style="color:var(--brand-navy)">' + (i + 1) + '. ' + DC.esc(x.deal.shortAddr) + '</strong>' +
-                  '<span class="dc-chip gray num">' + (x.exact ? '' : '약 ') + Math.round(x.dist) + 'm</span>' +
-                '</div>' +
-                '<div style="font-weight:800; color:var(--brand-blue); margin-top:3px; white-space:nowrap" class="num fs-body">' + DC.fmtEokFull(x.deal.p) + ' <span class="fs-label" style="color:var(--muted); font-weight:600">(' + DC.fmtPpp(x.deal.lppp) + ')</span></div>' +
-                '<div class="fs-label" style="color:var(--muted); margin-top:2px">' + DC.esc(x.deal.d) + ' · ' + DC.esc(x.deal.k) + ' · 토지 ' + DC.fmtArea(x.deal.la) + '</div>' +
+                '<div class="pk-t"><strong>' + (i + 1) + '. ' + DC.esc(x.deal.shortAddr) + '</strong><span class="num">' + (x.exact ? '' : '약 ') + Math.round(x.dist) + 'm</span></div>' +
+                '<div class="pk-p num">' + DC.fmtEokFull(x.deal.p) + ' <span>(' + DC.fmtPpp(x.deal.lppp) + ')</span></div>' +
+                '<div class="pk-m num">' + DC.esc(DC.fmtDate(x.deal.d)) + ' · ' + DC.esc(x.deal.k) + ' · 토지 ' + DC.fmtArea(x.deal.la) + '</div>' +
                 (isOut || isPkg ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px">' +
                   (isOut ? '<span class="dc-chip" style="background:#fdf1e3;color:#8c5412">극단 이상치 · 추천 제외</span>' : '') +
                   (isPkg ? '<span class="dc-chip gray">동일일·동일단가 묶음 가능성</span>' : '') +
                 '</div>' : '') +
               '</div>' +
             '</label>';
-          }).join("") +
-          '<button type="button" class="dc-btn dc-btn-navy fs-h3" id="dc-calc-btn" style="width:100%; height:44px; position:sticky; bottom:0"' + (pickedCnt === 0 ? ' disabled' : '') + '>선택한 사례로 가격 확인하기 →</button>';
+          }).join("") + '</div>' +
+          (poolDc.length > listDc.length ? '<p class="fs-label" style="color:var(--muted); text-align:center">비슷한 순으로 <span class="num">' + listDc.length + '건</span>까지 표시</p>' : '') +
+          '<button type="button" class="dc-btn dc-btn-navy fs-h3" id="dc-calc-btn" style="width:100%; height:48px; position:sticky; bottom:10px"' + (pickedCnt === 0 ? ' disabled' : '') + '>선택한 ' + pickedCnt + '건으로 가격 확인하기 →</button>';
 
         DC.$("#dc-rad-sel").value = String(S.dcRadiusM);
         DC.$("#dc-yr-sel").value = String(S.dcYears);
-        DC.$("#dc-requery").onclick = function () {
+        DC.$("#dc-rad-sel").onchange = DC.$("#dc-yr-sel").onchange = function () {
           var rSel = Number(DC.$("#dc-rad-sel").value);
           S.dcRadiusM = (S.dcRadiusOptions.indexOf(rSel) >= 0) ? rSel : 500;
           S.dcYears = Number(DC.$("#dc-yr-sel").value);
@@ -3296,11 +3304,11 @@
             '<div class="fs-caption" style="margin-top:5px; color:var(--muted); line-height:1.45; font-weight:500">※ 대표 필지를 기준으로 인근 실거래·입지를 조회하고, 대지면적과 공시지가는 위 필지를 합산했습니다. 건물 잔존가치는 대표 필지 기준입니다.</div>'
             : '') +
           '<div class="rep-sec-title"><span>대상 부동산 개요</span></div>' +
-          '<table class="rep-tbl rep-avoid-break">' +
+          (!d.ba && !complYearLabel(d.yb) && !d.fl && !purpsLabel(d) ? '<p class="rep-one">대지 <b class="num">' + DC.fmtArea(aggLa()) + '</b> · 건물 정보 미등록 <button type="button" class="no-print" id="rep-fill">공부 입력 ›</button></p>' : '<table class="rep-tbl rep-avoid-break">' +
             '<tr><th style="width:17%">유형</th><td style="width:33%">' + DC.esc(typeLabel(d)) + '</td><th style="width:17%">주용도</th><td style="width:33%">' + (purpsLabel(d) ? DC.esc(purpsLabel(d)) : DC.empty()) + '</td></tr>' +
             '<tr><th>대지면적' + (aggActive() ? ' (합산)' : '') + '</th><td class="num">' + DC.fmtArea(aggLa()) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : DC.empty()) + '</td></tr>' +
             '<tr><th>준공연도</th><td>' + (complYearLabel(d.yb) ? '<span class="num">' + complYearLabel(d.yb) + '</span>' : DC.empty()) + '</td><th>규모</th><td>' + (d.fl ? DC.esc(d.fl) : DC.empty()) + '</td></tr>' +
-          '</table>' +
+          '</table>') +
 
           '<div class="rep-sec-title" style="margin-top:14px"><span>입지도 및 토지이용계획</span></div>' +
           '<div class="rep-loc-grid rep-avoid-break">' +
@@ -3321,13 +3329,17 @@
                   (gppp > 0 ? DC.fmtPpp(gppp) + (gtot > 0 ? ' (계 ' + DC.fmtEok(gtot) + ')' : '') : DC.empty()) +
                 '</strong></div>';
               })() +
-              '<div class="rep-land-row"><span>용도지역 · 지구</span><strong>' + (d.landUse ? DC.esc(orderLandUse(String(d.landUse).split(/\s*,\s*/))) : DC.empty()) + '</strong></div>' +
+              '<div class="rep-land-row"><span>용도지역 · 지구</span>' + (function () {
+                if (!d.landUse) return '<strong>' + DC.empty() + '</strong>';
+                var all = String(d.landUse).split(/\s*,\s*/).filter(Boolean), zn = all.filter(function (z) { return /지역$/.test(z) && useZoneShort(z); }).length || 1;
+                return '<details class="rep-zone"><summary><strong>' + (zoneTiny(d.landUse) || DC.esc(all[0])) + '지역' + (all.length > zn ? ' 외 ' + (all.length - zn) + '건' : '') + '</strong>' + DC.icoChev + '</summary><div>' + DC.esc(orderLandUse(all)) + '</div></details>';
+              })() + '</div>' +
               '<div class="rep-land-row"><span>지목 / 대지면적' + (aggActive() ? ' (합산)' : '') + '</span><strong class="kpi-val num">' + DC.esc(d.jimok || '대') + ' / ' + DC.fmtArea(aggLa()) + '</strong></div>' +
-              '<div class="rep-land-row"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
+              '<div class="rep-land-row only-w"><span>출처</span><strong>국토교통부 VWorld 공간정보</strong></div>' +
               (function () {
                 var zg = zoneGuide(d.landUse);
                 if (!zg) return '';
-                return '<div class="fs-caption" style="margin-top:8px; padding-top:7px; border-top:1px dashed var(--line); line-height:1.6; font-weight:500; color:var(--muted)">' +
+                return '<div class="fs-caption only-w" style="margin-top:8px; padding-top:7px; border-top:1px dashed var(--line); line-height:1.6; font-weight:500; color:var(--muted)">' +
                   '<div><span style="color:var(--brand-navy)">건축 가능 용도</span> ' + DC.esc(zg.use) + '</div>' +
                   '<div><span style="color:var(--brand-navy)">건폐율</span> ' + zg.bc + ' 이하 · <span style="color:var(--brand-navy)">용적률</span> ' + zg.far + ' <span>(법정 상한 · 조례로 조정)</span></div>' +
                 '</div>';
@@ -3338,7 +3350,7 @@
           (valR ?
             '<div class="rep-page-break">' +
               '<div class="rep-sec-title"><span>가격 산정 근거 (산식)</span></div>' +
-              '<table class="rep-tbl rep-calc-tbl rep-avoid-break">' +
+              '<table class="rep-tbl rep-calc-tbl rep-avoid-break nodesc">' +
                 '<tr><th>항목</th><th style="text-align:right">금액 / 단가</th><th>산출 설명</th></tr>' +
                 '<tr><td>비교사례 보정 단가</td><td class="num" style="text-align:right">' + DC.fmtPpp(valR.rawEstLandPpp) + '</td><td>사례(시점·규모·용도지역·도로 보정)와 지역 규칙, 비슷한 물건의 공시지가 배수를 섞은 값</td></tr>' +
                 (valR.gongsiMultApplied > 0 ? '<tr><td>입지·공시지가 배수 보정</td><td class="num" style="text-align:right"><b>' + DC.fmtPpp(valR.estLandPpp) + '</b></td><td>' + gongsiMultLabel(valR) + ' — 공시지가(' + DC.fmtPppShort(valR.gongsiPpp) + ') 기준, 사례 중위값(' + DC.fmtPppShort(valR.rawEstLandPpp) + ')이 하한보다 낮아 상향 보정</td></tr>' : '') +
@@ -3351,11 +3363,17 @@
                 (valR.gongsiMultApplied > 0 && valR.hasArea ? '<tr><td>참고 · 하한 적용 전</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.noFloorTotal) + '</td><td>사례 중위값만 적용한 가격</td></tr>' : '') +
                 (valR.crossTotal > 0 ? '<tr><td>교차검증</td><td class="num" style="text-align:right">' + DC.fmtEokFull(valR.crossTotal) + '</td><td>' + crossRowText(valR) + '</td></tr>' : '') +
               '</table>' +
+              (valR.hasArea && valR.maxAdj > 0 && (valR.estLandPpp > valR.maxAdj || valR.estLandPpp < valR.minAdj)
+                ? '<div class="dc-cross-warn rep-avoid-break"><b>확인 필요</b> · 보정 토지단가 ' + DC.fmtPpp(valR.estLandPpp) + '이 사례 단가 범위(' + DC.fmtPppShort(valR.minAdj).replace("/평", "") + '~' + DC.fmtPppShort(valR.maxAdj) + ')보다 ' + (valR.estLandPpp > valR.maxAdj ? '높음' : '낮음') + '. 공시지가 배수와 지역 규칙이 사례 평균보다 크게 반영됨</div>' : '') +
               crossWarnHtml(valR, "dc-cross-warn rep-avoid-break") +
               '<div class="rep-sec-title" style="margin-top:16px"><span>선택 비교사례 상세 및 보정내역</span></div>' +
               (valR.recentGapPct != null && Math.abs(valR.recentGapPct) >= 30 && !aggActive()
                 ? '<div class="rep-callout rep-avoid-break" style="background:#fdf1e3;border-color:#eddcb0;color:#7a4d00">본건 최근 거래(' + d.d + ' ' + DC.fmtEokFull(valR.recentP) + ') 대비 비준가격 차이 <b>' + (valR.recentGapPct >= 0 ? '+' : '') + valR.recentGapPct.toFixed(1) + '%</b> — 사례 구성과 보정 기준을 재검토하세요.</div>' : '') +
-              '<div class="rep-tbl-scroll"><table class="rep-tbl rep-avoid-break">' +
+              '<div class="rep-cards only-n">' + valR.picks.map(function (p, i) {
+                var pd = p.item.deal;
+                return '<div class="rep-c"><span class="num">' + (i + 1) + '</span><div><b>' + DC.esc(pd.shortAddr) + '</b><small class="num">' + DC.fmtDate(pd.d) + ' · 토지 ' + DC.fmtPppShort(p.rawPpp).replace("/평", "") + ' → 보정 ' + DC.fmtPppShort(p.adjPpp) + '</small></div><div><b class="num">' + DC.fmtEok(pd.p) + '</b><small class="num">' + (p.outlier ? '제외' : '비중 ' + p.share.toFixed(0) + '%') + '</small></div></div>';
+              }).join("") + '</div>' +
+              '<div class="rep-tbl-scroll only-w"><table class="rep-tbl rep-avoid-break">' +
                 '<tr><th>#</th><th>소재지 (계약일)</th><th style="text-align:right">거래금액 (건물분)</th><th style="text-align:right">순수토지<br>평단가</th><th style="text-align:right">시점수정</th><th style="text-align:right">보정 후</th><th style="text-align:right">산정</th><th style="text-align:right">거리</th></tr>' +
                 valR.picks.map(function (p, i) {
                   var pd = p.item.deal;
@@ -3378,7 +3396,7 @@
               '</div>' +
             '</div>' : '') +
 
-          '<div class="rep-sec-title" style="margin-top:16px"><span>주변 주요 실거래 (반경 ' + repR + 'm 내)</span></div>' +
+          '<details class="rep-near"' + (isNarrow() ? '' : ' open') + '><summary>주변 주요 실거래 (' + repR + 'm) <span class="num">' + nearTableRows.length + '건</span>' + DC.icoChev + '</summary>' +
           '<div class="rep-tbl-scroll"><table class="rep-tbl rep-avoid-break">' +
             '<tr><th>구분</th><th>계약일</th><th>소재지</th><th style="text-align:right">거래금액</th><th style="text-align:right">토지면적</th><th style="text-align:right">평당가</th><th style="text-align:right">거리</th></tr>' +
             '<tr class="is-target"><td>대상지</td><td>' + (d.d || '-') + '</td><td>' + DC.esc(d.shortAddr) + '</td><td class="num" style="text-align:right">' + (d.p ? DC.fmtEok(d.p) : '-') + '</td><td class="num" style="text-align:right">' + DC.fmtArea(aggActive() ? aggLa() : d.la) + '</td><td class="num" style="text-align:right">' + (d.lppp ? DC.fmtPppShort(d.lppp) : '-') + '</td><td class="num" style="text-align:right">0m</td></tr>' +
@@ -3386,7 +3404,7 @@
               return '<tr><td>주변</td><td>' + x.deal.d + '</td><td>' + DC.esc(x.deal.shortAddr) + '</td><td class="num" style="text-align:right">' + DC.fmtEok(x.deal.p) + '</td><td class="num" style="text-align:right">' + DC.fmtArea(x.deal.la) + '</td><td class="num" style="text-align:right">' + DC.fmtPppShort(x.deal.lppp) + '</td><td class="num" style="text-align:right">' + (x.exact ? '' : '약 ') + Math.round(x.dist) + 'm</td></tr>';
             }).join("") +
           '</table></div>' +
-          '<div class="fs-caption" style="margin-top:6px; color:var(--muted); line-height:1.45; font-weight:500">※ 지번은 국토부 공개자료 기준입니다(2026.12 이후 공개분은 일부 마스킹, 건축HUB로 1:1 확인된 필지만 복원).</div>' +
+          '<div class="fs-caption" style="margin-top:6px; color:var(--muted); line-height:1.45; font-weight:500">※ 지번은 국토부 공개자료 기준입니다(2026.12 이후 공개분은 일부 마스킹, 건축HUB로 1:1 확인된 필지만 복원).</div></details>' +
 
           '<div style="margin-top:16px; padding:10px 12px; background:var(--bg); border-radius:8px; color:var(--muted); line-height:1.5" class="rep-avoid-break fs-label">' +
             '※ 본 검토서는 국토교통부 실거래가 공개자료에 기초한 참고자료이며, 법적 감정평가서가 아닙니다. 임대차 관계·권리관계·내부 상태 등에 따라 실제 거래가격과 차이가 발생할 수 있습니다.<br/>' +
@@ -3394,6 +3412,8 @@
           '</div>' +
         '</div>';
 
+      var fillB = DC.$("#rep-fill");
+      if (fillB) fillB.onclick = function () { S.showManualBox = true; switchTab("overview"); var mb = DC.$("#ov-manual-box"); if (mb) mb.scrollIntoView({ block: "center" }); };
       var miniEl = document.getElementById("rep-mini-map");
       if (miniEl && typeof naver !== "undefined" && naver.maps) {
         var rLL = new naver.maps.LatLng(S.targetLat, S.targetLng);
@@ -3430,6 +3450,11 @@
     bindParcelBox();
     updateCrossLinks();
   }
+
+  // 인쇄·PDF에는 접힌 내용도 모두 펼쳐서 넣는다
+  var printOpened = [];
+  window.addEventListener("beforeprint", function () { printOpened = DC.$$(".rep-sheet details:not([open])"); printOpened.forEach(function (x) { x.open = true; }); });
+  window.addEventListener("afterprint", function () { printOpened.forEach(function (x) { x.open = false; }); });
 
   DC.$$(".ad-tab").forEach(function (btn) {
     btn.addEventListener("click", function () { switchTab(btn.getAttribute("data-tab")); });
