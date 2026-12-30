@@ -101,7 +101,7 @@
   function gname(c) { var g = DC.sggMap && DC.sggMap[c]; return g ? g.name : ""; }
   var FLAG = { "기": ["변경 전 값", 1], "불": ["고시와 다름", 1], "비": ["고시와 비교 불가", 0] };
   function farHtml(d, i) {
-    if (!d || !d.f) return '<p class="udp-none">' + (i.nw ? "최근 구역 번호가 바뀐 곳이라 아직 수치를 모으지 못했습니다. " : "") + "개별 시행지침 확인 필요</p>";
+    if (!d || !d.f) return '<p class="udp-none">' + (i.nw ? "새로 고시된 구역이라 서울시 공개 지도에 아직 수치가 없습니다. " : "") + "개별 시행지침 확인 필요</p>";
     var tot = d.f.reduce(function (s, r) { return s + r[5]; }, 0);
     var row = function (r) {
       var fl = FLAG[r[6]], name = r[6].charAt(0) === "=" ? r[6].slice(1) : "", cnt = r[5] ? r[5].toLocaleString() + "개 획지" + (tot > r[5] ? " (" + Math.round(r[5] / tot * 100) + "%)" : "") : "";
