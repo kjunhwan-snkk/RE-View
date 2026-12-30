@@ -818,17 +818,6 @@ body.rp-preview .rp-page {
   .vs-biz-kpis { grid-template-columns: 1fr; }
 }
 
-/* --- 모바일: 상단 액션 버튼 2×2로 접어 한 줄 넘침 방지 --- */
-@media (max-width: 640px) {
-  .vs-head-top { flex-wrap: wrap; gap: 8px; }
-  .vs-head-top > div:last-child {
-    width: 100%; display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px;
-  }
-  .vs-head-top > div:last-child > .dc-btn {
-    width: 100%; height: 34px; padding: 0 6px; font-size: var(--fs-label); white-space: nowrap;
-  }
-}
-
 /* 표 열 폭 세부 조정 */
 .rp-tbl-biz { margin-top: 3.5mm; }
 .rp-tbl-biz th:nth-child(1) { width: 22mm; }
@@ -878,3 +867,60 @@ body.rp-preview .rp-page {
 .vs-details > summary { cursor: pointer; list-style: none; font-size: var(--fs-caption); font-weight: 700; color: var(--brand-blue); }
 .vs-details > summary::-webkit-details-marker { display: none; }
 .vs-note-line { font-size: var(--fs-caption); color: var(--muted); line-height: 1.5; margin-top: 4px; }
+
+/* ===== 화면 정리 (2026-12-31) ===== */
+.vs-h1 { margin-top: 0; }
+.vs-head-actions { display: flex; gap: 8px; margin-top: 12px; max-width: 460px; }
+.vs-head-actions .dc-btn { min-height: 40px; font-size: var(--fs-body); }
+.vs-head-actions #vs-save { flex: 1 1 auto; } .vs-head-actions #vs-price-link { flex: 0 0 auto; padding: 0 16px; }
+.vs-head-actions.is-empty #vs-find { display: none; } .vs-head-actions.is-empty { position: absolute; right: 16px; top: 2px; }
+.vs-head { position: relative; } .vs-head:has(.is-empty) .vs-h1 { padding-right: 48px; }
+.vs-more { position: relative; display: flex; } .vs-more-b { width: 42px; padding: 0; } .vs-more svg { width: 18px; height: 18px; }
+.vs-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 95; min-width: 164px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 28px rgba(17,43,35,.16); padding: 5px; }
+.vs-menu.up { top: auto; bottom: calc(100% + 8px); }
+.vs-menu button, .vs-bottombar .vs-menu button { display: block; width: 100%; height: 42px; padding: 0 12px; border: 0; background: none; box-shadow: none; text-align: left; font-size: var(--fs-body); font-weight: 600; color: var(--ink); border-radius: 7px; cursor: pointer; }
+@media (hover: hover) { .vs-menu button:hover { background: var(--bg); } }
+.vs-ex { cursor: pointer; border: 1px solid var(--line); background: #fff !important; min-height: 30px; }
+.vs-usebar-meta { display: block; }
+.vs-ub-line { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--fs-label); color: var(--fc-label); } .vs-ub-line em { font-style: normal; }
+.vs-ub-line button { display: inline-flex; align-items: center; gap: 3px; border: 0; background: none; padding: 7px 0; font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); cursor: pointer; }
+.vs-ub-all { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 5px; }
+.vs-dl { width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid #eddcb0; border-radius: var(--radius-btn); background: #fdf6e6; color: #7a5312; font-size: var(--fs-body); text-align: left; cursor: pointer; } .vs-dl b { font-weight: 700; } .vs-dl em { font-style: normal; white-space: nowrap; }
+.vs-sum { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; }
+.vs-sum > div { padding: 11px 14px; min-width: 0; border-top: 1px solid #e4ede7; } .vs-sum .vs-sum-top { grid-column: 1 / -1; border-top: 0; background: #f1f8f4; }
+.vs-sum span { display: block; font-size: var(--fs-label); font-weight: 600; color: var(--fc-label); } .vs-sum strong { display: block; font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.35; } .vs-sum .vs-sum-top strong { font-size: 26px; letter-spacing: -.02em; } .vs-sum em { display: block; font-style: normal; font-size: var(--fs-label); color: var(--muted); } .vs-sum .warn strong { color: var(--up); }
+.vf { border-top: 1px dashed #d5e2da; margin-top: 8px; }
+.vf > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 42px; font-size: var(--fs-label); } .vf > summary::-webkit-details-marker { display: none; }
+.vf > summary b { font-size: var(--fs-body); font-weight: 700; color: var(--brand-blue); } .vf > summary span { margin-left: auto; color: var(--muted); } .vf > summary .ic-chev { color: var(--muted); } .vf > summary em { font-style: normal; } .vf-b { padding-bottom: 6px; }
+.vf .vf { margin-top: 0; }
+.vf + .vf { margin-top: 0; }
+.vf .vs-seg { margin-bottom: 8px; } .vf .vs-seg button { min-height: 36px; }
+.wn { color: #a35a08 !important; }
+.vs-notes { margin: 2px 0 0; padding-left: 15px; font-size: var(--fs-label); line-height: 1.6; color: var(--fc-label); } .vs-notes li + li { margin-top: 3px; }
+.vs-pl-act { display: flex; gap: 14px; margin-top: 4px; } .vs-pl-act button { border: 0; background: none; padding: 8px 0 2px; font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); cursor: pointer; }
+.vs-seg.soft { flex-wrap: nowrap; background: #e6eee9; padding: 3px; border-radius: 10px; gap: 2px; } .vs-seg.soft button { flex: 1; height: 36px; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 2px; } .vs-seg.soft button.on { background: var(--paper); color: var(--brand-navy); box-shadow: 0 1px 3px rgba(17,43,35,.12); } .vs-seg.sub { margin-top: 5px; }
+.vs-ctl { margin-bottom: 15px; } .vs-ctl-head { margin-bottom: 3px; } .vs-ctl-head > span { font-weight: 600; }
+.vs-bigsel, #in-parkmode, #in-coretype { width: 100%; height: 40px !important; border: 1px solid var(--line); border-radius: var(--radius-btn) !important; background-color: #fff; color: var(--ink); font-size: var(--fs-body) !important; padding: 0 10px !important; }
+.vs-use-sel { height: 34px !important; border-radius: var(--radius-btn) !important; padding: 0 6px; min-width: 116px; } #vs-panel-use .vs-def { align-items: center; }
+.vs-use-audit.ok .vs-ua-head b { display: flex; align-items: center; gap: 5px; } .vs-ua-head span { font-size: var(--fs-label); }
+.vs-use-kv { gap: 0; border: 1px solid var(--line); border-radius: var(--radius-btn); overflow: hidden; } .vs-use-kv > div { border: 0; border-radius: 0; background: none; padding: 9px 13px; } .vs-use-kv > div:nth-child(even) { border-left: 1px solid #e4ede7; } .vs-use-kv > div:nth-child(n+3) { border-top: 1px solid #e4ede7; } .vs-use-kv span { font-size: var(--fs-label); font-weight: 300; } .vs-use-kv b { font-size: var(--fs-h3); font-weight: 700; }
+.vs-dlaw > summary { list-style: none; cursor: pointer; padding: 6px 0; font-size: var(--fs-label); color: var(--fc-label); } .vs-dlaw > summary::-webkit-details-marker { display: none; } .vs-dlaw > summary b { color: var(--brand-blue); font-weight: 700; white-space: nowrap; }
+.vs-applybar .dc-btn { height: 42px; font-size: var(--fs-body); }
+.vs-field input, .vs-field select { height: 38px; }
+.vs-card-head h2 { white-space: nowrap; }
+.vs-bottombar .vs-more { flex: 1 1 0; } .vs-bottombar .vs-more > button { width: 100%; display: flex; align-items: center; justify-content: center; }
+.vf > summary:focus-visible, .vs-dl:focus-visible, .vs-ub-line button:focus-visible, .vs-menu button:focus-visible, .vs-dlaw > summary:focus-visible, .vs-pl-act button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 1px; }
+#vs-biz-ret { margin-top: 4px; }
+@media (max-width: 640px) {
+  .vs-viewer:not([data-view="parking"]) .vs-legend { display: none; }
+  .vs-wide { display: none; }
+  .vs-head-actions { max-width: none; } .vs-usebar { display: block; padding: 10px 12px 6px; }
+  .vs-usebar-l select { height: 40px; } .vs-usebar-meta { padding-top: 5px; }
+}
+@media (min-width: 900px) {
+  .vs-sum { grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; } .vs-sum .vs-sum-top { grid-column: auto; } .vs-sum > div { border-top: 0; } .vs-sum > div + div { border-left: 1px solid #e4ede7; }
+  .vs-usebar-meta { flex: 1 1 380px; } .vs-ub-all { padding-bottom: 4px; }
+}
+.vs-use-sel { background: #fff; color: var(--ink); }
+.vs-bottombar { overflow: visible !important; }
+@media (max-width: 640px) { .vs-bottombar { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; } }

@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612281000" />
+<link rel="stylesheet" href="styles.css?v=202612310130" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -88,13 +88,14 @@
   .st-r > :nth-child(2) { text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .st-r.hd > * { white-space: nowrap; }
   .st-r.hd { min-height: 30px; font-size: var(--fs-label); color: var(--muted); font-weight: 600; cursor: default; }
-  .st-r.sg { grid-template-columns: 18px minmax(56px, 1fr) 64px 28px 65px 56px; }
+  .st-r.sg { grid-template-columns: 18px minmax(56px, 1fr) 58px 37px 63px 55px; }
   .st-r.dn { grid-template-columns: 20px minmax(80px, 1fr) 44px 72px 46px; }
   .st-r .chg { font-weight: 700; font-size: var(--fs-label); white-space: nowrap; }
   .st-r .sh-pct { color: var(--muted); font-size: var(--fs-body); }
   .st-r.active { background: var(--brand-blue-soft); }
   @media (hover: hover) { .st-r:not(.hd):hover { background: #f3f8f5; } }
-  .st-sp { display: block; width: 64px; height: 20px; justify-self: start; }
+  .st-r .num { white-space: nowrap; }
+  .st-sp { display: block; width: 58px; height: 20px; justify-self: start; }
   .st-btn { width: 100%; min-height: 42px; margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--paper); font-size: var(--fs-body); font-weight: 700; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
   .st-note { font-size: var(--fs-label); color: var(--muted); margin-top: 9px; }
   .st-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 24px; font-size: 16px; font-weight: 700; color: var(--brand-navy); }
@@ -188,7 +189,7 @@
 </main>
 <div id="sheet"></div>
 
-<script src="common.js?v=202612281000"></script>
+<script src="common.js?v=202612310130"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -245,6 +246,12 @@
     prev.forEach(function (d) { if (G[d.sg]) G[d.sg].prev.push(d); });
     var L = Object.keys(G).map(function (k) { var g = G[k], a = med(g.cur), b = med(g.prev); return { code: k, name: g.name, n: g.cur.length, pn: g.prev.length, med: a, chg: b ? delta(a, b) : null, cur: g.cur }; }).sort(function (a, b) { return b.n - a.n; });
     var cmp = L.filter(function (g) { return g.chg != null; }), up = cmp.filter(function (g) { return g.chg > 0; }).length;
+    // 시군구 하나를 고르면 그 안의 법정동으로 오른 곳을 센다
+    if (S.sg !== "all") {
+      var DG = {}; cur.forEach(function (d) { (DG[d.dn] = DG[d.dn] || [[], []])[0].push(d); }); prev.forEach(function (d) { if (DG[d.dn]) DG[d.dn][1].push(d); });
+      cmp = Object.keys(DG).map(function (k) { var a = med(DG[k][0]), b = med(DG[k][1]); return { chg: a && b ? a - b : null }; }).filter(function (g) { return g.chg != null; });
+      up = cmp.filter(function (g) { return g.chg > 0; }).length;
+    }
     var name = S.sg !== "all" && DC.sggMap[S.sg] ? DC.sggMap[S.sg].name : S.sido;
     var months = []; for (var ym = R.a.slice(0, 7); ym <= R.b.slice(0, 7); ym = addM(ym, 1)) months.push(ym);
     while (months.length && !cur.some(function (d) { return d.ym === months[0]; })) months.shift();
@@ -258,7 +265,7 @@
       '<div><span>거래</span><strong class="num">' + big(DC.num(cur.length) + "건") + "</strong>" + dCell(dn) + "</div>" +
       '<div><span>총 거래금액</span><strong class="num">' + big(DC.fmtEok(cs)) + "</strong>" + dCell(ds) + "</div>" +
       '<div><span>중위 평당가</span><strong class="num">' + DC.fmtPppShort(cm).replace("/평", "<small>/평</small>") + "</strong>" + dCell(dm) + "</div>" +
-      '<div><span>가격 상승 지역</span><strong class="num">' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) : "비교자료 없음") + "</em></div>";
+      '<div><span>' + (S.sg === "all" ? "가격 상승 지역" : "가격 상승 법정동") + '</span><strong class="num">' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) : "비교자료 없음") + "</em></div>";
     el("st-basis").textContent = prev.length ? "증감은 " + R.base + " 대비" : "직전 기간 비교자료 없음";
     el("st-info-t").innerHTML = "국토교통부 실거래 공개자료 중 " + S.min + "억 원 이상 매매를 계약일로 집계합니다. 자료 기준일 " + ((DC.meta && DC.meta.meta && DC.meta.meta.built) || "-") + "." + (R.a.slice(0, 4) <= "2021" || (R.pa && R.pa.slice(0, 4) <= "2021") ? " 2006~2021년은 법정동 단위 공개자료입니다." : "") + " 이번 달은 신고가 더 들어오므로 늘어날 수 있습니다.";
 
@@ -309,14 +316,14 @@
     }
     if (iMax >= 0) s += txt(X(iMax), Y(val[iMax]) - 9, lab(val[iMax]), bold);
     if (iLast >= 0 && iLast !== iMax && Math.abs(X(iLast) - X(iMax)) > 52) s += txt(X(iLast), Y(val[iLast]) - 9, lab(val[iLast]), bold);
-    if (li >= 0 && n > 1) { var py = m === "cnt" ? Y(val[li]) : T + ph - 8; if (m === "sum") s += '<rect x="' + (X(li) - Math.min(8, st * .3)) + '" y="' + (T + ph - 7) + '" width="' + Math.min(16, st * .6) + '" height="7" rx="2" fill="#d9e8df"/>'; if (m !== "ppp") s += txt(X(li), py - 7, "집계중", 'font-size="11" font-weight="700" fill="#8c5412"'); }
+    if (li >= 0 && n > 1) { var py = m === "cnt" ? Y(val[li]) : T + ph - 8; if (m === "sum") s += '<rect x="' + (X(li) - Math.min(8, st * .3)) + '" y="' + (T + ph - 7) + '" width="' + Math.min(16, st * .6) + '" height="7" rx="2" fill="#d9e8df"/>'; if (m !== "ppp" && n <= 13) s += txt(X(li), py - 7, "집계중", 'font-size="11" font-weight="700" fill="#8c5412"'); }
     var step = Math.max(1, Math.ceil((n - 1) / 4)); step = n > 40 ? Math.ceil(step / 12) * 12 : n > 13 ? Math.ceil(step / 3) * 3 : step;
     for (var i = 0; i < n; i += step) if (i === 0 || n - 1 - i >= step * .6) s += txt(X(i), H - 6, ms[i].slice(2).replace("-", "."), cap);
     if (n > 1) s += txt(X(n - 1), H - 6, ms[n - 1].slice(2).replace("-", "."), cap);
     var box = el("st-ch"); box.innerHTML = s + '</svg><div class="st-tip num" hidden></div>';
     el("st-ch-t").textContent = m === "cnt" ? "월별 거래량" : m === "sum" ? "월별 거래금액" : "월별 중위 평당가";
     var pn = li >= 0 ? V.last.slice(2).replace("-", ".") + " 집계중" + (m === "ppp" ? " 제외" : "") : "";
-    el("st-leg").innerHTML = m === "cnt" ? '<span><i class="b"></i>월 거래</span>' + (n >= 4 ? '<span><i class="l"></i>3개월 평균</span>' : "") : m === "sum" ? "<span>단위 억원</span><span>최고 월·최근 월만 표시</span>" : "<span>단위 만원/평 · 토지 기준</span>" + (full.length ? '<span>점선은 평균 <span class="num">' + man(av) + "</span></span>" : "") + (pn ? "<span>" + pn + "</span>" : "");
+    el("st-leg").innerHTML = m === "cnt" ? '<span><i class="b"></i>월 거래</span>' + (n >= 4 ? '<span><i class="l"></i>3개월 평균</span>' : "") + (pn && n > 13 ? "<span>" + pn + "</span>" : "") : m === "sum" ? "<span>단위 억원</span><span>최고 월·최근 월만 표시</span>" : "<span>단위 만원/평 · 토지 기준</span>" + (full.length ? '<span>점선은 평균 <span class="num">' + man(av) + "</span></span>" : "") + (pn ? "<span>" + pn + "</span>" : "");
     var tip = DC.$(".st-tip", box);
     function mv(e) { var r = box.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n))); tip.hidden = false; tip.textContent = ms[i].replace("-", ".") + " · " + lab(val[i]) + (m === "cnt" ? "건" : ""); var w = tip.offsetWidth / 2; tip.style.left = Math.max(w, Math.min(r.width - w, X(i) / W * r.width)) + "px"; }
     box.onpointermove = mv; box.onpointerdown = mv; box.onpointerleave = function () { tip.hidden = true; };
