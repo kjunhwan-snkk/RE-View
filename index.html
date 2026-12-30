@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="알이뷰 REview" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202612310715" />
+<link rel="stylesheet" href="styles.css?v=202612310745" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
@@ -161,8 +161,8 @@
       </div>
     </div>
     <h1>실거래·적정가격을 바로 확인하세요</h1>
-    <p class="home-db-note" id="home-db-note"><span id="home-db-text">DB 2022.01~2026.12</span> · 국토교통부 공개자료 <button type="button" class="ic-i" id="home-db-info" aria-label="자료 기준 자세히" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2" stroke-linecap="round"/></svg></button></p>
-    <div class="db-note-more" id="home-db-more" hidden>서울·경기·인천의 10억 원 이상 매매만 담았습니다<span id="home-db-count"></span>. 주변 500m 거래와 비슷한 사례로 적정가(비준가격)를 계산합니다. 시장분석은 2006년부터이며, 2006~2021년은 법정동 단위 공개자료입니다.</div>
+    <p class="home-db-note" id="home-db-note"><span id="home-db-text">실거래 2006.01~2026.12</span> · 국토교통부 공개자료 <button type="button" class="ic-i" id="home-db-info" aria-label="자료 기준 자세히" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2" stroke-linecap="round"/></svg></button></p>
+    <div class="db-note-more" id="home-db-more" hidden>서울·경기·인천의 10억 원 이상 매매만 담았습니다<span id="home-db-count"></span>. 주변 500m 거래와 비슷한 사례로 적정가(비준가격)를 계산합니다. 실거래 지도와 시장분석은 2006년부터 볼 수 있고, 주변 비교 사례는 2022년 이후 거래를 씁니다. 2006~2021년 거래 중 약 25%는 지번이 가려져 지도에는 표시하지 않습니다.</div>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
         <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 강남구 신사동 548-5)" autocomplete="off" />
@@ -231,7 +231,7 @@
   </footer>
 </main>
 
-<script src="common.js?v=202612310715"></script>
+<script src="common.js?v=202612310745"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -290,9 +290,9 @@
     if (footDate) footDate.textContent = "기준일 " + DC.fmtDate(v.latest) + " · 데이터 " + DC.num(v.count) + "건";
 
     var dbText = DC.$("#home-db-text");
-    if (dbText) dbText.textContent = "DB " + (v.period || "2022-01 ~ 2026-12").replace(/-/g, ".").replace(/\s*~\s*/, "~");
+    if (dbText) dbText.textContent = "실거래 2006.01~" + (v.period || "~2026-12").split("~").pop().trim().replace("-", ".");
     var dbCount = DC.$("#home-db-count");
-    if (dbCount) dbCount.textContent = "(" + DC.num(v.count) + "건)";
+    if (dbCount) dbCount.textContent = "(2022년 이후 " + DC.num(v.count) + "건, 2006~2021년 87,180건)";
 
     container.innerHTML = v.recent.map(function (d) {
       return DC.renderDealRow(d, { kindFirst: true });
@@ -306,7 +306,7 @@
     }
 
     var m = v.market;
-    DC.$("#mkt-period").textContent = "최신 월(" + m.ym + ") 기준 · 실거래 DB " + v.period;
+    DC.$("#mkt-period").textContent = "최신 월(" + m.ym + ") 기준";
     DC.$("#mkt-kpis").innerHTML =
       '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(m.n) + '건</strong></div>' +
       '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(m.sum) + '</strong></div>' +

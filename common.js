@@ -929,7 +929,10 @@
     if (!d) return;
     var existing = document.getElementById("dc-detail-modal");
     if (existing) existing.remove();
-    var hist = (d.pn && DC.byPnu[d.pn]) ? DC.byPnu[d.pn].slice().sort(function (a, b) { return a.d < b.d ? 1 : -1; }) : [d];
+    // 같은 필지: 2022년 이후 + (받아 둔 경우) 2006~2021년. 지금 보는 거래는 항상 포함
+    var hist = d.pn ? (DC.byPnu[d.pn] || []).concat((DC.history || []).filter(function (h) { return h.pn === d.pn; })) : [];
+    if (hist.indexOf(d) < 0) hist.push(d);
+    hist.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
     var b = kindBadge(d.k);
     var div = document.createElement("div");
     div.id = "dc-detail-modal";

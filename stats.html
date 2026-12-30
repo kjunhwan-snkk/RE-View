@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612310715" />
+<link rel="stylesheet" href="styles.css?v=202612310745" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -189,7 +189,7 @@
 </main>
 <div id="sheet"></div>
 
-<script src="common.js?v=202612310715"></script>
+<script src="common.js?v=202612310745"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -367,7 +367,7 @@
     var t = S.sg !== "all" ? S.sg : S.pick, src = t ? V.cur.filter(function (d) { return d.sg === t; }) : V.cur, D = {};
     src.forEach(function (d) { var k = d.sg + "|" + d.dn; (D[k] = D[k] || { sg: d.sg, dn: d.dn, name: t ? d.dn : d.sgName + " " + d.dn, l: [] }).l.push(d); });
     var A = Object.keys(D).map(function (k) { var x = D[k]; x.n = x.l.length; x.med = med(x.l); return x; }).sort(function (a, b) { return b.n - a.n; });
-    var ys = []; for (var y = Math.max(2022, Number(V.R.a.slice(0, 4))); y <= Number(V.R.b.slice(0, 4)); y++) ys.push(y);
+    var ys = []; for (var y = Math.max(2006, Number(V.R.a.slice(0, 4))); y <= Number(V.R.b.slice(0, 4)); y++) ys.push(y);
     var yq = S.per.all || !ys.length ? "all" : ys.join(",");
     el("st-dong-s").textContent = (t && DC.sggMap[t] ? DC.sggMap[t].name : S.sido) + " · 거래량순";
     el("st-dong-b").innerHTML = '<div class="st-r dn hd"><span>#</span><span>법정동</span><span>거래</span><span>중위 평당가</span><span>비중</span></div>' +

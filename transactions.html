@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612310715" />
+<link rel="stylesheet" href="styles.css?v=202612310745" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -309,8 +309,8 @@
   </section>
 </main>
 
-<script src="common.js?v=202612310715"></script>
-<script src="udp.js?v=202612310715"></script>
+<script src="common.js?v=202612310745"></script>
+<script src="udp.js?v=202612310745"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -338,6 +338,15 @@
     return lo + ".01~" + hi + ".12";
   }
 
+  // 2006~2021년 거래는 그 연도를 고를 때만 받아 2022년 이후 거래 뒤에 붙인다
+  function needHist() { return Object.keys(S.selectedYears).some(function (y) { return S.selectedYears[y] && Number(y) <= 2021; }); }
+  var POOL = { a: null, b: null, all: null };
+  function pool() {
+    if (!needHist() || !DC.history || !DC.history.length) return DC.deals;
+    if (POOL.a !== DC.deals || POOL.b !== DC.history) POOL = { a: DC.deals, b: DC.history, all: DC.deals.concat(DC.history) };
+    return POOL.all;
+  }
+
   function summaryLine(rows) {
     var sum = rows.reduce(function (a, d) { return a + (d.p || 0); }, 0);
     var med = DC.median(rows.map(function (d) { return d.lppp; }));
@@ -346,8 +355,9 @@
     DC.$("#tx-fok").textContent = DC.num(rows.length) + "건 보기";
     var reg = S.dong || (S.sg !== "all" && DC.sggMap[S.sg] ? DC.sggMap[S.sg].name : S.sido);
     var n = advCount();
-    DC.$("#tx-cond-t").innerHTML = DC.esc(reg) + " <i>·</i> " + DC.formatYearLabel(S.selectedYears, 2022).replace(/ \(.*\)$/, "") + " <i>·</i> " + S.minEok + "억+" + (n ? " <i>·</i> 조건 " + n : "");
-    DC.$("#tx-info-t").innerHTML = "거래 " + DC.num(rows.length) + "건, 합계 " + DC.fmtEok(sum) + " (기준: " + periodLabel() + "). 지번은 국토부 공개자료 기준이며 2026년 12월 이후 공개분은 일부가 가려져 있습니다(*). 지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다.";
+    DC.$("#tx-cond-t").innerHTML = DC.esc(reg) + " <i>·</i> " + DC.formatYearLabel(S.selectedYears, 2006).replace(/ \(.*\)$/, "") + " <i>·</i> " + S.minEok + "억+" + (n ? " <i>·</i> 조건 " + n : "");
+    DC.$("#tx-info-t").innerHTML = "거래 " + DC.num(rows.length) + "건, 합계 " + DC.fmtEok(sum) + " (기준: " + periodLabel() + "). 지번은 국토부 공개자료 기준이며 2026년 12월 이후 공개분은 일부가 가려져 있습니다(*). 지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다." +
+      (needHist() ? (DC.history && DC.history.length ? " 2006~2021년 거래는 지번이 가려진 비중이 약 25%입니다." : " 2006~2021년 자료를 불러오지 못했습니다. 새로고침해 주세요.") : "");
     return "중위 " + DC.fmtPpp(med) + (sggMode ? " · 거래량순" : " · 합계 " + DC.fmtEok(sum));
   }
 
@@ -373,7 +383,7 @@
     var minMan = S.minEok * 10000;
     var minSqm = S.minAreaPy * DC.PY;
     var minBldgSqm = S.minBldgPy * DC.PY;
-    return DC.deals.filter(function (d) {
+    return pool().filter(function (d) {
       if (S.sido !== "수도권" && d.sido !== S.sido) return false;
       if (S.sg !== "all" && d.sg !== S.sg) return false;
       if (S.dong && d.dn !== S.dong) return false;
@@ -585,6 +595,14 @@
   }
 
   function render() {
+    if (needHist() && !DC.history) {
+      if (MAP.ready) clearOverlays();
+      DC.$("#tx-cond-n").textContent = "불러오는 중";
+      DC.$("#tx-sum-sub").textContent = "2006~2021년 거래를 불러오는 중입니다";
+      DC.$("#tx-list").innerHTML = '<div class="tx-empty">2006~2021년 거래를 불러오는 중입니다…</div>';
+      DC.loadHistory().then(render);
+      return;
+    }
     var sig = filterSig();
     if (S._sig !== sig) { S._sig = sig; S.listLimit = 120; }
     var rows = filteredDeals();
@@ -691,6 +709,7 @@
       var showLimit = S.listLimit || 120;
       var ordered = S.view === "table" ? sortRows(rows) : sk === "d" ? rows : rows.slice().sort(function (a, b) { return (b[sk] || 0) - (a[sk] || 0); });
       var showRows = ordered.slice(0, showLimit);
+      S.shown = showRows;
       var restCnt = Math.max(0, rows.length - showRows.length);
       DC.$("#tx-list").innerHTML = (S.view === "table"
         ? (showRows.length ? renderTable(showRows) : '<div class="tx-empty">조건에 맞는 거래가 없습니다.</div>')
@@ -751,8 +770,8 @@
   DC.$("#f-sg").addEventListener("change", function (e) { S.sg = e.target.value; S.dong = null; render(); fitCurrentSgg(); });
   var yearCtl = DC.mountYearFilter(DC.$("#f-year-btn"), {
     selected: S.selectedYears,
-    minYear: 2022,
-    moreLink: { href: "stats.html", label: "2006~2021년 장기 추이는 시장분석에서 확인 →" },
+    minYear: 2006,
+    moreLink: { href: "stats.html", label: "2006년부터의 추이 그래프는 시장분석에서 →" },
     onApply: function (set) { S.selectedYears = set; render(); }
   });
   DC.$("#f-price").addEventListener("change", function (e) { S.minEok = Number(e.target.value); render(); });
@@ -773,19 +792,19 @@
       MAP.map.morph(new naver.maps.LatLng(ll.lat, ll.lng), 16);
     }
   }
+  // 지번이 가려진 거래는 PNU가 없어 날짜만으로는 겹친다 → 목록에서 몇 번째 줄인지로 찾는다
+  function rowDeal(row) { return (S.shown || [])[DC.$$("#tx-list .deal-card, #tx-list .tx-row").indexOf(row)]; }
   DC.$("#tx-list").addEventListener("click", function (e) {
     var row = e.target.closest(".deal-card") || e.target.closest(".tx-row");
     if (!row || e.target.closest("a")) return;
-    var pnu = row.getAttribute("data-pnu"), dt = row.getAttribute("data-d");
-    selectDeal(DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; }));
+    selectDeal(rowDeal(row));
   });
   DC.$("#tx-list").addEventListener("keydown", function (e) {
     if (e.key !== "Enter" && e.key !== " ") return;
     var row = e.target.closest(".deal-card") || e.target.closest(".tx-row");
     if (!row) return;
     e.preventDefault();
-    var pnu = row.getAttribute("data-pnu"), dt = row.getAttribute("data-d");
-    selectDeal(DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; }));
+    selectDeal(rowDeal(row));
   });
 
   // 보기 전환 (카드 / 표) — 선택값 localStorage 저장
