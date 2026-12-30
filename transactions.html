@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202612310130" />
+<link rel="stylesheet" href="styles.css?v=202612310640" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -291,6 +291,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16"/></svg>
           <span class="dc-edge-lbl">지적도</span>
         </button>
+        <button type="button" class="dc-edge-btn" id="btn-udp" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l8-4 7 6-3 9-10 1z" stroke-dasharray="3.2 2.6" stroke-linejoin="round"/></svg>
+          <span class="dc-edge-lbl">지구단위</span>
+        </button>
       </div>
       <button type="button" class="dc-edge-toggle" aria-expanded="false" aria-controls="tx-dock-layers" aria-label="지도 레이어 펼치기">
         <svg class="dc-edge-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
@@ -305,7 +309,8 @@
   </section>
 </main>
 
-<script src="common.js?v=202612310130"></script>
+<script src="common.js?v=202612310640"></script>
+<script src="udp.js?v=202612310640"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -441,6 +446,7 @@
   }
 
   function openPinInfo(mk, d, group) {
+    UDP.close();
     if (MAP.clickMarker) { MAP.clickMarker.setMap(null); MAP.clickMarker = null; }
     S.selectedDeal = d;
     if (S.radiusOn) {
@@ -839,7 +845,7 @@
     var v = document.getElementById("tx-dock-view");
     var l = document.getElementById("tx-dock-layers");
     if (v) v.setAttribute("data-active", (S.radiusOn || S.unit === "ppp") ? "true" : "false");
-    if (l) l.setAttribute("data-active", (S.satellite || S.cadastral) ? "true" : "false");
+    if (l) l.setAttribute("data-active", (S.satellite || S.cadastral || UDP.on) ? "true" : "false");
   }
   updateTxDockDots();
 
@@ -853,6 +859,14 @@
     } else if (MAP.cad) {
       MAP.cad.setMap(null);
     }
+    updateTxDockDots();
+  };
+  DC.$("#btn-udp").onclick = function () {
+    if (!MAP.ready) return;
+    var on = UDP.toggle(MAP.map, {
+      onOpen: function () { if (MAP.iw) MAP.iw.close(); if (MAP.clickMarker) { MAP.clickMarker.setMap(null); MAP.clickMarker = null; } if (DC.closeEdgeDocks) DC.closeEdgeDocks(); }
+    });
+    this.classList.toggle("on", on); this.setAttribute("aria-pressed", on ? "true" : "false");
     updateTxDockDots();
   };
   DC.$("#btn-rad").onclick = function () {
@@ -902,6 +916,7 @@
       MAP.ready = true;
       naver.maps.Event.addListener(MAP.map, "click", function (e) {
         var lat = e.coord.lat(), lng = e.coord.lng();
+        if (UDP.tap(lat, lng)) return;
         if (S.radiusOn) drawRadiusCircle(lat, lng);
         if (MAP.clickMarker) MAP.clickMarker.setMap(null);
         MAP.clickMarker = new naver.maps.Marker({

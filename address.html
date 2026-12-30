@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612310130" />
+<link rel="stylesheet" href="styles.css?v=202612310640" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -528,6 +528,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16"/></svg>
           <span class="dc-edge-lbl">지적도</span>
         </button>
+        <button type="button" class="dc-edge-btn" id="btn-udp" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 8l8-4 7 6-3 9-10 1z" stroke-dasharray="3.2 2.6" stroke-linejoin="round"/></svg>
+          <span class="dc-edge-lbl">지구단위</span>
+        </button>
         <button type="button" class="dc-edge-btn" id="btn-map-collapse" aria-expanded="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 15l6-6 6 6"/></svg>
           <span class="dc-edge-lbl">지도 접기</span>
@@ -564,7 +568,8 @@
   </aside>
 </main>
 
-<script src="common.js?v=202612310130"></script>
+<script src="common.js?v=202612310640"></script>
+<script src="udp.js?v=202612310640"></script>
 <script src="adjust.js?v=202612302330"></script>
 <script>
 (function () {
@@ -2597,6 +2602,7 @@
     try { return window.matchMedia("(max-width: 900px)").matches; } catch (e) { return window.innerWidth <= 900; }
   }
   function openInfoPanel(html, after) {
+    UDP.close();
     var sh = document.getElementById("ad-sheet");
     if (!sh) {
       sh = document.createElement("div");
@@ -3462,6 +3468,7 @@
   });
 
   function navigateNewAddr(addr, lat, lng) {
+    UDP.close();
     addr = (addr || "").trim();
     if (!addr) return;
     S.addr = addr;
@@ -3492,7 +3499,7 @@
     var v = document.getElementById("ad-dock-view");
     var l = document.getElementById("ad-dock-layers");
     if (v) v.setAttribute("data-active", (S.radiusOn || S.unit === "ppp") ? "true" : "false");
-    if (l) l.setAttribute("data-active", (S.satellite || S.cadastral) ? "true" : "false");
+    if (l) l.setAttribute("data-active", (S.satellite || S.cadastral || UDP.on) ? "true" : "false");
   }
   updateDockDots();
 
@@ -3504,6 +3511,18 @@
       if (!MAP.cad) MAP.cad = new naver.maps.CadastralLayer();
       MAP.cad.setMap(MAP.map);
     } else if (MAP.cad) { MAP.cad.setMap(null); }
+    updateDockDots();
+  };
+  DC.$("#btn-udp").onclick = function () {
+    if (!MAP.ready) return;
+    var on = UDP.toggle(MAP.map, {
+      onOpen: function () { closeInfoPanel(); if (MAP.iw) MAP.iw.close(); if (DC.closeEdgeDocks) DC.closeEdgeDocks(); },
+      target: function () {
+        if (!S.hasTarget || S.lookupState !== "ok") return null;
+        return { addr: S.addr, lat: S.targetLat, lng: S.targetLng, query: parcelUrlQuery() + (S.explicitLat && S.explicitLng ? "&lat=" + S.explicitLat + "&lng=" + S.explicitLng : "") };
+      }
+    });
+    this.classList.toggle("on", on); this.setAttribute("aria-pressed", on ? "true" : "false");
     updateDockDots();
   };
   DC.$("#btn-rad").onclick = function () {
@@ -3593,6 +3612,7 @@
           addParcelByPoint(lat, lng);
           return;
         }
+        if (UDP.tap(lat, lng)) return;
         if (!S.hasTarget) {
           DC.$("#ad-map-hint").textContent = "클릭한 위치 주소를 확인하고 있습니다...";
           DC.reverseGeocode(lat, lng, function (res) {

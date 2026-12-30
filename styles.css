@@ -704,3 +704,61 @@ button, input, select { font-family: inherit; }
 .ic-i::after { content: ""; position: absolute; inset: -12px; }
 .ic-chev { width: 14px; height: 14px; flex-shrink: 0; transition: transform .15s; }
 [aria-expanded="true"] > .ic-chev, details[open] > summary .ic-chev { transform: rotate(180deg); }
+
+/* ========== 지구단위계획구역 레이어 ========== */
+.udp-note { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 35; padding: 8px 14px; border-radius: 8px; background: rgba(17,43,35,.9); color: #fff; font-size: var(--fs-label); font-weight: 700; line-height: 1.4; text-align: center; max-width: calc(100% - 28px); word-break: keep-all; pointer-events: none; }
+.udp-note[hidden] { display: none; }
+.udp-card { display: none; position: absolute; left: 14px; bottom: 14px; z-index: 45; width: 360px; max-height: calc(100% - 128px); flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); color: var(--ink); overflow: hidden; }
+.udp-card.on { display: flex; }
+.udp-grip { display: none; }
+.udp-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--paper); color: var(--ink); font-size: var(--fs-h2); line-height: 1; cursor: pointer; z-index: 1; }
+.udp-body { padding: 14px 16px 6px; overflow-y: auto; overscroll-behavior: contain; }
+.udp-body h3 { margin: 0 40px 6px 0; font-size: var(--fs-h3); font-weight: 800; line-height: 1.4; word-break: keep-all; }
+.udp-body h4 { margin: 16px 0 6px; font-size: var(--fs-body); font-weight: 800; color: #573077; }
+.udp-meta { margin: 0 0 3px; font-size: var(--fs-body); line-height: 1.5; color: var(--fc-label); }
+.udp-meta b { color: var(--ink); }
+.udp-src { margin: 6px 0 0; font-size: var(--fs-caption); line-height: 1.5; color: var(--muted); word-break: keep-all; }
+.udp-none { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--fc-label); }
+.udp-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 40px 10px 0; }
+.udp-tabs button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--paper); color: var(--fc-label); font: inherit; font-size: var(--fs-label); font-weight: 700; cursor: pointer; }
+.udp-tabs .on { border-color: #6a3d8f; background: #f3edf8; color: #573077; }
+.udp-far { list-style: none; margin: 0; padding: 0; }
+.udp-far li { padding: 9px 0; border-top: 1px solid #eef3ef; }
+.udp-rt { font-size: var(--fs-label); font-weight: 700; line-height: 1.4; }
+.udp-rt span { font-weight: 400; color: var(--muted); }
+.udp-far dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 5px 0 0; }
+.udp-far dt { font-size: var(--fs-caption); color: var(--muted); }
+.udp-far dd { margin: 1px 0 0; font-size: var(--fs-body); font-weight: 700; line-height: 1.35; word-break: keep-all; }
+.udp-rs { margin-top: 5px; font-size: var(--fs-label); line-height: 1.5; color: var(--fc-label); word-break: keep-all; }
+.udp-far .wide { grid-template-columns: 1fr; gap: 5px; }
+.udp-far .wide div { display: grid; grid-template-columns: 48px 1fr; align-items: baseline; }
+.udp-far dd.no { font-weight: 400; color: var(--muted); }
+.udp-rt em { display: inline-block; margin-left: 4px; padding: 2px 6px; border-radius: 5px; background: #eef1ef; color: var(--fc-label); font-style: normal; font-size: var(--fs-caption); }
+.udp-rt em.w, .udp-badge { background: #fff0cc; color: #6b4500; }
+.udp-badge { display: inline-block; margin: 0 0 8px; padding: 4px 9px; border-radius: 6px; font-size: var(--fs-label); font-weight: 700; }
+.udp-mix { margin: 0 0 8px; padding: 9px 11px; border-radius: var(--radius-btn); background: #fff8e6; font-size: var(--fs-label); line-height: 1.5; color: #6b4500; word-break: keep-all; }
+.udp-mix b { display: block; }
+.udp-more > summary { padding: 8px 0; font-size: var(--fs-label); font-weight: 700; color: #573077; cursor: pointer; }
+.udp-use { border-top: 1px solid #eef3ef; font-size: var(--fs-body); }
+.udp-use summary { display: flex; gap: 10px; align-items: baseline; padding: 10px 0; cursor: pointer; list-style: none; }
+.udp-use summary::-webkit-details-marker { display: none; }
+.udp-use summary::after { content: "›"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.udp-use[open] summary::after { transform: rotate(90deg); }
+.udp-use summary b { flex: none; }
+.udp-ban summary b { color: var(--up); }
+.udp-use summary span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--fc-label); }
+.udp-use[open] summary span { visibility: hidden; }
+.udp-use > div { padding: 0 0 12px; line-height: 1.6; color: var(--fc-label); word-break: keep-all; overflow-wrap: anywhere; }
+.udp-foot { padding: 10px 16px 14px; border-top: 1px solid var(--line); background: var(--paper); }
+.udp-foot a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: var(--fs-body); font-weight: 700; text-decoration: none; }
+.udp-foot a span { font-weight: 400; opacity: .85; }
+.udp-foot a[aria-disabled] { opacity: .6; pointer-events: none; }
+@media (max-width: 900px) {
+  #ad-dock-layers[data-open="true"] { top: calc(50% + 24px); }   /* 버튼이 하나 늘어 검색창과 겹치지 않게 내림 */
+  .udp-card { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 64vh; z-index: 321; border-width: 1px 0 0; border-radius: var(--radius-card) var(--radius-card) 0 0; }
+  .udp-grip { display: block; flex: none; width: 38px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--line); }
+  .udp-x { width: 40px; height: 40px; top: 8px; }
+  .udp-body { padding-top: 10px; }
+  .udp-tabs button { min-height: 40px; }
+}
+@media print { .udp-card, .udp-note { display: none !important; } }

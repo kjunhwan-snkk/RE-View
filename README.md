@@ -40,6 +40,8 @@
     scripts/build_home_summary.py data/home.json 생성 (매일 갱신·중복정리 시 자동 실행, --check 로 최신 여부 확인)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
     scripts/build_sgg_shards.py  data/deals_*.json → data/sgg/<시군구>.json 가격검토용 지역 조각 생성(갱신 스크립트 끝에 자동 실행, --check 로 최신 여부 확인)
+    scripts/vworld_jiga.py      새 거래의 추정 공시지가를 VWorld 실제 값으로 교체(환경변수 VWORLD_API_KEY가 있을 때만, 갱신 스크립트가 자동 호출)
+    udp.js                      지도 위 지구단위계획구역 레이어와 구역 카드(data/udp_seoul*.json, udp_seoul.geojson)
     scripts/stamp_version.py    data/version.json 갱신(데이터 쓰는 스크립트가 끝에서 자동 호출 · 수작업 수정 후엔 직접 실행, --check 로 점검)
 
 ## 데이터

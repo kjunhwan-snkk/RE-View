@@ -172,6 +172,6 @@ def fill_record(rec, index):
         return False
     while len(rec) < 27:
         rec.append("")
-    rec[25] = str(v)
+    rec[25] = int(v)
     rec[26] = ""
     return True

@@ -78,7 +78,7 @@ try:
     rec = ["1138011400", "1138011400100950000", "95", "2023-08-21", "일반건물", "제1종근린생활", 1990, 100,
            50, 100, "중개거래", "개인", ""] + [""] * 14
     check("서울 채움", seoul_jiga.fill_record(rec, idx), True)
-    check("서울 공시지가 값", rec[25], "4000000")
+    check("서울 공시지가 값", rec[25], 4000000)
     check("서울 gsrc 실값('')", rec[26], "")
     check("멱등(두 번째는 False)", seoul_jiga.fill_record(rec, idx), False)
     check("채운 뒤 fill_gongsi는 건너뜀", extra_fields.fill_gongsi(rec, {}), False)

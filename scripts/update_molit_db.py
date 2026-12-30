@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import extra_fields  # noqa: E402 - 같은 폴더
 import seoul_jiga  # noqa: E402 - 같은 폴더(서울시 개별공시지가 로컬 인덱스)
+import vworld_jiga  # noqa: E402 - 같은 폴더(경기·인천 등 추정 공시지가를 실제 값으로)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -1317,6 +1318,20 @@ def main():
         if gong_filled and not args.dry_run:
             for yr in sorted(gong_years):
                 _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), deals_by_year[yr])
+
+    # 추정으로 채운 공시지가를 VWorld 실제 값으로 바꾼다(VWORLD_API_KEY가 있을 때만, 최근 12개월 거래)
+    if not args.dry_run and not args.export_only:
+        try:
+            left = SCRIPT_TIME_LIMIT_SEC - (time.time() - t_main) - 20
+            real_n, real_years = vworld_jiga.refresh(deals_by_year, log=lambda m: print(m, file=sys.stderr),
+                                                     max_sec=max(10, min(vworld_jiga.MAX_SEC, left)))
+            for yr in real_years:
+                _save_json(os.path.join(DATA_DIR, f"deals_{yr}.json"), deals_by_year[yr])
+            gong_filled += real_n
+            if real_n:
+                print(f"VWORLD_JIGA: 추정 → 실제 {real_n}건", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - 공시지가 교체 실패가 실거래 갱신을 막지 않게
+            print("VWORLD_JIGA_WARN:", type(e).__name__, file=sys.stderr)
 
     # 2006~2021 장기 이력(시장분석 전용) 메타 동기화
     hist_sum_path = os.path.join(DATA_DIR, "history", "summary.json")
