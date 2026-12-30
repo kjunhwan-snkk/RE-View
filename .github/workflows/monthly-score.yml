@@ -1,4 +1,4 @@
-# 매달 1일 낮 12시 17분(한국시간): 새로 신고된 거래로 가격검토 산식을 채점하고 가격 범위 폭을 다시 맞춘다
+# 매달 1일 낮 12시 17분(한국시간): 새로 신고된 거래로 가격검토 산식을 채점하고, 가격 범위 폭과 물건별 자동 보정을 다시 맞춘다
 name: monthly-score
 on:
   schedule:
@@ -13,20 +13,27 @@ concurrency: monthly-score
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy playwright
+      - run: pip install numpy playwright scikit-learn
       - run: python scripts/score_model.py
       - name: 결과 저장
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/accuracy.json
-          git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
-          git commit -m "월간 채점 갱신"
-          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          mkdir -p /tmp/out && cp data/accuracy.json data/adjust.json /tmp/out/
+          for i in 1 2 3; do
+            # 채점하는 동안 일일 갱신이 먼저 올라왔을 수 있어, 최신 main 위에 결과 두 파일만 얹고 버전표를 다시 만든다
+            git fetch origin main && git reset --hard origin/main
+            cp /tmp/out/*.json data/ && python scripts/stamp_version.py
+            git add data/accuracy.json data/adjust.json data/version.json
+            git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+            git commit -m "월간 채점 갱신"
+            git push && exit 0
+            sleep 10
+          done
           exit 1

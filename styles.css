@@ -655,3 +655,24 @@ button, input, select { font-family: inherit; }
   font-size: var(--fs-label); color: var(--muted); line-height: 1.5;
 }
 .tx-more-box .dc-btn { margin-top: 8px; height: 32px; padding: 0 14px; font-size: var(--fs-label); }
+
+/* ========== 가격검토: 자동 보정·신뢰 등급·보수값 ========== */
+.dc-adj { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dc-adj span { font-size: var(--fs-label); font-weight: 700; line-height: 1.3; padding: 4px 9px; border-radius: 6px; background: rgba(255,255,255,.14); color: #fff; }
+.dc-adj .g0 { background: #d8f0e2; color: #0d4a30; }
+.dc-adj .g1 { background: #fff0cc; color: #6b4500; }
+.dc-adj .g2 { background: #ffdcd6; color: #8a1f10; }
+.dc-cons { margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255,255,255,.2); color: #cce3d6; }
+.dc-cons div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: #fff; font-size: var(--fs-body); font-weight: 700; }
+.dc-cons b { font-size: var(--fs-h2); white-space: nowrap; }
+.dc-cons p { margin: 4px 0 0; font-size: var(--fs-label); line-height: 1.5; word-break: keep-all; }
+.dc-trust h4 { margin: 14px 0 2px; font-size: var(--fs-body); font-weight: 700; color: var(--fc-label); }
+.dc-trust table { width: 100%; border-collapse: collapse; font-size: var(--fs-body); }
+.dc-trust th, .dc-trust td { padding: 9px 4px; border-bottom: 1px solid #eef3ef; text-align: right; line-height: 1.35; vertical-align: middle; white-space: nowrap; }
+.dc-trust th { font-size: var(--fs-label); font-weight: 600; color: var(--muted); vertical-align: bottom; }
+.dc-trust th:first-child, .dc-trust td:first-child { text-align: left; white-space: normal; word-break: keep-all; padding-left: 8px; }
+.dc-trust th:last-child, .dc-trust td:last-child { padding-right: 8px; }
+.dc-trust small { display: block; font-size: var(--fs-caption); font-weight: 400; color: var(--muted); }
+.dc-trust tr.on td { font-weight: 800; color: var(--brand-navy); background: #f2f8f4; }
+.dc-trust p { margin: 10px 0 0; line-height: 1.55; color: var(--muted); word-break: keep-all; }
+.dc-trust .dc-trust-warn { font-size: var(--fs-body); color: var(--ink); }

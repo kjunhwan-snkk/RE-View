@@ -6,11 +6,14 @@
 - months : 달마다의 중위 오차, 10% 이내 비율, 범위 안에 든 비율(그 달 이전 6개월로 맞춘 폭으로 계산)
 - range  : 다음 달에 쓸 가격 범위 폭(최근 6개월 실제 거래로 다시 맞춤)
 - misses : 최근 3개월에 두 배 넘게 틀린 거래(등기부로 특이 사정을 확인할 후보)
+같은 채점 결과로 물건별 자동 보정과 신뢰 등급·보수값 배율(data/adjust.json)도 다시 배운다.
+accuracy.json 의 수치는 그 거래 이전 자료로만 배운 보정을 얹어 잰 값이다(자기 답을 보고 맞힌 값이 아님).
 
-사용: python3 scripts/score_model.py [--months 18] [--raw 결과.json]
-필요: playwright, numpy, 크롬
+사용: python3 scripts/score_model.py [--months 48] [--raw 결과.json]
+필요: playwright, numpy, scikit-learn, 크롬
 """
 import argparse
+import collections
 import contextlib
 import datetime
 import functools
@@ -29,7 +32,8 @@ QL, QH = 0.085, 0.915    # 표본이 적은 몫을 감안해 80%보다 조금 �
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 JS = """([r, g, rq, odd]) => {
-  const { S, DC, LAND, RULES, ODD } = __T;
+  const { S, DC, LAND, RULES, ODD, ADJ } = __T;
+  ADJ.raw = true;   // 보정 없이 계산하고, 학습에 쓸 입력값만 받는다
   const all = __T.all || (__T.all = DC.deals);
   const base = all.find(d => d.pn === r[1] && d.d === r[3] && d.p === r[7]);
   if (!base) return null;
@@ -43,7 +47,7 @@ JS = """([r, g, rq, odd]) => {
   __T.lm = __T.lm || LAND.data.latestMonth;
   const ym = r[3].slice(0, 4) + r[3].slice(5, 7);
   LAND.data.latestMonth = ym < __T.lm ? ym : __T.lm;
-  RULES.data = window.RQ[rq];
+  RULES.data = window.RQ[rq]; S.asofDate = r[3];
   S.hasTarget = true; S.lookupState = 'ok'; S.picksTouched = false; S.selectedPicks = {}; S.parcels = []; S.ownOff = '';
   S.roadAsked = base.addr;
   S.targetDeal = Object.assign({}, base, { p: 0, lppp: 0, d: '', landUse: r[13] + '지역', road: r[16], gongsiPpp: g * 3.305785 / 10000 });
@@ -53,7 +57,7 @@ JS = """([r, g, rq, odd]) => {
   DC.deals = all;
   DC.latestDealDate = all[0].d;
   if (!v || !v.hasArea) return null;
-  return { a: base.shortAddr, d: r[3], act: r[7] / 1e4, est: v.totalNoFix / 1e4, ow: v.own ? v.own.w : 0, lo: v.rangeLo / 1e4, hi: v.rangeHi / 1e4,
+  return { a: base.shortAddr, d: r[3], act: r[7] / 1e4, est: v.totalNoFix / 1e4, f: v.adj ? v.adj.f : null, key: v.adj ? v.adj.key : '', ow: v.own ? v.own.w : 0, lo: v.rangeLo / 1e4, hi: v.rangeHi / 1e4,
     own: v.own ? v.own.yrs : null, n: v.picks.length, odd: v.picks.filter(p => p.odd).length,
     ru: v.rangeU };
 }"""
@@ -161,12 +165,113 @@ def jongno_fix(L, day):
     return dict(v=round(st.median(v) * len(v) / (len(v) + 10), 3), n=len(v)) if len(v) >= 8 else dict(v=0, n=len(v))
 
 
-def summary(L, last):
+def apply_fix(L):
+    """종로 저층주거지 보정까지 넣은 값(화면에서 자동 보정 직전의 값)"""
     for x in L:
         x["est0"] = x["est"]
     for x in L:
         if in_jongno_low(x):
             x["est"] = x["est0"] * math.exp(-jongno_fix(L, x["d"])["v"] * (1 - x["ow"]))
+
+
+# ---- 물건별 자동 보정과 신뢰 등급 ----
+SHARE, CAP = 0.5, 0.15        # 배운 치우침의 절반만, 최대 15%까지 되돌린다(2025·2026년 두 해 시험으로 정함)
+SEEDS = 3
+
+
+def _fit(X, y, loss, trees, leaf):
+    from sklearn.ensemble import GradientBoostingRegressor
+    return [GradientBoostingRegressor(loss=loss, n_estimators=trees, max_depth=3, learning_rate=0.04, subsample=0.6,
+                                      min_samples_leaf=leaf, random_state=k).fit(X, y) for k in range(SEEDS)]
+
+
+def fit_adj(T):
+    """계산값이 실제와 어느 쪽으로 얼마나 벌어졌는지 배운다"""
+    return _fit([x["f"] for x in T], [math.log(x["act"] / x["est"]) for x in T], "huber", 250, 25)
+
+
+def fit_risk(T):
+    """보정한 뒤에도 얼마나 크게 틀리는지 배운다"""
+    return _fit([risk_in(x) for x in T], [min(abs(math.log(x["act"] / x["fin"])), 0.8) for x in T], "squared_error", 150, 30)
+
+
+def risk_in(x):
+    return x["f"] + [abs(x["f"][15]), abs(x["f"][16])]
+
+
+def pred(ms, X):
+    return sum(m.predict(X) for m in ms) / len(ms)
+
+
+def adjust(L, last):
+    """거래마다 그 이전 자료로만 배운 보정을 얹어 x["fin"]을 만들고, 화면이 쓸 data/adjust.json 내용을 돌려준다"""
+    import numpy as np
+    G = [x for x in L if x["f"]]
+    ms = sorted({x["d"][:7] for x in G})
+    first, end = shift(ms[0], 12), shift(last, 1)
+    m = first
+    while m < end:                                     # 석 달마다 다시 배움. 신고가 덜 된 직전 한 달은 뺀다
+        n = shift(m, 3)
+        tr, te = [x for x in G if x["d"][:7] < shift(m, -1)], [x for x in G if m <= x["d"][:7] < n]
+        if te and len(tr) >= 500:
+            for x, p in zip(te, pred(fit_adj(tr), [x["f"] for x in te])):
+                x["fin"] = x["est"] * max(1 - CAP, min(1 + CAP, math.exp(SHARE * float(p))))
+        m = n
+    F = [x for x in G if "fin" in x]
+    if len(F) < 1500:
+        return None
+    m, Z = shift(first, 12), []
+    while m < end:
+        n = shift(m, 6)
+        tr, te = [x for x in F if x["d"][:7] < shift(m, -1)], [x for x in F if m <= x["d"][:7] < n]
+        if te and len(tr) >= 500:
+            R = fit_risk(tr)
+            cut = np.quantile(pred(R, [risk_in(x) for x in tr]), [0.4, 0.8])
+            for x, p in zip(te, pred(R, [risk_in(x) for x in te])):
+                x["gr"] = int(p >= cut[0]) + int(p >= cut[1])
+                Z.append(x)
+        m = n
+    q25 = lambda T, g: float(np.quantile([x["act"] / x["fin"] for x in T if x["gr"] == g], 0.25))
+    mid = shift(end, -12)
+    old, new = [x for x in Z if x["d"][:7] < mid], [x for x in Z if x["d"][:7] >= mid]
+    if min(sum(x["gr"] == g for x in T) for T in (old, new) for g in range(3)) < 60:
+        return None
+    # 보수값: 지난해까지의 거래로 정한 배율이 최근 1년에도 통했는지 재고, 화면에는 그 비율을 적는다
+    c0 = [q25(old, g) for g in range(3)]
+    hold = 100 * sum(x["act"] >= x["fin"] * c0[x["gr"]] for x in new) / len(new)
+
+    def pack(T):
+        e = sorted(abs(x["fin"] / x["act"] - 1) for x in T)
+        r = [x["fin"] / x["act"] for x in T]
+        return [len(T), round(st.median(e) * 100, 1), round(e[int(0.9 * (len(e) - 1))] * 100),
+                round((st.median(r) - 1) * 100, 1), round(sum(v > 1.2 for v in r) / len(r) * 100)]
+    seg = collections.defaultdict(list)
+    for x in F:
+        seg[x["key"]].append(x)
+        seg["|".join(x["key"].split("|")[:2])].append(x)
+    sd = ("11", "41", "28")
+    low = lambda x: x["yb"] <= 1995 and x["ba"] / x["la"] < 2
+    A, R = fit_adj(G), fit_risk(F)
+    cut = np.quantile(pred(R, [risk_in(x) for x in F]), [0.4, 0.8])
+
+    def dump(M):
+        out = []
+        for g in M:
+            T = []
+            for e in g.estimators_[:, 0]:
+                t = e.tree_
+                T.append([t.feature.tolist(), [round(float(v), 6) for v in t.threshold], t.children_left.tolist(), t.children_right.tolist(),
+                          [round(float(v), 6) for v in t.value[:, 0, 0]]])
+            out.append(dict(b=float(g.init_.constant_.ravel()[0]), lr=g.learning_rate, t=T))
+        return out
+    y0, y1 = min(x["d"] for x in F)[:4], max(x["d"] for x in F)[:4]
+    return dict(asof=max(x["d"] for x in G), span=f"{y0}~{y1}년", share=SHARE, cap=CAP, adj=dump(A), risk=dump(R), cut=[float(v) for v in cut],
+                cons=[round(q25(Z, g), 3) for g in range(3)], hold=round(hold, 1), grade=[pack([x for x in Z if x["gr"] == g]) for g in range(3)],
+                seg={k: pack(v) for k, v in sorted(seg.items()) if len(v) >= 20}, base={a: pack([x for x in F if x["c"][:2] == a]) for a in sd},
+                old={a: pack([x for x in F if x["c"][:2] == a and low(x)]) for a in sd if sum(x["c"][:2] == a and low(x) for x in F) >= 20})
+
+
+def summary(L, last):
     err = lambda x: abs(x["est"] / x["act"] - 1)
     for x in L:
         w = width(L, x["d"][:7], x["c"][:2] == "11")
@@ -185,9 +290,8 @@ def summary(L, last):
     by = {}
     for x in rec:
         by[x["c"][:5]] = by.get(x["c"][:5], 0) + 1
-    end = (datetime.date.fromisoformat(max(x["d"] for x in L)) + datetime.timedelta(days=1)).isoformat()
     odd = sorted((x for x in L if x["d"][:7] >= shift(nxt, -3) and not 0.5 <= x["est"] / x["act"] <= 2), key=lambda x: x["d"], reverse=True)
-    return dict(asof=max(x["d"] for x in L), fix=dict(jongnoLow=jongno_fix(L, end)), counts=by, range=dict(seoul=width(L, nxt, True), other=width(L, nxt, False)),
+    return dict(asof=max(x["d"] for x in L), counts=by, range=dict(seoul=width(L, nxt, True), other=width(L, nxt, False)),
                 recent=dict(months=12, **row(rec)), seoul=row(seoul), other=row([x for x in rec if x["c"][:2] != "11"]),
                 months=[dict(m=m, **row([x for x in L if x["d"][:7] == m])) for m in ms if m >= shift(nxt, -12)],
                 misses=[dict(a=x["a"], d=x["d"], act=round(x["act"], 1), est=round(x["est"], 1)) for x in odd])
@@ -195,7 +299,7 @@ def summary(L, last):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--months", type=int, default=36)
+    ap.add_argument("--months", type=int, default=48)
     ap.add_argument("--raw", default="")
     a = ap.parse_args()
     with open(os.path.join(ROOT, "data", "meta.json"), encoding="utf-8") as f:
@@ -206,11 +310,26 @@ def main():
     L = list(res.values())
     if len(L) < 0.9 * len(C) or len(L) < 300:
         raise SystemExit(f"채점된 거래가 너무 적음 {len(L)}/{len(C)} - 결과를 저장하지 않음")
+    apply_fix(L)
+    adj = adjust(L, hi[:7])
+    if not adj:
+        raise SystemExit("자동 보정을 배울 거래가 부족함 - 결과를 저장하지 않음")
+    fix = L
+    L = [x for x in L if "fin" in x]
+    for x in L:
+        x["est1"], x["est"] = x["est"], x["fin"]
     out = summary(L, hi[:7])
+    end = (datetime.date.fromisoformat(max(x["d"] for x in fix)) + datetime.timedelta(days=1)).isoformat()
+    out["fix"] = dict(jongnoLow=jongno_fix(fix, end))
     if not all(out["range"].values()):
         raise SystemExit("범위를 맞출 거래가 부족함 - 결과를 저장하지 않음")
     with open(os.path.join(ROOT, "data", "accuracy.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(ROOT, "data", "adjust.json"), "w", encoding="utf-8") as f:
+        json.dump(adj, f, ensure_ascii=False, separators=(",", ":"))
+    print("ADJUST", {k: adj[k] for k in ("span", "cons", "hold", "grade", "base")})
+    from stamp_version import stamp
+    stamp(log=print)
     if a.raw:
         with open(a.raw, "w", encoding="utf-8") as f:
             json.dump(L, f, ensure_ascii=False)

@@ -28,6 +28,25 @@ FEATS = ["공시지가 높은 자리", "큰 대지", "높은 용적", "신축(5�
 YEARS, HALF, RIDGE, RIDGE_DONG, LEVEL = 5.0, 1.5, 20.0, 40.0, 2.0
 
 
+def growth():
+    """구별 공시지가 누적 상승률(로그). 없으면 연도를 맞추지 않는다"""
+    p = os.path.join(ROOT, "data", "gongsi_growth.json")
+    if not os.path.exists(p):
+        return lambda sg, a, b: 0.0
+    with open(p, encoding="utf-8") as f:
+        G = json.load(f)
+
+    def g(sg, a, b):
+        c = G["cum"].get(sg)
+        return c[str(min(G["last"], b))] - c[str(max(G["first"], a))] if c else 0.0
+    return g
+
+
+def price_year(d):
+    """그날 쓰는 공시지가의 연도(5~12월 그해, 1~4월 전년)"""
+    return int(d[:4]) - (0 if int(d[5:7]) >= 5 else 1)
+
+
 def road_class(a):
     ws = [w for w in re.sub(r"\(.*", "", a or "").split() if re.search(r"(대로|로|길)$", w)]
     return "" if not ws else "대로" if ws[-1].endswith("대로") else "로" if ws[-1].endswith("로") else "길"
@@ -38,7 +57,7 @@ def region(c):
 
 
 def load(asof):
-    seen, out = {}, []
+    seen, out, up = {}, [], growth()
     for fn in sorted(os.listdir(os.path.join(ROOT, "data"))):
         if not re.match(r"deals_\d{4}\.json$", fn):
             continue
@@ -59,7 +78,8 @@ def load(asof):
                 k = (r[0], r[2], round(r[8], 1), round(r[9], 1), r[7])
                 if "*" not in (r[2] or "*") and k in seen and t - seen[k]["t"] <= 0.5:
                     out.remove(seen[k])   # 정정·재신고는 최신 1건만
-                g = math.log(float(r[25]) * PY / 1e4)
+                # 공시지가를 규칙 만드는 날의 연도로 맞춘다(서울)
+                g = math.log(float(r[25]) * PY / 1e4) + up(r[0][:5], price_year(r[3]), price_year(asof))
                 x = dict(c=r[0], t=t, g=g, y=math.log(land) - g, la=r[8], far=r[9] / r[8], age=max(0, yr - r[6]),
                          rc=road_class(r[16]), z=r[13] or "", plant=bool(re.search("공장|창고", u)))
                 seen[k] = x
