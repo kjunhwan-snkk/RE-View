@@ -473,6 +473,7 @@
   .rep-cards { border: 1px solid var(--line); border-radius: var(--radius-card); padding: 0 12px; } .rep-c { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid #e4ede7; } .rep-c:last-child { border-bottom: 0; } .rep-c > span { font-size: var(--fs-label); color: var(--muted); padding-top: 2px; } .rep-c > div { flex: 1; min-width: 0; } .rep-c > div:last-child { flex: 0 0 auto; text-align: right; } .rep-c b { display: block; font-size: 14px; font-weight: 700; } .rep-c small { display: block; font-size: var(--fs-label); color: var(--muted); } .rep-c > div:last-child small { color: var(--brand-blue); font-weight: 700; }
   .rep-sheet .dc-cross-warn { margin-top: 10px; }
   .only-n { display: none; }
+  @media print { .rep-near > summary { break-after: avoid; } .rep-near > summary .ic-chev, .rep-zone .ic-chev { display: none; } }
   @media screen and (max-width: 640px) {
     .only-n { display: block; } .only-w { display: none; }
     .rep-calc-tbl.nodesc th:nth-child(3), .rep-calc-tbl.nodesc td:nth-child(3) { display: none; } .rep-calc-tbl.nodesc th, .rep-calc-tbl.nodesc td { padding: 6px 4px; font-size: var(--fs-label); }
