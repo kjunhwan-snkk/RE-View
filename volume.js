@@ -39,7 +39,7 @@
     "계획관리지역": { bcr: 40, far: 100 },
     "생산관리지역": { bcr: 20, far: 80 },
     "보전관리지역": { bcr: 20, far: 80 },
-    "농림지역": { bcr: 20, far: 100 },
+    "농림지역": { bcr: 20, far: 80 },
     "자연환경보전지역": { bcr: 20, far: 80 }
   };
   var SEOUL_ZONE = {
@@ -62,7 +62,7 @@
     "계획관리지역": { bcr: 40, far: 100 },
     "생산관리지역": { bcr: 20, far: 80 },
     "보전관리지역": { bcr: 20, far: 80 },
-    "농림지역": { bcr: 20, far: 100 },
+    "농림지역": { bcr: 20, far: 80 },
     "자연환경보전지역": { bcr: 20, far: 80 }
   };
 
@@ -949,11 +949,12 @@
     var o = S.origin || [S.ring[0][1], S.ring[0][0]], b = [1e9, 1e9, -1e9, -1e9];
     ((S.mapRings && S.mapRings.length) ? S.mapRings : [S.ring]).forEach(function (r) { var c = bbox(r); b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])]; });
     var g = 0.00006;
-    return vwData({ data: "LP_PA_CBND_BUBUN", geomFilter: "BOX(" + (b[0] - g) + "," + (b[1] - g) + "," + (b[2] + g) + "," + (b[3] + g) + ")", size: 200, page: 1, geometry: "true", attribute: "true" }).then(function (r) {
-      var fs = feats(r); if (!fs.length) return;
+    return vwData({ data: "LP_PA_CBND_BUBUN", geomFilter: "BOX(" + (b[0] - g) + "," + (b[1] - g) + "," + (b[2] + g) + "," + (b[3] + g) + ")", size: 1000, page: 1, geometry: "true", attribute: "true" }).then(function (r) {
+      var fs = feats(r), tot = Number(((r.response || r).record || {}).total) || 0; if (!fs.length || tot > fs.length) return;   // 큰 땅에서 목록이 잘리면 재지 않고 직접 넣게 한다
       var roads = [];
       fs.forEach(function (f) { if (/도\s*$/.test((f.properties || {}).jibun || "")) polyRingsOf(f).forEach(function (rs) { roads.push(project(rs[0], o[0], o[1])); }); });
-      S.sides.forEach(function (s) { s.auto = s.len >= 2 ? roadWidthAt(s, roads) : 0; });
+      // 교차로에서 길게 재는 일이 있어 20m에서 멈춘다
+      S.sides.forEach(function (s) { s.auto = s.len >= 2 ? Math.min(20, roadWidthAt(s, roads)) : 0; });
       S.roadState = roads.length ? "ok" : "none";
     }).catch(function () {}).then(applySetback);
   }
@@ -1008,12 +1009,12 @@
         S.sides.map(function (s, i) {
           if (s.len < 2) return "";
           var w = sideW(i);
-          return '<div class="vs-sb-r"><span>' + s.dir + '쪽 ' + n1(s.len) + 'm</span><label>도로 폭 <input type="number" min="0" max="60" step="0.1" inputmode="decimal" data-sbw="' + i + '" value="' + (w || "") + '" placeholder="없음" /> m</label>' +
+          return '<div class="vs-sb-r"><span>' + s.dir + '쪽 ' + n1(s.len) + 'm</span><label>도로 폭 <input type="number" min="0" max="60" step="0.1" inputmode="decimal" data-sbw="' + i + '" value="' + (w || "") + '" placeholder="없음" /> m' + (S.sb.w[i] == null && s.auto >= 20 ? " 이상" : "") + '</label>' +
             (w > 0 && w < sb.need ? '<label class="vs-check"><input type="checkbox" data-sbo="' + i + '"' + (sb.opp[i] ? " checked" : "") + ' /> 건너편이 하천·철도·경사지</label>' : "") + '</div>';
         }).join("") +
         '<div class="vs-sb-r"><span>필요한 폭</span><select id="in-sbneed">' + opt.map(function (o) { return '<option value="' + o[0] + '"' + (sb.need === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select></div>' +
         '<label class="vs-check"><input type="checkbox" id="in-sbc" ' + (sb.corner ? "checked" : "") + ' /> 모퉁이 자르기 적용</label>' +
-        notes(["건축법 제46조·시행령 제31조 기준입니다. 물러난 부분은 대지면적에서 빠집니다.", "도로 폭은 지적도 도형으로 잰 값이라 실제와 다를 수 있습니다. 현황측량과 구청 도로대장으로 확인하세요.", "지구단위계획의 건축한계선은 여기 들어 있지 않습니다. 한계선은 건물 위치만 제한하고 대지면적은 줄이지 않습니다."]) +
+        notes(["건축법 제46조·시행령 제31조 기준입니다. 물러난 부분은 대지면적에서 빠집니다.", "도로 폭은 지목이 도로인 땅의 지적도 도형으로 잰 값입니다. 실제 도로인데 지목이 다르면 ‘없음’으로 나옵니다. 현황측량과 구청 도로대장으로 확인하세요.", "폭 4m 미만 도로의 모퉁이는 시행령 표에 없어 4m로 넓힌 것으로 보고 계산합니다.", "지구단위계획의 건축한계선은 여기 들어 있지 않습니다. 한계선은 건물 위치만 제한하고 대지면적은 줄이지 않습니다."]) +
       '</div></details></div>';
   }
 
@@ -1023,11 +1024,13 @@
   var INC_GREEN = [[0, "없음"], [3, "우수 +3%"], [6, "최우수 +6%"]];
   var INC_OPEN = [[0, "없음"], [5, "대지의 5%"], [10, "대지의 10%"]];
   function openOk() { return /일반주거|준주거|상업|준공업/.test(primaryZone()); }
+  // 서울시 건축조례 제26조 제1항: 업무·판매·숙박·의료 등으로 쓰는 바닥면적 합계 5천㎡ 이상
+  function openDuty() { var u = (S.M && S.M.useAreas) || {}; return Object.keys(u).reduce(function (s, k) { return s + (/업무|판매|숙박|의료|문화|집회|종교|운동|위락/.test(k) ? u[k] : 0); }, 0) >= 5000; }
   function incOf(p) {
     var c = p.inc || {}, cert = Math.min(15, (c.zeb || 0) + (c.green || 0)), open = openOk() ? (c.open || 0) : 0;
     var leg = 0, A = 0; (S.districts || []).forEach(function (d) { leg += (ZONE[d.name] || { far: 250 }).far * (d.area || 0); A += d.area || 0; });
     var cap = A > 0 ? leg / A * 1.2 : Infinity, want = p.farBase * (1 + cert / 100 + open / 100), far = Math.max(p.farBase, Math.min(want, cap));
-    return { cert: cert, open: open, on: cert + open > 0, want: want, cap: cap, far: Math.round(far * 100) / 100, capped: want > cap + 0.01 };
+    return { cert: cert, open: open, leg: A > 0 ? leg / A : Infinity, on: cert + open > 0, want: want, cap: cap, far: Math.round(far * 100) / 100, capped: want > cap + 0.01 };
   }
   function farTop(p) { return S.basis === "district" ? 1500 : incOf(p).far; }
   function incHtml() {
@@ -1038,8 +1041,10 @@
     return head + (I.on ? n1(p.farBase) + "% → " + n1(I.far) + "%" : "적용 안 함") + '</b></div>' +
       '<div class="vs-inc">' + sel("in-zeb", "제로에너지 인증", INC_ZEB, c.zeb) + sel("in-green", "녹색건축 인증", INC_GREEN, c.green) + sel("in-open", "공개공지", INC_OPEN, openOk() ? c.open : 0, !openOk()) + '</div>' +
       (I.on ? '<div class="vs-ctl-hint">지상 연면적 최대 <b>+' + n0((I.far - p.farBase) / 100 * S.la) + '㎡</b> (' + n1(pyeong((I.far - p.farBase) / 100 * S.la)) + '평)' + (I.capped ? ' · 법정 상한의 1.2배에서 멈춤' : '') + '. 인증 공사비와 공개공지로 줄어드는 1층·주차 자리는 계산에 안 들어갑니다.</div>' : '') +
+      (I.on && I.far > I.leg + 0.01 ? '<div class="vs-ctl-hint warn">법정 상한 ' + n1(I.leg) + '%를 넘어 건축·도시계획위원회 공동 심의가 필요합니다.</div>' : '') +
+      (I.open === 5 && openDuty() ? '<div class="vs-ctl-hint warn">업무·판매 등으로 쓰는 바닥이 5,000㎡ 이상이라 공개공지가 의무일 수 있습니다. 의무면 대지의 10% 이상이어야 합니다.</div>' : '') +
       (dguInside().length ? '<div class="vs-ctl-hint warn">지구단위계획구역이라 그 계획의 인센티브 항목이 먼저입니다. 이 값은 참고로만 보세요.</div>' : '') +
-      fold("계산 기준", "", notes(["인증은 제로에너지와 녹색건축을 더해 15%까지입니다(건축물의 에너지절약설계기준 별표9).", "공개공지는 서울시 건축조례 제26조 산식, 조례 용적률 × (1 + 공개공지 ÷ 대지면적)입니다. 의무 면적인지, 겹쳐 받을 수 있는지는 구청에 확인하세요.", "완화는 심의와 인증을 거쳐야 확정됩니다. 층수·일조·높이 제한은 그대로 걸립니다."])) + '</div>';
+      fold("계산 기준", "", notes(["인증은 제로에너지와 녹색건축을 더해 15%까지입니다(건축물의 에너지절약설계기준 별표9).", "공개공지는 서울시 건축조례 제26조 산식, 조례 용적률 × (1 + 공개공지 ÷ 대지면적)입니다. 인증과 겹쳐 받을 수 있습니다(국토계획법 제78조 제7항).", "지구단위계획구역 밖에서는 법정 상한의 1.2배까지입니다.", "완화는 심의와 인증을 거쳐야 확정됩니다. 층수·일조·높이 제한은 그대로 걸립니다."])) + '</div>';
   }
 
   /* ---------------- 법규 점검표: 조회·계산으로 확인한 것과 사람이 더 볼 것을 나눈다 ---------------- */
@@ -1062,6 +1067,7 @@
     else ok.push(["일조 높이 제한", "적용 지역 아님"]);
     function hOver() { return M.hTop > dl.maxH + 0.5; }
     (M.short > 0 || (M.capOn && M.planTotal > M.parkMax) ? todo : ok).push(["주차", "계획 " + M.planTotal + "대 · " + needTxt(M) + (M.short > 0 ? ", " + M.short + "대 부족" : M.capOn && M.planTotal > M.parkMax ? ", 상한 넘음" : "")]);
+    if (openOk() && openDuty()) todo.push(["공개공지", "대상 용도 바닥이 5,000㎡ 이상. 대지의 10% 이상 확보 대상인지 확인"]);
     if (!M.capOn && capAreas().length) todo.push(["주차상한제", capAreas().map(function (x) { return x[0]; }).join("·") + " 지역 안인지 확인"]);
     if (!(S.designations || []).length) todo.push(["토지이용계획", "조회하지 못함. 토지이음에서 직접 확인"]);
     else {
