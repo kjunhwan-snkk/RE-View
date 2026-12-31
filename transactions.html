@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202701010230" />
+<link rel="stylesheet" href="styles.css?v=202701010240" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -192,50 +192,9 @@
           <option value="300">300억 원+</option>
         </select>
       </div>
-      <div class="tx-filter-adv" id="tx-filter-adv" hidden>
-        <div class="tx-filter-row g2">
-          <span class="tx-flabel">유형</span>
-          <select id="f-kind" class="tx-sel" aria-label="유형 선택">
-            <option value="all">전체</option>
-            <option value="일반건물">일반건물</option>
-            <option value="토지">토지</option>
-          </select>
-          <span class="tx-flabel">대지</span>
-          <select id="f-area" class="tx-sel" aria-label="대지면적 선택">
-            <option value="0">전체</option>
-            <option value="50">50평+</option>
-            <option value="100">100평+</option>
-            <option value="200">200평+</option>
-            <option value="500">500평+</option>
-          </select>
-        </div>
-        <div class="tx-filter-row g2">
-          <span class="tx-flabel">연면적</span>
-          <select id="f-bldg-area" class="tx-sel" aria-label="건물 규모 선택">
-            <option value="0">전체</option>
-            <option value="50">50평+</option>
-            <option value="100">100평+</option>
-            <option value="200">200평+</option>
-            <option value="300">300평+</option>
-            <option value="500">500평+</option>
-            <option value="1000">1,000평+</option>
-          </select>
-          <span class="tx-flabel">연식</span>
-          <select id="f-bldg-age" class="tx-sel" aria-label="건축 연도 선택">
-            <option value="all">전체</option>
-            <option value="5">5년 이내</option>
-            <option value="10">10년 이내</option>
-            <option value="20">20년 이내</option>
-            <option value="30">30년 이내</option>
-            <option value="30plus">30년 초과</option>
-            <option value="2020s">2020년 이후</option>
-            <option value="2010s">2010년대</option>
-            <option value="2000s">2000년대</option>
-            <option value="1990s">1990년대 이전</option>
-          </select>
-        </div>
-      </div>
-      <button type="button" class="tx-filter-more" id="tx-filter-more" aria-expanded="false">유형·면적·연식</button>
+      <button type="button" class="tx-filter-more" id="tx-filter-more" aria-haspopup="dialog">조건 겹쳐 고르기</button>
+      <div class="cx-bar" id="tx-cx" hidden></div>
+      <a class="cx-go" id="tx-cx-go" href="stats.html">이 조건으로 시장분석 보기 ›</a>
       <button type="button" class="dc-btn dc-btn-navy tx-fok" id="tx-fok">보기</button>
     </div>
     </div>
@@ -313,20 +272,20 @@
   </section>
 </main>
 
-<script src="common.js?v=202701010230"></script>
+<script src="common.js?v=202701010240"></script>
+<script src="cond.js?v=202701010240"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010230"></script>
+<script src="udp.js?v=202701010240"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
 
   var S = {
-    sido: "서울", sg: "all", dong: null, selectedYears: DC.makeYearSet(1), minEok: 10, kind: "all", minAreaPy: 0,
-    minBldgPy: 0, bldgAge: "all",
+    sido: "서울", sg: "all", dong: null, selectedYears: DC.makeYearSet(1), minEok: 10, C: DC.cond.decode(new URLSearchParams(location.search).get("c")),
     unit: "total",
     cadastral: false, satellite: false, radiusOn: false,
     focus: null, selectedDeal: null,
@@ -363,7 +322,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     DC.$("#tx-cond-n").textContent = DC.num(rows.length) + "건";
     DC.$("#tx-fok").textContent = DC.num(rows.length) + "건 보기";
     var reg = S.dong || (S.sg !== "all" && DC.sggMap[S.sg] ? DC.sggMap[S.sg].name : S.sido);
-    var n = advCount();
+    var n = advCount(); syncCond();
     DC.$("#tx-cond-t").innerHTML = DC.esc(reg) + " <i>·</i> " + DC.formatYearLabel(S.selectedYears, 2006).replace(/ \(.*\)$/, "") + " <i>·</i> " + S.minEok + "억+" + (n ? " <i>·</i> 조건 " + n : "");
     DC.$("#tx-info-t").innerHTML = "거래 " + DC.num(rows.length) + "건, 합계 " + DC.fmtEok(sum) + " (기준: " + periodLabel() + "). 지번은 국토부 공개자료 기준이며 2026년 12월 이후 공개분은 일부가 가려져 있습니다(*). 지번이 가려진 거래는 위치를 특정할 수 없어 지도에 표시하지 않고 목록에만 보입니다." +
       (needHist() ? (DC.history && DC.history.length ? " 2006~2021년 거래는 지번이 가려진 비중이 약 25%입니다." : " 2006~2021년 자료를 불러오지 못했습니다. 새로고침해 주세요.") : "");
@@ -377,6 +336,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   if (params.get("sgg")) S.sg = params.get("sgg");
   if (params.get("sg")) S.sg = params.get("sg");
   if (params.get("dong")) S.dong = params.get("dong");
+  if ([10, 30, 50, 100, 300].indexOf(Number(params.get("min"))) >= 0) { S.minEok = Number(params.get("min")); DC.$("#f-price").value = String(S.minEok); }
   if (params.get("years")) {
     var yv = params.get("years");
     if (yv === "all") S.selectedYears = DC.makeYearSet("all");
@@ -388,10 +348,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     }
   }
 
-  function filteredDeals() {
+  function filteredDeals(skipCond) {
     var minMan = S.minEok * 10000;
-    var minSqm = S.minAreaPy * DC.PY;
-    var minBldgSqm = S.minBldgPy * DC.PY;
     return pool().filter(function (d) {
       if (S.sido !== "수도권" && d.sido !== S.sido) return false;
       if (S.sg !== "all" && d.sg !== S.sg) return false;
@@ -399,22 +357,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       var yr = parseInt((d.d || "").slice(0, 4), 10);
       if (!S.selectedYears[yr]) return false;
       if (d.p < minMan) return false;
-      if (S.kind !== "all" && d.k !== S.kind) return false;
-      if (minSqm > 0 && (d.la || 0) < minSqm) return false;
-      if (minBldgSqm > 0 && (d.ba || 0) < minBldgSqm) return false;
-      if (S.bldgAge !== "all") {
-        if (!d.yb) return false;
-        var age = 2026 - d.yb;
-        if (S.bldgAge === "5" && age > 5) return false;
-        if (S.bldgAge === "10" && age > 10) return false;
-        if (S.bldgAge === "20" && age > 20) return false;
-        if (S.bldgAge === "30" && age > 30) return false;
-        if (S.bldgAge === "30plus" && age <= 30) return false;
-        if (S.bldgAge === "2020s" && d.yb < 2020) return false;
-        if (S.bldgAge === "2010s" && (d.yb < 2010 || d.yb >= 2020)) return false;
-        if (S.bldgAge === "2000s" && (d.yb < 2000 || d.yb >= 2010)) return false;
-        if (S.bldgAge === "1990s" && d.yb >= 2000) return false;
-      }
+      if (!skipCond && !DC.cond.match(d, S.C)) return false;
       return true;
     });
   }
@@ -559,7 +502,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   }
 
   function filterSig() {
-    return [S.sido, S.sg, S.dong, S.minEok, S.kind, S.minAreaPy, S.minBldgPy, S.bldgAge, JSON.stringify(S.selectedYears)].join("|");
+    return [S.sido, S.sg, S.dong, S.minEok, DC.cond.encode(S.C), JSON.stringify(S.selectedYears)].join("|");
   }
 
   function sortRows(rows) {
@@ -784,10 +727,6 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     onApply: function (set) { S.selectedYears = set; render(); }
   });
   DC.$("#f-price").addEventListener("change", function (e) { S.minEok = Number(e.target.value); render(); });
-  DC.$("#f-kind").addEventListener("change", function (e) { S.kind = e.target.value; render(); });
-  DC.$("#f-area").addEventListener("change", function (e) { S.minAreaPy = Number(e.target.value); render(); });
-  DC.$("#f-bldg-area").addEventListener("change", function (e) { S.minBldgPy = Number(e.target.value); render(); });
-  DC.$("#f-bldg-age").addEventListener("change", function (e) { S.bldgAge = e.target.value; render(); });
   DC.$("#btn-back-sgg").addEventListener("click", function () {
     if (S.dong) { S.dong = null; render(); fitCurrentSgg(); return; }
     S.sg = "all"; DC.$("#f-sg").value = "all"; render(); fitCurrentSgg();
@@ -847,26 +786,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   var infoBtn = DC.$("#tx-info"); infoBtn.innerHTML = DC.icoInfo;
   infoBtn.onclick = function () { var t = DC.$("#tx-info-t"); t.hidden = !t.hidden; infoBtn.setAttribute("aria-expanded", !t.hidden); };
 
-  // 필터 더보기 (유형·규모는 기본 숨김)
-  var adv = DC.$("#tx-filter-adv"), moreBtn2 = DC.$("#tx-filter-more");
-  function advCount() {
-    var n = 0;
-    if (S.kind !== "all") n++;
-    if (S.minAreaPy) n++;
-    if (S.minBldgPy) n++;
-    if (S.bldgAge !== "all") n++;
-    return n;
+  // 겹쳐 고르는 조건: 시장분석과 같은 규칙(cond.js)
+  function advCount() { return DC.cond.groups(S.C).length; }
+  function setCond(C) { S.C = C; var u = new URL(location.href), e = DC.cond.encode(C); if (e) u.searchParams.set("c", e); else u.searchParams.delete("c"); try { history.replaceState(null, "", u); } catch (x) {} render(); }
+  function syncCond() {
+    DC.cond.bar(DC.$("#tx-cx"), S.C, setCond);
+    var ys = Object.keys(S.selectedYears).map(Number).filter(function (y) { return S.selectedYears[y]; }).sort(), a = ys[0], b = ys[ys.length - 1], last = DC.deals.length ? DC.deals[0].ym : b + "-12";
+    DC.$("#tx-cx-go").href = "stats.html?sido=" + encodeURIComponent(S.sido) + (S.sg !== "all" ? "&sgg=" + S.sg : "") + "&min=" + S.minEok + "&from=" + a + "-01&to=" + (b + "-12" > last ? last : b + "-12") + "&c=" + DC.cond.encode(S.C);
   }
-  function syncMoreBtn() {
-    var n = advCount();
-    moreBtn2.innerHTML = "유형·면적·연식" + (n ? ' <span class="cnt">' + n + '</span>' : "") + DC.icoChev;
-    moreBtn2.setAttribute("aria-expanded", adv.hidden ? "false" : "true");
-  }
-  moreBtn2.onclick = function () { adv.hidden = !adv.hidden; syncMoreBtn(); };
-  syncMoreBtn();
-  ["#f-kind", "#f-area", "#f-bldg-area", "#f-bldg-age"].forEach(function (sel) {
-    DC.$(sel).addEventListener("change", syncMoreBtn);
-  });
+  DC.$("#tx-filter-more").onclick = function () { DC.cond.sheet(filteredDeals(true), S.C, setCond); };
 
   if (DC.initEdgeDocks) DC.initEdgeDocks();
   function updateTxDockDots() {

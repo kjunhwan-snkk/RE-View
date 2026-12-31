@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701010230" />
+<link rel="stylesheet" href="styles.css?v=202701010240" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -152,6 +152,7 @@
 </div></div>
 
 <main class="st">
+  <div class="cx-bar" id="st-cx" hidden></div>
   <section class="st-hero" aria-live="polite">
     <div class="st-hero-p num" id="st-period">불러오는 중</div>
     <h1 id="st-title">서울 상업용 부동산</h1>
@@ -193,7 +194,8 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701010230"></script>
+<script src="common.js?v=202701010240"></script>
+<script src="cond.js?v=202701010240"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
@@ -206,7 +208,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   DC.$("#st-info").innerHTML = DC.icoInfo;
 
   // per: {y:1|3|5} 최근 n년 · {all:1} 전체 · {a:"2025-03", b:"2026-05"} 월 단위 직접 선택
-  var S = { per: { y: 1 }, sido: "서울", sg: "all", min: 10, metric: "cnt", pick: null, dongN: 10, sggAll: false, deep: false };
+  var S = { per: { y: 1 }, sido: "서울", sg: "all", min: 10, metric: "cnt", pick: null, dongN: 10, sggAll: false, deep: false, C: DC.cond.decode(new URLSearchParams(location.search).get("c")) };
   var hist = { loading: false, merged: false };
   function el(id) { return DC.$("#" + id); }
   function dot(d) { return d.replace(/-/g, "."); }
@@ -241,6 +243,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       hist.merged = true; hist.loading = false; render();
     });
   }
+  function setCond(C) { S.C = C; S.pick = null; S.dongN = 10; var u = new URL(location.href), e = DC.cond.encode(C); if (e) u.searchParams.set("c", e); else u.searchParams.delete("c"); try { history.replaceState(null, "", u); } catch (x) {} render(); }
+  function yearsOf() { var ys = []; for (var y = Math.max(2006, Number(V.R.a.slice(0, 4))); y <= Number(V.R.b.slice(0, 4)); y++) ys.push(y); return ys.join(","); }
+  function cxBar() {
+    var h = el("st-cx"); DC.cond.bar(h, S.C, setCond); h.hidden = false;
+    var no = DC.cond.dropped(V.base, S.C);
+    h.insertAdjacentHTML("afterbegin", '<button type="button" class="cx-tag" id="st-cx-b" aria-haspopup="dialog">조건 겹쳐 고르기 ›</button>');
+    h.insertAdjacentHTML("beforeend", '<a class="cx-go" href="transactions.html?sido=' + encodeURIComponent(S.sido) + "&sgg=" + S.sg + "&min=" + S.min + "&years=" + yearsOf() + "&c=" + DC.cond.encode(S.C) + '">이 조건 거래 ' + DC.num(V.cur.length) + "건 지도로 보기 ›</a>" + (no ? '<small class="cx-help">고른 항목이 비어 있는 거래 ' + DC.num(no) + "건은 뺐습니다.</small>" : ""));
+    el("st-cx-b").onclick = function () { DC.cond.sheet(V.base, S.C, setCond); };
+  }
   function delta(c, p) { return p ? (c - p) / p * 100 : null; }
   function dHtml(v) { return v == null ? "" : DC.fmtChange(v); }
   function dCell(v) { return v == null ? "<em>비교자료 없음</em>" : Math.abs(v) < 0.05 ? "<em>변동 없음</em>" : '<em class="num ' + (v > 0 ? 'up">▲ ' : 'dn">▼ ') + Math.abs(v).toFixed(1) + "%</em>"; }
@@ -258,8 +269,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     if (needHist(R)) { getHist(); return; }
     var minP = S.min * 10000;
     function inReg(d) { return d.p >= minP && (S.sido === "수도권" || d.sido === S.sido) && (S.sg === "all" || d.sg === S.sg); }
-    var cur = [], prev = [];
-    DC.deals.forEach(function (d) { if (!inReg(d)) return; if (d.d >= R.a && d.d <= R.b) cur.push(d); else if (R.pa && d.d >= R.pa && d.d < R.a) prev.push(d); });
+    var cur = [], prev = [], base = [];
+    DC.deals.forEach(function (d) { if (!inReg(d)) return; if (d.d >= R.a && d.d <= R.b) base.push(d); if (!DC.cond.match(d, S.C)) return; if (d.d >= R.a && d.d <= R.b) cur.push(d); else if (R.pa && d.d >= R.pa && d.d < R.a) prev.push(d); });
     if (R.pa && R.pa < "2006-01-01") prev = [];
     var sum = function (l) { return l.reduce(function (s, d) { return s + d.p; }, 0); };
     var cs = sum(cur), cm = med(cur), pm = med(prev), dn = delta(cur.length, prev.length), ds = delta(cs, sum(prev)), dm = chgOf(cur, prev);
@@ -280,6 +291,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     var last = DC.deals.length ? DC.deals[0].ym : "";
     V = { R: R, cur: cur, months: months, last: last, L: L, firstPart: !S.per.a && !S.per.all && R.a.slice(8) !== "01" ? R.a.slice(0, 7) : "" };
 
+    V.base = base; cxBar();
     el("st-cond-t").innerHTML = DC.esc(name) + " <i>·</i> " + R.lbl + " <i>·</i> " + S.min + "억+";
     el("st-period").textContent = dot(R.a) + " – " + (S.per.a ? dot(R.bShow) + (R.b === DC.deals[0].d ? "." + R.b.slice(8) : "") : dot(R.b)) + " · 계약일 기준";
     el("st-title").textContent = name + " 상업용 부동산";
@@ -393,7 +405,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     var yq = S.per.all || !ys.length ? "all" : ys.join(",");
     el("st-dong-s").textContent = (t && DC.sggMap[t] ? DC.sggMap[t].name : S.sido) + " · 거래량순";
     el("st-dong-b").innerHTML = '<div class="st-r dn hd"><span>#</span><span>법정동</span><span>거래</span><span>중위 평당가</span><span>비중</span></div>' +
-      A.slice(0, S.dongN).map(function (x, i) { return '<a class="st-r dn" href="transactions.html?sido=' + encodeURIComponent(S.sido) + "&sgg=" + encodeURIComponent(x.sg) + "&dong=" + encodeURIComponent(x.dn) + "&years=" + encodeURIComponent(yq) + '"><span class="num">' + (i + 1) + "</span><span>" + DC.esc(x.name) + '</span><span class="num">' + DC.num(x.n) + '</span><span class="num">' + man(x.med) + '</span><span class="num sh-pct">' + (x.n / src.length * 100).toFixed(1) + "%</span></a>"; }).join("") +
+      A.slice(0, S.dongN).map(function (x, i) { return '<a class="st-r dn" href="transactions.html?sido=' + encodeURIComponent(S.sido) + "&sgg=" + encodeURIComponent(x.sg) + "&dong=" + encodeURIComponent(x.dn) + "&years=" + encodeURIComponent(yq) + "&min=" + S.min + "&c=" + DC.cond.encode(S.C) + '"><span class="num">' + (i + 1) + "</span><span>" + DC.esc(x.name) + '</span><span class="num">' + DC.num(x.n) + '</span><span class="num">' + man(x.med) + '</span><span class="num sh-pct">' + (x.n / src.length * 100).toFixed(1) + "%</span></a>"; }).join("") +
       (A.length > S.dongN ? '<button type="button" class="st-btn" id="st-dong-m">더 보기 (' + DC.num(A.length - S.dongN) + "곳)</button>" : "") + '<p class="st-note">행을 누르면 실거래 지도로 이동</p>';
     if (el("st-dong-m")) el("st-dong-m").onclick = function () { S.dongN += 20; dongTable(); };
   }
@@ -459,6 +471,10 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   DC.loadFrom().then(function () {
     var q = new URLSearchParams(location.search).get("sgg"), g = q && DC.meta.sgg.filter(function (x) { return String(x[0]) === q; })[0];
     if (g) { S.sg = g[0]; S.sido = g[2]; }
+    var qp = new URLSearchParams(location.search), qs = qp.get("sido"), qm = Number(qp.get("min"));
+    if (!g && ["수도권", "서울", "경기", "인천"].indexOf(qs) >= 0) S.sido = qs;
+    if ([10, 30, 50, 100].indexOf(qm) >= 0) S.min = qm;
+    var qa = qp.get("from"), qb = qp.get("to"); if (/^\d{4}-\d{2}$/.test(qa) && /^\d{4}-\d{2}$/.test(qb) && qa <= qb) S.per = { a: qa, b: qb };
     render();
   });
 })();

@@ -768,3 +768,27 @@ button, input, select { font-family: inherit; }
 .site-foot p { margin: 0; }
 /* 지도 화면: 오른쪽·왼쪽 정보 칸 맨 아래에 붙인다 */
 .site-foot-panel { flex: none; margin: 0; padding: 8px 16px 10px; border-top: 1px solid var(--line); background: var(--paper); line-height: 1.45; }
+
+/* ===== 최근 본 땅 · 겹쳐 고르는 조건 ===== */
+.dc-recent-h { display: flex; justify-content: space-between; align-items: center; padding: 4px 12px; font-size: var(--fs-label); font-weight: 700; color: var(--muted); }
+.dc-recent-h button { min-height: 44px; border: 0; background: none; font: inherit; color: var(--brand-blue); cursor: pointer; }
+.cx-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.cx-bar[hidden] { display: none; }
+.cx-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; max-width: 100%; padding: 4px 11px; border: 1px solid var(--brand-blue-line); border-radius: var(--radius-btn); background: var(--brand-blue-soft); color: var(--brand-navy); font-size: var(--fs-label); font-weight: 700; text-align: left; cursor: pointer; }
+.cx-tag span { color: var(--muted); font-weight: 600; } .cx-tag i { font-style: normal; font-size: 15px; color: var(--muted); }
+.cx-go { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-label); font-weight: 700; color: var(--brand-blue); text-decoration: none; }
+.cx-bg { position: fixed; inset: 0; z-index: 310; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; justify-content: center; }
+.cx-sh { width: 100%; max-width: 620px; max-height: 90vh; overflow-y: auto; background: var(--paper); border-radius: 18px 18px 0 0; padding: 18px 18px 0; overscroll-behavior: contain; }
+.cx-sh h2 { font-size: 17px; font-weight: 700; color: var(--brand-navy); }
+.cx-sh h3 { margin: 16px 0 7px; font-size: var(--fs-body); font-weight: 700; color: var(--fc-label); }
+.cx-help { margin-top: 4px; font-size: var(--fs-label); line-height: 1.5; color: var(--muted); }
+.cx-opts { display: flex; flex-wrap: wrap; gap: 7px; }
+.cx-opts button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--paper); color: var(--ink); font-size: var(--fs-body); font-weight: 600; cursor: pointer; }
+.cx-opts small { margin-left: 6px; font-size: var(--fs-label); font-weight: 500; color: var(--muted); }
+.cx-opts button.zero { color: #74877e; background: #f6f9f7; }
+.cx-opts button[aria-pressed="true"] { background: var(--brand-navy); border-color: var(--brand-navy); color: #fff; } .cx-opts button[aria-pressed="true"] small { color: #c7ded1; }
+.cx-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 9px; margin: 18px -18px 0; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line); }
+.cx-foot button { height: 48px; border: 1px solid var(--line); border-radius: var(--radius-btn); background: var(--paper); color: var(--ink); font-size: var(--fs-h3); font-weight: 700; cursor: pointer; }
+.cx-foot .ok { background: var(--brand-navy); border-color: var(--brand-navy); color: #fff; }
+.cx-sh button:focus-visible, .cx-tag:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+@media (min-width: 720px) { .cx-bg { align-items: center; } .cx-sh { border-radius: var(--radius-card); } }

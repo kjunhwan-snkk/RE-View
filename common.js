@@ -890,7 +890,16 @@
   };
 
   // Global Nav Render (알이뷰 REview 브랜드 · 한글 메뉴)
+  // 최근 본 땅. 이 기기에만 저장하고 어디에도 보내지 않는다
+  var RECENT = "review.recent.v1";
+  DC.recent = {
+    list: function () { try { var a = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } },
+    add: function (addr) { addr = String(addr || "").trim(); if (!/\d/.test(addr)) return; try { localStorage.setItem(RECENT, JSON.stringify([addr].concat(DC.recent.list().filter(function (x) { return x !== addr; })).slice(0, 8))); } catch (e) {} },
+    clear: function () { try { localStorage.removeItem(RECENT); } catch (e) {} }
+  };
+
   DC.renderNav = function (active, extraAddr) {
+    if (extraAddr && (active === "dealcheck" || active === "volume")) DC.recent.add(extraAddr);
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
     var addrParam = extraAddr ? ("?address=" + encodeURIComponent(extraAddr)) : "";
@@ -1083,6 +1092,12 @@
     function render(q) {
       q = (q || "").trim();
       var src = DC.suggestList();
+      if (!q && DC.recent.list().length) {         // 빈 칸이면 최근 본 땅을 보여 준다
+        suggestEl.innerHTML = '<div class="dc-recent-h"><span>최근 본 땅</span><button type="button">지우기</button></div>' + DC.recent.list().map(function (a) { return '<div class="dc-suggest-item" data-addr="' + esc(a) + '"><b>' + esc(a) + "</b></div>"; }).join("");
+        suggestEl.hidden = false; bind();
+        $(".dc-recent-h button", suggestEl).onmousedown = function (e) { e.preventDefault(); DC.recent.clear(); suggestEl.hidden = true; };
+        return;
+      }
       if (!q || !src.length) { suggestEl.hidden = true; return; }
       var qLower = q.toLowerCase();
       var matches = [];
@@ -1103,6 +1118,9 @@
         '</div>';
       }).join("");
       suggestEl.hidden = false;
+      bind();
+    }
+    function bind() {
       $$(".dc-suggest-item", suggestEl).forEach(function (el) {
         el.onmousedown = function (e) {
           e.preventDefault();
@@ -1114,7 +1132,8 @@
       });
     }
     inputEl.addEventListener("input", function () { render(inputEl.value); });
-    inputEl.addEventListener("focus", function () { if (inputEl.value.trim()) render(inputEl.value); });
+    inputEl.addEventListener("focus", function () { render(inputEl.value); });
+    if (document.activeElement === inputEl && !inputEl.value.trim()) render("");   // 첫 화면은 칸을 누른 뒤에야 연결되므로 바로 한 번 보여 준다
     // 가격검토(지역 조각 모드): 전체 주소 목록이 뒤늦게 도착하면 입력 중인 검색어로 다시 보여준다
     (DC._suggestWaiters = DC._suggestWaiters || []).push(function () {
       if (document.activeElement === inputEl && inputEl.value.trim()) render(inputEl.value);
@@ -1135,6 +1154,7 @@
       return set;
     }
     var n = parseInt(mode, 10) || 1;
+    if (n === 1 && new Date().getMonth() < 3) n = 2;   // 1~3월은 새해 신고분이 거의 없어 지난해까지 함께 보여준다
     for (var i = 0; i < n && i < DC.ALL_YEARS.length; i++) set[DC.ALL_YEARS[i]] = true;
     return set;
   };

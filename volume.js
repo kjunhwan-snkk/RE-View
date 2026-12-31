@@ -471,6 +471,12 @@
     function area(f) { return parseFloat((f.properties && f.properties.totalarea) || 0) || 0; }
     var arr = (features || []).slice().sort(function (a, b) { return (day(b) - day(a)) || (area(b) - area(a)); });
     if (!arr.length) return null;
+    // 최신 건물이 가장 큰 건물의 30%도 안 되면 딸린 건물(창고·경비실 등)로 보고, 가장 큰 건물의 연도·용도에 연면적을 더해 쓴다
+    var big = arr.reduce(function (m, f) { return area(f) > area(m) ? f : m; }, arr[0]);
+    if (arr.length > 1 && area(arr[0]) < area(big) * 0.3) {
+      var sum = Math.round(arr.reduce(function (s, f) { return s + area(f); }, 0) * 100) / 100, by = Math.floor(day(big) / 10000);
+      return { p: Object.assign({}, big.properties, { totalarea: sum }), yb: by, note: "건물 " + arr.length + "동 합산, 가장 큰 건물" + (by ? " " + by + "년" : "") + " 기준" };
+    }
     var y = Math.floor(day(arr[0]) / 10000);
     return {
       p: arr[0].properties || {}, yb: y,

@@ -115,6 +115,7 @@
         var gu = (i.uses || []).some(function (u) { return /지구단위계획구역/.test(u.name) && u.flag !== "접함"; });
         var same = p.pnu === "1168010400100460020" && Z.regions[c].baseCase;
         if (same) { pick(c); return; }
+        DC.recent.add(p.parcel || addr); recents();
         pick(c, { kind: "found", title: p.parcel || addr, zone: zs[0] || "", area: i.area, gj: i.gj, old: i.old });
         var miss = [["용도지역", zs[0]], ["대지면적", i.area], ["공시지가", i.gj]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }), m = [];
         if (miss.length) m.push(miss.join(", ") + "을(를) 받지 못했습니다. 직접 넣어 주세요.");
@@ -513,6 +514,12 @@
     el("hb-count").textContent = "불러오지 못함";
   }
 
+  function recents() {
+    var L = DC.recent.list().slice(0, 4), h = el("hb-recent"); h.hidden = !L.length;
+    h.innerHTML = "<span>최근 본 땅</span>" + L.map(function (a) { return '<button type="button" class="cx-tag">' + esc(a.replace(/^(서울특별시|경기도|부산광역시|인천광역시) /, "")) + "</button>"; }).join("");
+    DC.$$("button", h).forEach(function (b, i) { b.onclick = function () { el("hb-addr").value = L[i]; find(L[i]); }; });
+  }
+
   function fallback() {
     var q = A.rone;
     return { regions: { "11680": { name: "강남구", sido: "서울", grade: "A", baseCase: true, stats: { n: 570, gjShare: 1, mape: 17.3, nNew: 17 }, model: D.model, sale: {},
@@ -529,7 +536,7 @@
       D = x[0]; A = D.assump; S0 = D.site; Z = x[1];
       if (!Z || G.check(Z).some(function (t) { return /regions가 없음/.test(t); })) Z = fallback();
       else { G.check(Z).forEach(function (t) { console.warn("[hbu] 지역 자료 확인: " + t); }); if (!Z.regions["11680"]) Z.regions["11680"] = fallback().regions["11680"]; }
-      bind();
+      bind(); recents();
       var q = new URLSearchParams(location.search), c = q.get("sgg"), a = q.get("address");
       pick(Z.regions[c] ? c : "11680");
       if (a) { el("hb-addr").value = a; find(a); }

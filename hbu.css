@@ -44,6 +44,9 @@
 .hb-find input { min-width: 0; height: 44px; padding: 0 12px; border-radius: var(--radius-btn); border: 1.5px solid var(--line); background: #fff; font: inherit; font-size: 16px; color: var(--ink); }
 .hb-find input:focus { outline: none; border-color: var(--brand-blue); }
 .hb-find .dc-btn { height: 44px; padding: 0 16px; }
+.hb-recent { align-items: center; }
+.hb-recent > span { font-size: var(--fs-label); color: var(--muted); }
+.hb-recent .cx-tag { min-height: 44px; }
 .hb-more { margin-top: 10px; border-top: 1px solid var(--line); }
 .hb-more summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: var(--fs-body); font-weight: 700; color: var(--brand-blue); cursor: pointer; list-style: none; }
 .hb-more summary::-webkit-details-marker { display: none; }
