@@ -1408,6 +1408,37 @@
     (document.head || document.body).appendChild(sc);
   };
 
+  // 필지 번호(PNU)와 좌표로 면적·공시지가·용도지역·기존 건물을 한 번에 조회. 못 받은 항목은 비워 둔다 (최적용도에서 씀)
+  DC.vworldParcelInfo = function (pnu, lat, lng, cb) {
+    var host = location.hostname || "kjunhwan-snkk.github.io", out = { pnu: pnu }, left = 4;
+    function call(path, read) {
+      var name = "_dcvi_" + Math.random().toString(36).slice(2), sc = document.createElement("script"), done = false;
+      function end(r) {
+        if (done) return; done = true; clearTimeout(timer);
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        try { delete window[name]; } catch (e) { window[name] = undefined; }
+        try { if (r) read(r); } catch (e) {}
+        if (--left === 0) cb(out);
+      }
+      var timer = setTimeout(end, 6000);
+      window[name] = end; sc.onerror = function () { end(); };
+      sc.src = "https://api.vworld.kr/" + path + "&key=" + encodeURIComponent(VW_KEY) + "&domain=" + encodeURIComponent(host) + "&format=json&callback=" + name;
+      (document.head || document.body).appendChild(sc);
+    }
+    call("ned/data/ladfrlList?numOfRows=1&pageNo=1&pnu=" + pnu, function (r) { out.area = parseFloat(r.ladfrlVOList.ladfrlVOList[0].lndpclAr) || null; });
+    call("ned/data/getIndvdLandPriceAttr?numOfRows=50&pageNo=1&pnu=" + pnu, function (r) {
+      var a = r.indvdLandPrices.field.slice().sort(function (x, y) { return y.stdrYear - x.stdrYear; })[0];
+      out.gj = parseFloat(a.pblntfPclnd) || null; out.gjYear = a.stdrYear;
+    });
+    call("ned/data/getLandUseAttr?numOfRows=60&pageNo=1&pnu=" + pnu, function (r) {
+      out.uses = r.landUses.field.map(function (x) { return { name: x.prposAreaDstrcCodeNm || "", flag: x.cnflcAtNm || "" }; });
+    });
+    call("req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&size=5&page=1&geometry=false&attribute=true&crs=EPSG:4326&geomFilter=POINT(" + lng + "%20" + lat + ")", function (r) {
+      var b = r.response.result.featureCollection.features.map(function (f) { return f.properties; }).sort(function (x, y) { return (parseFloat(y.totalarea) || 0) - (parseFloat(x.totalarea) || 0); })[0];
+      if (b && parseFloat(b.totalarea) > 0) out.old = { area: parseFloat(b.totalarea), floors: parseInt(b.grnd_flr, 10) || 1, down: parseInt(b.ugrnd_flr, 10) || 0, year: parseInt(String(b.useapr_day || "").slice(0, 4), 10) || null };
+    });
+  };
+
   // ---- 서비스워커(sw.js): 재방문 즉시 표시·오프라인 열람 ----
   // 끄는 법: data/version.json 의 "sw": false (모든 방문자 다음 접속 때 해제) 또는 주소에 ?nosw=1
   DC.disableSW = function () {
