@@ -550,6 +550,35 @@
     return DC._dataPromise;
   };
 
+  // 시장분석용: from 연도부터만 받고, 더 긴 기간을 고르면 모자란 해를 더 받는다(첫 화면 전송량 절감).
+  // from 을 비우면 최신 연도와 그 앞 2년. 받은 범위의 시작 연도는 DC.yearFrom. 색인(bySgg 등)은 만들지 않는다.
+  var yearRows = {};
+  DC.loadFrom = function (from) {
+    var early = {};
+    return DC.loadVersion()
+      .then(function () {
+        var ys = versionYears("deals_");
+        if (from == null && ys.length) from = Math.max.apply(null, ys) - 2;
+        if (from != null) ys.forEach(function (y) { if (y >= from && !yearRows[y]) early[y] = fetchJson("deals_" + y + ".json"); });
+        return loadMeta();
+      })
+      .then(function (meta) {
+        var ys = metaYears(meta).map(Number);
+        if (from == null) from = Math.max.apply(null, ys) - 2;
+        return Promise.all(ys.filter(function (y) { return y >= from && !yearRows[y]; }).map(function (y) {
+          return (early[y] || fetchJson("deals_" + y + ".json")).then(function (rows) { yearRows[y] = rows; });
+        })).then(function () {
+          var have = ys.filter(function (y) { return yearRows[y]; });
+          DC.deals = buildDeals(have.map(function (y) { return yearRows[y]; }), false);
+          DC.yearFrom = Math.min.apply(null, have);
+          DC.yearFirst = Math.min.apply(null, ys);
+          DC.latestDealDate = DC.deals.length ? DC.deals[0].d : null;
+          DC.swRemember();
+          return DC;
+        });
+      });
+  };
+
   // 같은 필지·면적이 같은 금액으로 6개월 안에 다시 실린 기록은 최신 1건만 남기고 dup 표시한다.
   // 데이터는 지우지 않고, 가격검토 비교사례에서만 뺀다. (정정·재신고로 추정)
   function markDuplicates(list) {   // list: 최신순

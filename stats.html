@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202612311036" />
+<link rel="stylesheet" href="styles.css?v=202612311420" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -189,7 +189,7 @@
 </main>
 <div id="sheet"></div>
 
-<script src="common.js?v=202612311036"></script>
+<script src="common.js?v=202612311420"></script>
 <script>
 (function () {
   DC.renderNav("stats");
@@ -216,6 +216,14 @@
     return { a: s.toISOString().slice(0, 10), b: last, pa: q.toISOString().slice(0, 10), lbl: "최근 " + p.y + "년", base: "직전 " + p.y + "년" };
   }
   function needHist(R) { return !hist.merged && (R.a.slice(0, 4) <= "2021" || (R.pa && R.pa.slice(0, 4) <= "2021" && R.pa >= "2006-01-01")); }
+  // 이번 기간과 직전 기간을 계산하는 데 필요한 가장 이른 연도(2006~2021은 getHist 가 따로 받는다)
+  function needFrom(R) { return Math.max(DC.yearFirst, Number((R.pa && R.pa >= "2006-01-01" ? R.pa : R.a).slice(0, 4))); }
+  var more = false;
+  function getYears(from) {
+    if (more) return;
+    more = true; el("st-period").textContent = "이전 거래를 불러오는 중";
+    DC.loadFrom(from).then(function () { more = false; render(); }, function () { more = false; el("st-period").textContent = "이전 거래를 불러오지 못했습니다. 조건을 다시 눌러 주세요"; });
+  }
   function getHist() {
     if (hist.loading) return;
     hist.loading = true; el("st-period").textContent = "2006~2021년 거래를 불러오는 중";
@@ -233,6 +241,8 @@
   var V = null; // 마지막 계산 결과(그래프 지표만 바꿀 때 다시 씀)
   function render() {
     var R = range();
+    var from = needFrom(R);
+    if (from < DC.yearFrom) { getYears(from); return; }
     if (needHist(R)) { getHist(); return; }
     var minP = S.min * 10000;
     function inReg(d) { return d.p >= minP && (S.sido === "수도권" || d.sido === S.sido) && (S.sg === "all" || d.sg === S.sg); }
@@ -434,7 +444,7 @@
 
   if (window.innerWidth > 820) el("st-dong").open = true;
   // 가격검토 통계 탭에서 넘어온 시군구(stats.html?sgg=11680)
-  DC.loadData().then(function () {
+  DC.loadFrom().then(function () {
     var q = new URLSearchParams(location.search).get("sgg"), g = q && DC.meta.sgg.filter(function (x) { return String(x[0]) === q; })[0];
     if (g) { S.sg = g[0]; S.sido = g[2]; }
     render();
