@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202612311420" />
+<link rel="stylesheet" href="styles.css?v=202612312115" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -565,12 +565,21 @@
       </div>
     </div>
     <div class="ad-body" id="ad-body"></div>
+    <footer class="site-foot site-foot-panel no-print">
+      <p>이 자료는 검토를 돕는 참고용이며, 감정평가나 투자 권유가 아닙니다. 최종 판단은 본인이 확인 후 결정하셔야 합니다.</p>
+      <p id="site-asof"></p>
+    </footer>
   </aside>
 </main>
 
-<script src="common.js?v=202612311420"></script>
-<script src="udp.js?v=202612311420"></script>
-<script src="adjust.js?v=202612311420"></script>
+<script src="common.js?v=202612312115"></script>
+<script>
+DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+  if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
+}).catch(function () {});
+</script>
+<script src="udp.js?v=202612312115"></script>
+<script src="adjust.js?v=202612312115"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -1001,6 +1010,23 @@
     return Promise.all(tasks).then(function () { return out; });
   }
 
+  /* 한 필지에 건물이 여러 동 조회되면 가장 최근에 사용승인된 건물을 쓴다(volume.js pickLatestBldg 와 같은 규칙).
+     사용승인일이 없는 건물은 맨 뒤, 같은 날이면 연면적이 큰 건물이 먼저. */
+  function pickLatestBldg(features) {
+    function day(f) {
+      var d = String((f.properties && f.properties.useapr_day) || "").replace(/\D/g, "");
+      return parseInt(d.slice(0, 4), 10) > 0 ? parseInt((d + "0000").slice(0, 8), 10) : 0;
+    }
+    function area(f) { return parseFloat((f.properties && f.properties.totalarea) || 0) || 0; }
+    var arr = (features || []).slice().sort(function (a, b) { return (day(b) - day(a)) || (area(b) - area(a)); });
+    if (!arr.length) return null;
+    var y = Math.floor(day(arr[0]) / 10000);
+    return {
+      p: arr[0].properties || {}, yb: y,
+      note: arr.length < 2 ? "" : "건물 " + arr.length + "동 조회, " + (y ? "최신 " + y + "년 기준" : "사용승인일 없음")
+    };
+  }
+
   async function fetchVworldForTarget(addr) {
     var vKey = getVworldKey();
     if (!vKey) return null;
@@ -1052,12 +1078,11 @@
         bldgUrl ? jsonp(bldgUrl).then(function (r) {
           var feats = r && r.response && r.response.result && r.response.result.featureCollection && r.response.result.featureCollection.features;
           if (Array.isArray(feats) && feats.length) {
-            feats.sort(function (a, b) {
-              return (parseFloat((b.properties && b.properties.totalarea) || 0)) - (parseFloat((a.properties && a.properties.totalarea) || 0));
-            });
-            var pr = feats[0].properties || {};
+            var pick = pickLatestBldg(feats);
+            var pr = pick.p;
             if (pr.totalarea && parseFloat(pr.totalarea) > 0) out.ba = parseFloat(pr.totalarea);
-            if (pr.useapr_day) out.yb = parseInt(String(pr.useapr_day).slice(0, 4), 10) || 0;
+            if (pick.yb) out.yb = pick.yb;
+            out.bldgNote = pick.note;
             var uCode = String(pr.usability || "");
             if (uCode) out.u = PURPS_MAIN[uCode.slice(0, 2)] || "";
             var gFlr = parseInt(pr.grnd_flr, 10) || 0;
@@ -1245,6 +1270,7 @@
       if (!vw) return;
       if (vw.la > 0 && !td.la) td.la = vw.la;
       if (vw.ba > 0 && !td.ba) td.ba = vw.ba;
+      td.bldgNote = (vw.bldgNote && vw.ba > 0 && td.ba === vw.ba) ? vw.bldgNote : "";
       if (vw.yb > 0 && !td.yb) td.yb = vw.yb;
       if (vw.gongsiPpp > 0 && (!td.gongsiPpp || (td.gongsiYear && Number(td.gongsiYear) < 2024))) td.gongsiPpp = vw.gongsiPpp;
       if (vw.gongsiYear) td.gongsiYear = vw.gongsiYear;
@@ -2780,7 +2806,7 @@
       var uTxt = String(d.u || "").replace(/\s*\(공부 입력·조회 가능\)/, "").trim();
       var typeTxt = DC.esc(d.k) + (uTxt && uTxt !== d.k ? ' · ' + DC.esc(uTxt) : '');
       if (d.k === "토지") typeTxt = (d.fl || d.ba) ? "토지 (지상 건물 있음)" : "토지";
-      var baTxt = d.ba ? DC.fmtArea(d.ba) : (d.fl ? '구조 ' + DC.esc(d.fl) : '');
+      var baTxt = d.ba ? DC.fmtArea(d.ba) + (d.bldgNote ? ' <small class="m2-sub">' + DC.esc(d.bldgNote) + '</small>' : '') : (d.fl ? '구조 ' + DC.esc(d.fl) : '');
       var aggObj = { la: aggLa(), gongsi: aggGongsi() };
       var scaleTxt = d.fl
         ? (d.fl + (d.yb ? ' · ' + d.yb + '년 준공' : ''))
@@ -3313,7 +3339,7 @@
           '<div class="rep-sec-title"><span>대상 부동산 개요</span></div>' +
           (!d.ba && !complYearLabel(d.yb) && !d.fl && !purpsLabel(d) ? '<p class="rep-one">대지 <b class="num">' + DC.fmtArea(aggLa()) + '</b> · 건물 정보 미등록 <button type="button" class="no-print" id="rep-fill">공부 입력 ›</button></p>' : '<table class="rep-tbl rep-avoid-break">' +
             '<tr><th style="width:17%">유형</th><td style="width:33%">' + DC.esc(typeLabel(d)) + '</td><th style="width:17%">주용도</th><td style="width:33%">' + (purpsLabel(d) ? DC.esc(purpsLabel(d)) : DC.empty()) + '</td></tr>' +
-            '<tr><th>대지면적' + (aggActive() ? ' (합산)' : '') + '</th><td class="num">' + DC.fmtArea(aggLa()) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) : DC.empty()) + '</td></tr>' +
+            '<tr><th>대지면적' + (aggActive() ? ' (합산)' : '') + '</th><td class="num">' + DC.fmtArea(aggLa()) + '</td><th>연면적</th><td class="num">' + (d.ba ? DC.fmtArea(d.ba) + (d.bldgNote ? '<br><small>' + DC.esc(d.bldgNote) + '</small>' : '') : DC.empty()) + '</td></tr>' +
             '<tr><th>준공연도</th><td>' + (complYearLabel(d.yb) ? '<span class="num">' + complYearLabel(d.yb) + '</span>' : DC.empty()) + '</td><th>규모</th><td>' + (d.fl ? DC.esc(d.fl) : DC.empty()) + '</td></tr>' +
           '</table>') +
 

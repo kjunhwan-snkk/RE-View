@@ -13,8 +13,8 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="규모검토 · 알이뷰 REview" />
 <meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202612311420" />
-<link rel="stylesheet" href="volume.css?v=202612311420" />
+<link rel="stylesheet" href="styles.css?v=202612312115" />
+<link rel="stylesheet" href="volume.css?v=202612312115" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
@@ -183,6 +183,7 @@
           <span class="vs-mini">입력 즉시 재계산 · 단위 억원</span>
         </div>
         <div class="vs-card-body">
+          <p class="vs-sell-notice">예상 매각가 자동 계산은 계산 순서 오류가 있어 잠시 가려 두었습니다. 직접 넣은 값으로 계산합니다.</p>
           <div class="vs-biz">
             <div>
               <div class="vs-biz-kpis" id="vs-biz-kpis">
@@ -193,8 +194,9 @@
               <div class="vs-row" style="margin-bottom:8px">
                 <div class="vs-field"><label>토지·건물 매입가 <span class="unit">억원</span></label><input type="number" id="biz-buy" step="1" min="0" placeholder="0" /></div>
                 <div class="vs-field"><label>건축공사비 <span class="unit">만원/평</span></label><input type="number" id="biz-unit" step="50" min="0" value="1200" /></div>
-                <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="자동" /></div>
+                <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="미입력" /></div>
               </div>
+              <p class="vs-sell-ref vs-noprint"><a id="vs-sell-ref" href="address.html?tab=dealcheck">가격검토 주변 시세 보기</a></p>
               <div class="vs-row" style="margin-bottom:8px">
                 <div class="vs-field"><label>대출금액 <span class="unit">억원</span></label><input type="number" id="biz-loan" step="1" min="0" value="0" /></div>
                 <div class="vs-field"><label>대출금리 <span class="unit">%</span></label><input type="number" id="biz-rate" step="0.1" min="0" value="5.0" /></div>
@@ -246,6 +248,11 @@
 
 </main>
 
+<footer class="site-foot vs-noprint">
+  <p>이 자료는 검토를 돕는 참고용이며, 감정평가나 투자 권유가 아닙니다. 최종 판단은 본인이 확인 후 결정하셔야 합니다.</p>
+  <p id="site-asof"></p>
+</footer>
+
 <nav class="vs-bottombar vs-noprint" id="vs-bottombar" aria-label="검토 도구">
   <button type="button" data-act="land">토지</button>
   <button type="button" data-act="3d">3D</button>
@@ -261,8 +268,13 @@
     </div></div>
 </nav>
 
-<script src="common.js?v=202612311420"></script>
+<script src="common.js?v=202612312115"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="volume.js?v=202612311420"></script>
+<script src="volume.js?v=202612312115"></script>
+<script>
+DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+  if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
+}).catch(function () {});
+</script>
 </body>
 </html>

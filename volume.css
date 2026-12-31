@@ -924,3 +924,11 @@ body.rp-preview .rp-page {
 .vs-use-sel { background: #fff; color: var(--ink); }
 .vs-bottombar { overflow: visible !important; }
 @media (max-width: 640px) { .vs-bottombar { display: grid !important; grid-template-columns: repeat(5, 1fr) !important; } }
+
+/* 매각가 미입력 안내 */
+.vs-sell-notice { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #eddcb0; border-radius: 8px; background: #fdf1d8; color: #7a4d00; font-size: var(--fs-label); line-height: 1.5; word-break: keep-all; }
+.vs-sell-ref { margin: -2px 0 10px; text-align: right; font-size: var(--fs-label); }
+.vs-sell-ref a { color: var(--brand-navy); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.vs-bep-note { display: block; color: var(--muted); font-size: var(--fs-caption); font-weight: 500; }
+.rp-kpis4 em { display: block; margin-top: 0.8mm; font-size: var(--fs-caption); font-style: normal; font-weight: 500; line-height: 1.4; color: #5d746a; }
+@media (max-width: 820px) { .vs-wrap { padding-bottom: 12px; } .site-foot { padding-bottom: 92px; } }

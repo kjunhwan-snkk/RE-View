@@ -762,3 +762,9 @@ button, input, select { font-family: inherit; }
   .udp-tabs button { min-height: 40px; }
 }
 @media print { .udp-card, .udp-note { display: none !important; } }
+
+/* 모든 화면 아래 고지문 */
+.site-foot { max-width: 1500px; margin: 0 auto; padding: 14px 14px 24px; color: var(--muted); font-size: var(--fs-caption); line-height: 1.6; word-break: keep-all; }
+.site-foot p { margin: 0; }
+/* 지도 화면: 오른쪽·왼쪽 정보 칸 맨 아래에 붙인다 */
+.site-foot-panel { flex: none; margin: 0; padding: 8px 16px 10px; border-top: 1px solid var(--line); background: var(--paper); line-height: 1.45; }
