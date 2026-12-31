@@ -63,71 +63,30 @@
   }
   @media (hover: hover) { .home-ex-chip:hover { background: var(--brand-blue); color: #fff; } }
 
-  /* 규모검토 밴드 */
-  .vol-band {
-    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-    background: var(--paper); border: 1.5px solid var(--brand-blue);
-    border-radius: var(--radius-card); padding: 20px 22px; box-shadow: var(--shadow-sm); margin-top: 14px;
-  }
-  @media (hover: hover) { .vol-band:hover { border-color: var(--brand-navy); box-shadow: var(--shadow); } }
-  .vol-band-ico {
-    width: 54px; height: 54px; border-radius: var(--radius-card); flex-shrink: 0;
-    background: var(--brand-blue-soft); border: 1px solid var(--brand-blue-line);
-    display: flex; align-items: center; justify-content: center; color: var(--brand-blue);
-  }
-  .vol-band-txt { flex: 1 1 320px; min-width: 0; }
-  .vol-band-kicker { font-size: var(--fs-label); font-weight: 800; letter-spacing: .1em; color: var(--brand-blue); }
-  .vol-band h2 { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); letter-spacing: -0.03em; margin-top: 3px; }
-  .vol-band p { font-size: var(--fs-body); color: var(--muted); margin-top: 5px; line-height: 1.5; }
-  .vol-band ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; list-style: none; }
-  .vol-band li {
-    font-size: var(--fs-label); font-weight: 600; color: var(--fc-label);
-    background: #eef3ef; border: 1px solid var(--line);
-    padding: 3px 9px; border-radius: var(--radius-chip);
-  }
-  .vol-band-go {
-    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px;
-    height: 40px; padding: 0 18px; border-radius: var(--radius-btn);
-    background: #e6f2ec; color: #112b23; font-size: var(--fs-body); font-weight: 800;
-  }
-  @media (max-width: 640px) {
-    .vol-band { padding: 14px; gap: 12px; border-radius: var(--radius-card); margin-top: 10px; }
-    .vol-band-ico { width: 38px; height: 38px; border-radius: var(--radius-btn); }
-    .vol-band-ico svg { width: 20px; height: 20px; }
-    .vol-band h2 { font-size: var(--fs-h3); }
-    .vol-band p { font-size: var(--fs-label); }
-    .vol-band ul { gap: 4px; }
-    .vol-band li { font-size: var(--fs-caption); padding: 2px 7px; }
-    .vol-band-go { height: 34px; padding: 0 14px; font-size: var(--fs-label); width: 100%; justify-content: center; }
-  }
-
-  .sec-head {
-    display: flex; align-items: flex-end; justify-content: space-between;
-    margin: 24px 0 12px; gap: 8px;
-  }
-  .sec-head h2 { font-size: var(--fs-h2); font-weight: 800; color: var(--brand-navy); }
-  .sec-head a { font-size: var(--fs-body); font-weight: 700; color: var(--brand-blue); white-space: nowrap; }
-
-  /* 바로가기 4칸 */
-  .qk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  /* 메뉴 5개: 좁은 화면은 아래로 쭈르륵 1열 카드, 넓은 화면은 한 줄 5칸 */
+  .qk-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .qk {
-    display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 13px 4px 11px;
+    display: flex; align-items: center; gap: 12px; padding: 14px;
     background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-sm);
-    font-size: var(--fs-label); font-weight: 700; color: var(--ink); white-space: nowrap;
+    color: var(--ink); min-height: 64px;
   }
-  .qk-ico { width: 34px; height: 34px; border-radius: var(--radius-btn); background: var(--brand-blue-soft); color: var(--brand-blue); display: flex; align-items: center; justify-content: center; }
-  @media (hover: hover) { .qk:hover { border-color: var(--brand-blue); } }
-  .yr-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 11px 14px; border-radius: var(--radius-card); background: var(--brand-navy); color: #fff; }
-  .yr-main { min-width: 0; } .yr-k { display: block; font-size: var(--fs-caption); color: #bcd6c8; }
-  .yr-v { display: block; font-size: var(--fs-label); color: #cce3d6; margin-top: 1px; } .yr-v b { font-size: var(--fs-h3); color: #fff; font-weight: 700; }
-  .yr-v .up { color: #ff9a8d; font-weight: 700; } .yr-v .dn { color: #9dbcf5; font-weight: 700; }
-  .yr-go { flex-shrink: 0; font-size: var(--fs-label); font-weight: 700; color: #cce3d6; }
-  .qk:focus-visible, .yr-strip:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
-  /* 넓은 화면은 최근 실거래를 두 줄로 */
+  .qk-ico {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--radius-btn);
+    background: var(--brand-blue-soft); color: var(--brand-blue);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qk-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .qk-label { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); letter-spacing: -0.02em; white-space: nowrap; }
+  .qk-desc { font-size: var(--fs-label); font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qk-go { flex-shrink: 0; font-size: var(--fs-h2); font-weight: 400; line-height: 1; color: #9aa8a1; }
+  @media (hover: hover) { .qk:hover { border-color: var(--brand-blue); box-shadow: var(--shadow); } .qk:hover .qk-go { color: var(--brand-blue); } }
+  .qk:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
   @media (min-width: 821px) {
-    .home-deals { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; padding: 0 20px; }
-    .home-deals .dl-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
-    .qk { flex-direction: row; justify-content: center; padding: 12px; font-size: var(--fs-body); }
+    .qk-row { grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .qk { flex-direction: column; text-align: center; gap: 7px; padding: 15px 8px 13px; min-height: 0; }
+    .qk-txt { flex: none; align-items: center; }
+    .qk-desc { font-size: var(--fs-caption); max-width: 100%; }
+    .qk-go { display: none; }
   }
 
   @media (max-width: 640px) {
@@ -137,16 +96,7 @@
     /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 지번·도로명 주소가 잘리지 않게 한다 */
     .home-search-input { font-size: 12.5px; padding: 0 10px; letter-spacing: -0.01em; }
     .home-hero h1 { font-size: var(--fs-h2); white-space: nowrap; }
-    .sec-head h2 { font-size: var(--fs-h3); white-space: nowrap; }
   }
-
-  .market-box {
-    background: linear-gradient(135deg, #112b23 0%, #006839 100%);
-    color: #fff; border-radius: var(--radius-card); padding: 22px; box-shadow: var(--shadow);
-  }
-  .market-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
-  @media (max-width: 720px) { .market-kpis { grid-template-columns: repeat(2, 1fr); } }
-  .market-kpis .kpi { padding: 14px; }
 </style>
 </head>
 <body>
@@ -161,72 +111,27 @@
         <div class="home-brand-sub">알이뷰 · 빌딩·토지 매매 검토</div>
       </div>
     </div>
-    <h1>실거래·적정가격을 바로 확인하세요</h1>
+    <h1>부동산 가치 확인</h1>
     <p class="home-db-note" id="home-db-note"><span id="home-db-text">실거래 2006.01~2026.12</span> · 국토교통부 공개자료 <button type="button" class="ic-i" id="home-db-info" aria-label="자료 기준 자세히" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2" stroke-linecap="round"/></svg></button></p>
     <div class="db-note-more" id="home-db-more" hidden>서울·경기·인천의 10억 원 이상 매매만 담았습니다<span id="home-db-count"></span>. 주변 500m 거래와 비슷한 사례로 적정가(비준가격)를 계산합니다. 실거래 지도와 시장분석은 2006년부터 볼 수 있고, 주변 비교 사례는 2022년 이후 거래를 씁니다. 2006~2021년 거래 중 약 25%는 지번이 가려져 지도에는 표시하지 않습니다.</div>
     <div class="dc-search-wrap">
       <form class="home-search-bar" id="home-search-form">
-        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 (예: 강남구 신사동 548-5)" autocomplete="off" />
+        <input type="text" id="home-search-input" class="home-search-input" placeholder="주소·지번 입력" autocomplete="off" />
         <button type="submit" class="home-search-btn">검색</button>
       </form>
       <div class="dc-suggest" id="home-suggest" hidden></div>
     </div>
-    <div class="home-msg" id="home-msg" hidden>주소를 입력하세요. 예: 서울특별시 강남구 신사동 548-5</div>
-    <div class="home-examples">
-      <span>예시 주소</span>
-      <button type="button" class="home-ex-chip" data-addr="서울특별시 강남구 신사동 548-5">강남구 신사동 548-5</button>
-    </div>
+    <div class="home-msg" id="home-msg" hidden>주소를 입력하세요.</div>
     <div class="home-examples" id="home-seen" hidden></div>
   </section>
 
-  <nav class="qk-row" aria-label="바로가기">
-    <a class="qk" href="address.html?address=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%EC%8B%A0%EC%82%AC%EB%8F%99%20548-5"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>가격검토</a>
-    <a class="qk" href="transactions.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>실거래</a>
-    <a class="qk" href="volume.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span>규모검토</a>
-    <a class="qk" href="stats.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>시장분석</a>
+  <nav class="qk-row" aria-label="메뉴">
+    <a class="qk" data-menu="dealcheck" data-base="address.html" href="address.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span><span class="qk-txt"><span class="qk-label">가격검토</span><span class="qk-desc">실거래·적정가 검토</span></span><span class="qk-go" aria-hidden="true">›</span></a>
+    <a class="qk" data-menu="transactions" href="transactions.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span><span class="qk-txt"><span class="qk-label">실거래</span><span class="qk-desc">매매 실거래 목록</span></span><span class="qk-go" aria-hidden="true">›</span></a>
+    <a class="qk" data-menu="volume" data-base="volume.html" href="volume.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg></span><span class="qk-txt"><span class="qk-label">규모검토</span><span class="qk-desc">건축 가능 규모 검토</span></span><span class="qk-go" aria-hidden="true">›</span></a>
+    <a class="qk" data-menu="hbu" data-base="hbu.html" href="hbu.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg></span><span class="qk-txt"><span class="qk-label">최적용도</span><span class="qk-desc">30종 최적용도 분석</span></span><span class="qk-go" aria-hidden="true">›</span></a>
+    <a class="qk" data-menu="stats" href="stats.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="qk-txt"><span class="qk-label">시장분석</span><span class="qk-desc">시장 동향·통계</span></span><span class="qk-go" aria-hidden="true">›</span></a>
   </nav>
-  <a class="yr-strip" id="home-year" href="stats.html" hidden>
-    <span class="yr-main"><span class="yr-k">서울 최근 1년</span><span class="yr-v" id="home-year-v"></span></span>
-    <span class="yr-go">시장분석 ›</span>
-  </a>
-
-  <div class="sec-head">
-    <h2>서울 최근 실거래</h2>
-    <a href="transactions.html">바로가기 →</a>
-  </div>
-  <section class="dl-list home-deals" id="recent-deals">
-    <div style="padding:20px 0;color:var(--muted)">실거래 데이터를 불러오는 중입니다...</div>
-  </section>
-
-  <a class="vol-band" href="volume.html">
-    <div class="vol-band-ico">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>
-    </div>
-    <div class="vol-band-txt">
-      <div class="vol-band-kicker">서울시 조례 · 지구단위계획 기준</div>
-      <h2>규모검토 — 건축 가능 규모 사전검토</h2>
-      <p>용도를 고르면 층고·코어율·매스·법정 주차대수·사업수지가 함께 바뀌는 건축 규모 사전검토입니다. 서울시 조례·지구단위계획 기준을 적용합니다.</p>
-      <ul>
-        <li>건축 가능 규모</li><li>주차 배치</li><li>3D 매스</li><li>사업수지</li>
-      </ul>
-    </div>
-    <span class="vol-band-go">바로가기 →</span>
-  </a>
-
-  <div class="sec-head">
-    <h2>최근 시장 현황</h2>
-    <a href="stats.html">바로가기 →</a>
-  </div>
-  <section class="market-box" id="home-market-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-      <div>
-        <span class="fs-label" style="color:#cce3d6; font-weight:600" id="mkt-period">최근 집계 기준</span>
-        <h3 class="fs-h2" style="font-weight:700; margin-top:2px">수도권 상업·업무용 부동산</h3>
-      </div>
-      <a href="stats.html" class="dc-btn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">바로가기 →</a>
-    </div>
-    <div class="market-kpis" id="mkt-kpis"></div>
-  </section>
   <footer class="home-foot">
     <b>알이뷰 REview</b> · 국토교통부 상업·업무용 부동산 매매 실거래가 공개자료(10억 원 이상) 기준 · <span id="home-foot-date">기준일 확인 중</span><br/>
     이 자료는 검토를 돕는 참고용이며, 감정평가나 투자 권유가 아닙니다. 최종 판단은 본인이 확인 후 결정하셔야 합니다. · 작성 신한투자증권 김준환
@@ -240,12 +145,12 @@
 
   var input = DC.$("#home-search-input");
   var suggest = DC.$("#home-suggest");
+  var msg = DC.$("#home-msg");
 
   function goAddress(addr) {
     addr = (addr || "").trim();
-    var msg = DC.$("#home-msg");
     if (!addr) {
-      if (msg) { msg.hidden = false; msg.textContent = "주소를 입력하세요. 예: 서울특별시 강남구 신사동 548-5"; }
+      if (msg) { msg.hidden = false; msg.textContent = "주소를 입력하세요."; }
       input.focus();
       return;
     }
@@ -258,7 +163,6 @@
     goAddress(input.value);
   });
   input.addEventListener("input", function () {
-    var msg = DC.$("#home-msg");
     if (msg && !msg.hidden && input.value.trim()) msg.hidden = true;
   });
 
@@ -272,120 +176,54 @@
     });
   }
 
-  // 최근 본 땅이 있으면 예시 주소 아래에 한 줄 더한다
-  var seen = DC.recent.list().slice(0, 3);
-  if (seen.length) {
-    DC.$("#home-seen").hidden = false;
-    DC.$("#home-seen").innerHTML = "<span>최근 본 땅</span>" + seen.map(function (a) { return '<button type="button" class="home-ex-chip" data-addr="' + DC.esc(a) + '">' + DC.esc(a.replace(/^(서울특별시|경기도|인천광역시)\s*/, "")) + "</button>"; }).join("");
-  }
-  // 마지막으로 본 뒤 자료가 바뀐 땅이 있을 때만 거래 자료를 받아 새 거래 수를 붙인다
-  if (seen.some(DC.seen.has)) DC.loadVersion().then(function () {
-    if (!seen.some(function (a) { var s = DC.seen.has(a); return s && s.v !== DC.seen.ver(); })) return;
-    return DC.loadData().then(function () {
-      DC.$$("#home-seen .home-ex-chip").forEach(function (b) { var n = DC.seen.fresh(b.getAttribute("data-addr")).length; if (n) b.insertAdjacentHTML("beforeend", ' <em class="home-new">새 거래 ' + n + "</em>"); });
+  // 최근 검색: 이 기기에 남은 검색어를 최신 순으로 보여 주고, 가격검토·규모검토·최적용도 카드가 그 주소를 이어받는다
+  var recent = DC.recent.list();
+  var land = recent[0] || "";
+  var addrParam = land ? "?address=" + encodeURIComponent(land) : "";
+  DC.$$(".qk[data-base]").forEach(function (a) { a.href = a.getAttribute("data-base") + addrParam; });
+
+  var seen = recent.slice(0, 3);
+  var seenEl = DC.$("#home-seen");
+  if (seen.length && seenEl) {
+    seenEl.hidden = false;
+    seenEl.innerHTML = "<span>최근 검색</span>" + seen.map(function (a) { return '<button type="button" class="home-ex-chip" data-addr="' + DC.esc(a) + '">' + DC.esc(a.replace(/^(서울특별시|경기도|인천광역시)\s*/, "")) + "</button>"; }).join("");
+    seenEl.addEventListener("click", function (e) {
+      var btn = e.target.closest(".home-ex-chip");
+      if (btn) goAddress(btn.getAttribute("data-addr"));
     });
-  }).catch(function () {});
-  DC.$$(".home-ex-chip").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      goAddress(btn.getAttribute("data-addr"));
-    });
-  });
-
-  // ── 첫 화면 데이터 ──
-  // 빠른 길: data/home.json(수 KB, build_home_summary.py 가 실거래 데이터와 함께 생성)으로 바로 그림.
-  // 전체 실거래(meta.json + deals_*.json, 약 550KB)는 검색창 자동완성처럼 꼭 필요할 때만 받는다.
-  // home.json 이 없거나 형식이 다르거나 받지 못하면 예전처럼 전체 데이터를 받아 그린다.
-  var container = DC.$("#recent-deals");
-  var home = null;          // home.json 내용 (빠른 길로 그렸을 때)
-  var homeRecentByKey = {}; // pnu|계약일 → 카드 데이터(동일 필지 이력 포함)
-
-  function renderView(v) {
-    // v: { count, latest, period, recent[], market{ym,n,sum,seoulMed} }
-    var footDate = DC.$("#home-foot-date");
-    if (footDate) footDate.textContent = "기준일 " + DC.fmtDate(v.latest) + " · 데이터 " + DC.num(v.count) + "건";
-
-    var dbText = DC.$("#home-db-text");
-    if (dbText) dbText.textContent = "실거래 2006.01~" + (v.period || "~2026-12").split("~").pop().trim().replace("-", ".");
-    var dbCount = DC.$("#home-db-count");
-    if (dbCount) dbCount.textContent = "(2022년 이후 " + DC.num(v.count) + "건, 2006~2021년 87,180건)";
-
-    container.innerHTML = v.recent.map(function (d) {
-      return DC.renderDealRow(d, { kindFirst: true });
-    }).join("");
-
-    var yb = DC.$("#home-year"), y = v.seoulYear;
-    if (yb) {
-      yb.hidden = !y;
-      if (y) DC.$("#home-year-v").innerHTML = '<b class="num">' + DC.num(y.n) + '건</b> · 중위 <span class="num">' + DC.fmtPppShort(y.med) + '</span>' +
-        (y.chg == null ? '' : ' · 거래 <span class="num ' + (y.chg >= 0 ? 'up">▲ ' : 'dn">▼ ') + DC.fmtPct(Math.abs(y.chg)) + '</span>');
-    }
-
-    var m = v.market;
-    DC.$("#mkt-period").textContent = "최신 월(" + m.ym + ") 기준";
-    DC.$("#mkt-kpis").innerHTML =
-      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(m.n) + '건</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(m.sum) + '</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 서울 중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(m.seoulMed) + '</strong></div>' +
-      '<div class="kpi on-dark"><span class="kpi-label">전체 누적 DB (10억+)</span><strong class="kpi-val num">' + DC.num(v.count) + '건</strong></div>';
+    // 마지막으로 본 뒤 자료가 바뀐 땅이 있을 때만 거래 자료를 받아 새 거래 수를 붙인다
+    if (seen.some(DC.seen.has)) DC.loadVersion().then(function () {
+      if (!seen.some(function (a) { var s = DC.seen.has(a); return s && s.v !== DC.seen.ver(); })) return;
+      return DC.loadData().then(function () {
+        DC.$$("#home-seen .home-ex-chip").forEach(function (b) { var n = DC.seen.fresh(b.getAttribute("data-addr")).length; if (n) b.insertAdjacentHTML("beforeend", ' <em class="home-new">새 거래 ' + n + "</em>"); });
+      });
+    }).catch(function () {});
   }
 
-  // 전체 실거래에서 화면 값을 계산(예전 방식 그대로) — 폴백과 사후 검증에 사용
-  function viewFromFull() {
-    var latestYm = DC.deals.length ? DC.deals[0].ym : "";
-    var ymDeals = DC.deals.filter(function (d) { return d.ym === latestYm; });
-    var seoulYm = ymDeals.filter(function (d) { return d.sido === "서울"; });
-    var end = DC.deals.length ? new Date(DC.deals[0].d + "T00:00:00") : null;
-    function cutAt(n) { var t = new Date(end); t.setFullYear(t.getFullYear() - n); return t.toISOString().slice(0, 10); } // stats.html getCutoffs 와 같은 계산
-    var c1 = end && cutAt(1), c2 = end && cutAt(2);
-    var sy = end ? DC.deals.filter(function (d) { return d.sido === "서울" && d.d >= c1; }) : [];
-    var sp = end ? DC.deals.filter(function (d) { return d.sido === "서울" && d.d >= c2 && d.d < c1; }).length : 0;
-    return {
-      seoulYear: end ? { n: sy.length, med: DC.median(sy.map(function (d) { return d.lppp; })), chg: sp ? (sy.length - sp) / sp * 100 : null } : null,
-      count: DC.deals.length,
-      latest: DC.deals.length ? DC.deals[0].d : (DC.meta.meta.period || "").split("~").pop().trim(),
-      period: DC.meta.meta.period,
-      recent: DC.deals.filter(function (d) {
-        return d.sido === "서울" && d.pn && d.j && String(d.j).indexOf("*") === -1;
-      }).slice(0, 6),
-      market: {
-        ym: latestYm,
-        n: ymDeals.length,
-        sum: ymDeals.reduce(function (s, d) { return s + d.p; }, 0),
-        seoulMed: DC.median(seoulYm.map(function (d) { return d.lppp; }))
-      }
-    };
-  }
+  // 첫 화면 데이터: 자료 기간·기준일·건수 표시만 data/home.json(수 KB)으로 맞춘다.
+  var dbText = DC.$("#home-db-text");
+  var dbCount = DC.$("#home-db-count");
+  var footDate = DC.$("#home-foot-date");
+  DC.fetchData("home.json")
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (h) {
+      if (!h || h.schema !== 1) return;
+      if (dbText && h.period) dbText.textContent = "실거래 2006.01~" + h.period.split("~").pop().trim().replace("-", ".");
+      if (dbCount) dbCount.textContent = "(2022년 이후 " + DC.num(h.count) + "건, 2006~2021년 87,180건)";
+      if (footDate && h.latest) footDate.textContent = "기준일 " + DC.fmtDate(h.latest) + " · 데이터 " + DC.num(h.count) + "건";
+    })
+    .catch(function () {});
 
-  function sameView(a, b) {
-    if (a.count !== b.count || a.latest !== b.latest || a.period !== b.period) return false;
-    if (a.market.ym !== b.market.ym || a.market.n !== b.market.n || a.market.sum !== b.market.sum ||
-        Math.abs(a.market.seoulMed - b.market.seoulMed) > 1e-6) return false;
-    if (a.recent.length !== b.recent.length) return false;
-    for (var i = 0; i < a.recent.length; i++) {
-      var x = a.recent[i], y = b.recent[i];
-      if (x.pn !== y.pn || x.d !== y.d || x.p !== y.p || x.ba !== y.ba || x.memo !== y.memo) return false;
-    }
-    return true;
-  }
-
+  // 자동완성은 전체 실거래가 필요 — 검색창을 처음 건드릴 때 받는다
   var fullPromise = null;
   function loadFull() {
     if (fullPromise) return fullPromise;
     fullPromise = DC.loadData().then(function () {
       DC.attachAutocomplete(input, suggest, goAddress);
-      var v = viewFromFull();
-      // 요약 파일이 늦게 갱신됐으면(숫자 불일치) 전체 데이터 기준으로 다시 그린다
-      if (!home || !sameView(home, v)) {
-        if (home && window.console) console.warn("[home] home.json 이 실거래 데이터와 달라 전체 데이터로 다시 그림", home.src);
-        renderView(v);
-      }
-      home = null;
       return DC;
     });
     return fullPromise;
   }
-
-  // 자동완성은 전체 실거래가 필요 — 검색창을 처음 건드릴 때 받는다
   function onFirstIntent() {
     input.removeEventListener("focus", onFirstIntent);
     input.removeEventListener("pointerdown", onFirstIntent);
@@ -396,57 +234,6 @@
   }
   input.addEventListener("focus", onFirstIntent);
   input.addEventListener("pointerdown", onFirstIntent);
-
-  function openFromCard(card) {
-    var pnu = card.getAttribute("data-pnu");
-    var dt = card.getAttribute("data-d");
-    if (DC.deals.length) {
-      var deal = DC.deals.find(function (x) { return x.pn === pnu && x.d === dt; });
-      if (deal) DC.openDetailModal(deal);
-      return;
-    }
-    var hd = homeRecentByKey[pnu + "|" + dt];
-    if (!hd) { loadFull().then(function () { openFromCard(card); }); return; }
-    // 요약 파일에 담긴 동일 필지 이력으로 모달을 바로 연다(전체 데이터 없이)
-    var had = Object.prototype.hasOwnProperty.call(DC.byPnu, pnu);
-    var saved = DC.byPnu[pnu];
-    DC.byPnu[pnu] = hd.hist;
-    try { DC.openDetailModal(hd); }
-    finally { if (had) DC.byPnu[pnu] = saved; else delete DC.byPnu[pnu]; }
-  }
-  container.addEventListener("click", function (e) {
-    var card = e.target.closest(".deal-card");
-    if (!card) return;
-    if (e.target.closest("a")) return;
-    openFromCard(card);
-  });
-  container.addEventListener("keydown", function (e) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    var card = e.target.closest(".deal-card");
-    if (!card) return;
-    e.preventDefault();
-    openFromCard(card);
-  });
-
-  function validHome(h) {
-    return h && h.schema === 1 && typeof h.count === "number" && h.count > 0 && h.latest && h.period &&
-      Array.isArray(h.recent) && h.recent.length > 0 && h.market && h.market.ym &&
-      typeof h.market.n === "number" && typeof h.market.sum === "number" && typeof h.market.seoulMed === "number";
-  }
-
-  DC.fetchData("home.json")
-    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(function (h) {
-      if (!validHome(h)) throw new Error("home.json 형식 불일치");
-      if (DC.deals.length) return; // 그사이 전체 데이터가 이미 그려졌으면 그대로 둔다
-      home = h;
-      h.recent.forEach(function (d) { homeRecentByKey[d.pn + "|" + d.d] = d; });
-      renderView(h);
-    })
-    .catch(function (err) {
-      if (window.console) console.warn("[home] 요약 파일 사용 불가 → 전체 데이터로 표시:", err && err.message);
-      loadFull();
-    });
 })();
 </script>
 </body>

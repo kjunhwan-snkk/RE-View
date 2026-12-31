@@ -890,7 +890,7 @@
   };
 
   // Global Nav Render (알이뷰 REview 브랜드 · 한글 메뉴)
-  // 최근 본 땅. 이 기기에만 저장하고 어디에도 보내지 않는다
+  // 최근 검색. 이 기기에만 저장하고 어디에도 보내지 않는다
   var RECENT = "review.recent.v1";
   DC.recent = {
     list: function () { try { var a = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } },
@@ -1111,8 +1111,8 @@
     function render(q) {
       q = (q || "").trim();
       var src = DC.suggestList();
-      if (!q && DC.recent.list().length) {         // 빈 칸이면 최근 본 땅을 보여 준다
-        suggestEl.innerHTML = '<div class="dc-recent-h"><span>최근 본 땅</span><button type="button">지우기</button></div>' + DC.recent.list().map(function (a) { return '<div class="dc-suggest-item" data-addr="' + esc(a) + '"><b>' + esc(a) + "</b></div>"; }).join("");
+      if (!q && DC.recent.list().length) {         // 빈 칸이면 최근 검색을 보여 준다
+        suggestEl.innerHTML = '<div class="dc-recent-h"><span>최근 검색</span><button type="button">지우기</button></div>' + DC.recent.list().map(function (a) { return '<div class="dc-suggest-item" data-addr="' + esc(a) + '"><b>' + esc(a) + "</b></div>"; }).join("");
         suggestEl.hidden = false; bind();
         $(".dc-recent-h button", suggestEl).onmousedown = function (e) { e.preventDefault(); DC.recent.clear(); suggestEl.hidden = true; };
         return;
