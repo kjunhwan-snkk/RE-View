@@ -110,10 +110,10 @@
       return '<li><div class="udp-rt">' + (name ? esc(name) + (cnt ? " <span>" + cnt + "</span>" : "") : cnt) + (fl ? ' <em class="' + (fl[1] ? "w" : "") + '">' + fl[0] + "</em>" : "") + "</div>" +
         '<dl' + (wide ? ' class="wide"' : "") + ">" + cell("건폐율", r[0], "지침 확인") + cell("기준", r[1], "값 없음") + cell("허용", r[2], "값 없음") + "</dl>" +
         (r[7] ? '<div class="udp-rs"><b>고시 제2025-247호 변경값</b> 기준 ' + (lim(r[7][0]) || "없음") + " · 허용 " + (lim(r[7][1]) || "없음") + "</div>" : "") +
-        (r[3] || r[4] ? '<div class="udp-rs">' + (r[3] ? "상한 " + lim(r[3]) : "") + (r[3] && r[4] ? "<br>" : "") + (r[4] ? "높이 " + lim(r[4]) : "") + "</div>" : "") + "</li>";
+        (r[3] || r[4] ? '<div class="udp-rs">' + (r[3] ? "상한 " + lim(r[3]) : "") + (r[3] && r[4] ? "<br>" : "") + (r[4] ? "높이 " + lim(r[4]) : "") + "</div>" : "") + (r[8] ? '<div class="udp-rs">' + esc(r[8]) + "</div>" : "") + "</li>";
     };
     var m = d.m, rest = d.f.length - 2;
-    return (m ? '<p class="udp-mix"><b>고시 제2025-247호와 섞여 있음 · 원문 확인 필요</b>변경값과 일치 ' + m[0] + " · 변경 전 값 " + m[1] + " · 고시와 다름 " + m[2] + " · 비교 불가 " + m[3] + "개 획지</p>" : "") +
+    return (d.note ? '<p class="udp-src">' + esc(d.note) + "</p>" : "") + (m ? '<p class="udp-mix"><b>고시 제2025-247호와 섞여 있음 · 원문 확인 필요</b>변경값과 일치 ' + m[0] + " · 변경 전 값 " + m[1] + " · 고시와 다름 " + m[2] + " · 비교 불가 " + m[3] + "개 획지</p>" : "") +
       '<ul class="udp-far">' + d.f.slice(0, 2).map(row).join("") + "</ul>" +
       (rest > 0 ? '<details class="udp-more"><summary>나머지 ' + rest + '개 조건 보기</summary><ul class="udp-far">' + d.f.slice(2).map(row).join("") + "</ul></details>" : "") +
       '<p class="udp-src">출처: ' + esc(d.s) + (d.v ? ", 시행지침 원문 확인" : "") + (d.q ? " · 고시 제2025-247호 변경값 반영" : "") + (d.z ? " · 값이 비어 있는 획지 " + d.z + "개" : "") + "</p>";
