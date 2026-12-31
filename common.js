@@ -1082,7 +1082,7 @@
     return '<article class="deal-card dl-row' + (opts.active ? ' active' : '') + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '" tabindex="0" role="button" aria-label="' + esc(d.shortAddr + ' ' + fmtEok(d.p) + ' 상세') + '">' +
       (opts.num != null ? '<span class="deal-num-badge num">' + opts.num + '</span>' : '') +
       '<div class="dl-main"><div class="dl-addr" title="' + esc(d.addr) + '">' + esc(d.shortAddr) + '</div>' +
-        '<div class="dl-sub">' + sub.join(' · ') + '' + '</div></div>' +
+        '<div class="dl-sub">' + sub.join(' · ') + (masked ? ' <span class="dl-tag">지번 비공개</span>' : '') + '</div></div>' +
       '<div class="dl-side"><div class="dl-price num">' + fmtEok(d.p) + '</div><div class="dl-date num">' + esc(fmtDate(d.d)) + '</div></div>' +
     '</article>';
   };

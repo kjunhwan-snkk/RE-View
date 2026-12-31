@@ -273,6 +273,3 @@
 @media print {
   .hb-sim, .hb-region select, .hb-sido, .hb-seg-row, .hb-search, .hb-chips, .hb-modal-bd { display: none !important; }
 }
-
-.hb-allbtn { width: 100%; min-height: 48px; margin-top: 10px; }
-.hb-kpis[hidden] { display: none; }

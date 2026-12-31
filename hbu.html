@@ -13,16 +13,29 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="최적용도 · 알이뷰 REview" />
 <meta property="og:description" content="한 필지에 가장 값어치 있는 용도를 30종으로 비교합니다. 용도별 목표·한계 매입가와 핵심 체크리스트를 같은 기준(v14.3)으로 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202701010300" />
-<link rel="stylesheet" href="hbu.css?v=202701010300" />
+<link rel="stylesheet" href="styles.css?v=202701010330" />
+<link rel="stylesheet" href="hbu.css?v=202701010330" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
 
 <main class="hb-wrap">
   <header class="hb-head">
-    <h1 class="hb-h1">이 땅에 맞는 용도</h1>
+    <div class="hb-kicker">알이뷰 REview · HBU 30종</div>
+    <h1 class="hb-h1">최적용도 <span>HBU</span></h1>
+    <p class="hb-lead">지역을 고르면 그 지역 거래 자료로 <b>어디까지 믿고 볼 수 있는지</b>를 먼저 알려 주고, 되는 만큼만 금액을 보여 줍니다.</p>
+    <div class="hb-notice" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg><span>감정평가나 투자 권유가 아닙니다 · 기준일 2026-12-31 (v14.3)</span></div>
   </header>
+
+  <!-- ===== 지역 고르기 ===== -->
+  <section class="hb-card hb-region" aria-labelledby="hb-reg-t">
+    <h2 id="hb-reg-t" class="hb-h2">지역</h2>
+    <div class="hb-sido" id="hb-sido" role="group" aria-label="시·도"></div>
+    <label class="hb-field hb-sgg"><span>구·시·군</span><select id="hb-sgg"></select></label>
+    <div class="hb-grade" id="hb-grade" aria-live="polite"></div>
+    <p class="hb-draft" id="hb-draft" hidden></p>
+    <p class="hb-fine">아직 없는 자료: 부산 공시지가, 강남구 밖의 용도별 매각 단가</p>
+  </section>
 
   <!-- ===== 땅 넣기 ===== -->
   <section class="hb-card hb-sim" aria-labelledby="hb-sim-t">
@@ -52,16 +65,6 @@
     <p class="hb-msg" id="hb-sim-msg" role="status" hidden></p>
   </section>
 
-  <!-- ===== 지역 고르기 ===== -->
-  <section class="hb-card hb-region" aria-labelledby="hb-reg-t">
-    <h2 id="hb-reg-t" class="hb-h2">지역</h2>
-    <div class="hb-sido" id="hb-sido" role="group" aria-label="시·도"></div>
-    <label class="hb-field hb-sgg"><span>구·시·군</span><select id="hb-sgg"></select></label>
-    <div class="hb-grade" id="hb-grade" aria-live="polite"></div>
-    <p class="hb-draft" id="hb-draft" hidden></p>
-    <p class="hb-fine">아직 없는 자료: 부산 공시지가, 강남구 밖의 용도별 매각 단가</p>
-  </section>
-
   <!-- ===== 결과 요약 ===== -->
   <section class="hb-card hb-summary" aria-labelledby="hb-sum-t">
     <div class="hb-sum-top">
@@ -77,6 +80,20 @@
     </div>
 
     <div class="hb-land" id="hb-land"></div>
+
+    <div class="hb-seg-row">
+      <div class="hb-seg" id="hb-far-seg" role="group" aria-label="용적률">
+        <span class="hb-seg-l">용적률</span>
+        <button type="button" data-far="base" class="on" aria-pressed="true">400% 기준</button>
+        <button type="button" data-far="max" aria-pressed="false">440% 허용</button>
+      </div>
+      <div class="hb-seg" role="group" aria-label="자기 돈 이자">
+        <span class="hb-seg-l">자기 돈 이자</span>
+        <button type="button" data-eq="0" class="on" aria-pressed="true">0%</button>
+        <button type="button" data-eq="6" aria-pressed="false">6%</button>
+      </div>
+    </div>
+    <p class="hb-note" id="hb-far-note">440%를 받아도 목표 매입가는 거의 같음. 차이가 추정 오차 안이라 어느 쪽이 낫다고 할 수 없음.</p>
 
     <div class="hb-kpis">
       <button type="button" class="hb-kpi" data-open="T12">
@@ -96,22 +113,6 @@
       </button>
     </div>
 
-    <p class="hb-verdict" id="hb-verdict">—</p>
-    <details class="hb-more" id="hb-calc"><summary>계산 조건·임대 수익률</summary>
-    <div class="hb-seg-row">
-      <div class="hb-seg" id="hb-far-seg" role="group" aria-label="용적률">
-        <span class="hb-seg-l">용적률</span>
-        <button type="button" data-far="base" class="on" aria-pressed="true">400% 기준</button>
-        <button type="button" data-far="max" aria-pressed="false">440% 허용</button>
-      </div>
-      <div class="hb-seg" role="group" aria-label="자기 돈 이자">
-        <span class="hb-seg-l">자기 돈 이자</span>
-        <button type="button" data-eq="0" class="on" aria-pressed="true">0%</button>
-        <button type="button" data-eq="6" aria-pressed="false">6%</button>
-      </div>
-    </div>
-    <p class="hb-note" id="hb-far-note">440%를 받아도 목표 매입가는 거의 같음. 차이가 추정 오차 안이라 어느 쪽이 낫다고 할 수 없음.</p>
-
     <div class="hb-rent" id="hb-rent">
       <h3>임대 수익률 (오피스, 완공 뒤)</h3>
       <div class="hb-rent-bars">
@@ -130,22 +131,19 @@
       <p class="hb-fine" id="hb-rent-src"></p>
     </div>
 
-    </details>
+    <p class="hb-verdict" id="hb-verdict">—</p>
   </section>
 
   <!-- ===== 30종 전체 탐색 ===== -->
   <section aria-labelledby="hb-list-t">
-    <div class="hb-list-head" id="hb-list-head">
-      <h2 id="hb-list-t" class="hb-h2">용도별 비교</h2>
+    <div class="hb-list-head">
+      <h2 id="hb-list-t" class="hb-h2">30종 전체 탐색</h2>
       <span class="hb-count" id="hb-count">불러오는 중…</span>
     </div>
-    <div id="hb-tools" hidden>
     <div class="hb-chips" id="hb-status-chips" role="group" aria-label="산출 상태 필터"></div>
     <div class="hb-search"><input type="search" id="hb-search" placeholder="용도 검색 (예: 오피스, 호스텔, 데이터센터)" autocomplete="off" aria-label="용도 검색" /></div>
     <div class="hb-chips hb-scroll hb-gchips" id="hb-group-chips" role="group" aria-label="부동산 종류 필터"></div>
-    </div>
     <div class="hb-list" id="hb-list"><div class="hb-empty">30종 자료를 불러오는 중입니다…</div></div>
-    <button type="button" class="dc-btn hb-allbtn" id="hb-all">30종 모두 보기</button>
   </section>
 
   <footer class="hb-foot">
@@ -167,9 +165,9 @@
   </div>
 </div>
 
-<script src="common.js?v=202701010300"></script>
-<script src="hbu-calc.js?v=202701010300"></script>
-<script src="hbu-regions.js?v=202701010300"></script>
-<script src="hbu.js?v=202701010300"></script>
+<script src="common.js?v=202701010330"></script>
+<script src="hbu-calc.js?v=202701010330"></script>
+<script src="hbu-regions.js?v=202701010330"></script>
+<script src="hbu.js?v=202701010330"></script>
 </body>
 </html>

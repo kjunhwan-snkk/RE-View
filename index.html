@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="알이뷰 REview" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202701010300" />
+<link rel="stylesheet" href="styles.css?v=202701010330" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
@@ -172,11 +172,18 @@
     </div>
     <div class="home-msg" id="home-msg" hidden>주소를 입력하세요. 예: 서울특별시 강남구 신사동 548-5</div>
     <div class="home-examples">
-      <span id="home-ex-t">예시 주소</span>
+      <span>예시 주소</span>
       <button type="button" class="home-ex-chip" data-addr="서울특별시 강남구 신사동 548-5">강남구 신사동 548-5</button>
     </div>
+    <div class="home-examples" id="home-seen" hidden></div>
   </section>
 
+  <nav class="qk-row" aria-label="바로가기">
+    <a class="qk" href="address.html?address=%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%EC%8B%A0%EC%82%AC%EB%8F%99%20548-5"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></span>가격검토</a>
+    <a class="qk" href="transactions.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h4"/></svg></span>실거래</a>
+    <a class="qk" href="volume.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/></svg></span>규모검토</a>
+    <a class="qk" href="stats.html"><span class="qk-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>시장분석</a>
+  </nav>
   <a class="yr-strip" id="home-year" href="stats.html" hidden>
     <span class="yr-main"><span class="yr-k">서울 최근 1년</span><span class="yr-v" id="home-year-v"></span></span>
     <span class="yr-go">시장분석 ›</span>
@@ -190,13 +197,42 @@
     <div style="padding:20px 0;color:var(--muted)">실거래 데이터를 불러오는 중입니다...</div>
   </section>
 
+  <a class="vol-band" href="volume.html">
+    <div class="vol-band-ico">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>
+    </div>
+    <div class="vol-band-txt">
+      <div class="vol-band-kicker">서울시 조례 · 지구단위계획 기준</div>
+      <h2>규모검토 — 건축 가능 규모 사전검토</h2>
+      <p>용도를 고르면 층고·코어율·매스·법정 주차대수·사업수지가 함께 바뀌는 건축 규모 사전검토입니다. 서울시 조례·지구단위계획 기준을 적용합니다.</p>
+      <ul>
+        <li>건축 가능 규모</li><li>주차 배치</li><li>3D 매스</li><li>사업수지</li>
+      </ul>
+    </div>
+    <span class="vol-band-go">바로가기 →</span>
+  </a>
+
+  <div class="sec-head">
+    <h2>최근 시장 현황</h2>
+    <a href="stats.html">바로가기 →</a>
+  </div>
+  <section class="market-box" id="home-market-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <span class="fs-label" style="color:#cce3d6; font-weight:600" id="mkt-period">최근 집계 기준</span>
+        <h3 class="fs-h2" style="font-weight:700; margin-top:2px">수도권 상업·업무용 부동산</h3>
+      </div>
+      <a href="stats.html" class="dc-btn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">바로가기 →</a>
+    </div>
+    <div class="market-kpis" id="mkt-kpis"></div>
+  </section>
   <footer class="home-foot">
     <b>알이뷰 REview</b> · 국토교통부 상업·업무용 부동산 매매 실거래가 공개자료(10억 원 이상) 기준 · <span id="home-foot-date">기준일 확인 중</span><br/>
     이 자료는 검토를 돕는 참고용이며, 감정평가나 투자 권유가 아닙니다. 최종 판단은 본인이 확인 후 결정하셔야 합니다. · 작성 신한투자증권 김준환
   </footer>
 </main>
 
-<script src="common.js?v=202701010300"></script>
+<script src="common.js?v=202701010330"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -235,11 +271,11 @@
     });
   }
 
-  // 본 적 있는 땅이 있으면 예시 대신 최근 본 땅을 보여 준다
+  // 최근 본 땅이 있으면 예시 주소 아래에 한 줄 더한다
   var seen = DC.recent.list().slice(0, 3);
   if (seen.length) {
-    DC.$("#home-ex-t").textContent = "최근 본 땅";
-    DC.$(".home-ex-chip").outerHTML = seen.map(function (a) { return '<button type="button" class="home-ex-chip" data-addr="' + DC.esc(a) + '">' + DC.esc(a.replace(/^(서울특별시|경기도|인천광역시)\s*/, "")) + "</button>"; }).join("");
+    DC.$("#home-seen").hidden = false;
+    DC.$("#home-seen").innerHTML = "<span>최근 본 땅</span>" + seen.map(function (a) { return '<button type="button" class="home-ex-chip" data-addr="' + DC.esc(a) + '">' + DC.esc(a.replace(/^(서울특별시|경기도|인천광역시)\s*/, "")) + "</button>"; }).join("");
   }
   DC.$$(".home-ex-chip").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -276,6 +312,13 @@
         (y.chg == null ? '' : ' · 거래 <span class="num ' + (y.chg >= 0 ? 'up">▲ ' : 'dn">▼ ') + DC.fmtPct(Math.abs(y.chg)) + '</span>');
     }
 
+    var m = v.market;
+    DC.$("#mkt-period").textContent = "최신 월(" + m.ym + ") 기준";
+    DC.$("#mkt-kpis").innerHTML =
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 수도권 거래</span><strong class="kpi-val num">' + DC.num(m.n) + '건</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 총 거래금액</span><strong class="kpi-val num">' + DC.fmtEokFull(m.sum) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">' + m.ym + ' 서울 중위 평당가</span><strong class="kpi-val num">' + DC.fmtPppShort(m.seoulMed) + '</strong></div>' +
+      '<div class="kpi on-dark"><span class="kpi-label">전체 누적 DB (10억+)</span><strong class="kpi-val num">' + DC.num(v.count) + '건</strong></div>';
   }
 
   // 전체 실거래에서 화면 값을 계산(예전 방식 그대로) — 폴백과 사후 검증에 사용

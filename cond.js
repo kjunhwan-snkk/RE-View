@@ -10,13 +10,14 @@
   var G = [
     range("p", "거래금액", function (d) { return d.p / EOK; }, [0, 30, 50, 100, 300, Infinity], "억"),
     range("l", "대지", function (d) { return d.la > 0 ? d.la / PY : null; }, [0, 50, 100, 200, 500, Infinity], "평"),
-    range("b", "연면적", function (d) { return d.ba > 0 ? d.ba / PY : null; }, [0, 100, 300, 1000, 3000, Infinity], "평"),
+    range("b", "연면적", function (d) { return d.ba > 0 ? d.ba / PY : null; }, [0, 50, 100, 200, 300, 500, 1000, 3000, Infinity], "평"),
     range("a", "연식", function (d) { return d.yb > 0 ? Math.max(0, Y - d.yb) : null; }, [0, 6, 11, 21, 31, Infinity], "년"),
+    { key: "y", name: "준공", get: function (d) { return d.yb > 0 ? d.yb : null; }, opts: [{ id: "20", t: "2020년 이후", lo: 2020, hi: 9999 }, { id: "10", t: "2010년대", lo: 2010, hi: 2020 }, { id: "00", t: "2000년대", lo: 2000, hi: 2010 }, { id: "90", t: "1990년대 이전", lo: 0, hi: 2000 }], hit: function (d, o) { return d.yb >= o.lo && d.yb < o.hi; } },
     { key: "z", name: "용도지역", get: function (d) { return d.zone || null; }, opts: ZONES.map(function (z) { return { id: z[0], t: z[1], re: z[2] }; }), hit: function (d, o) { return !!d.zone && o.re.test(d.zone); } },
     { key: "k", name: "유형", get: function (d) { return d.k; }, opts: [{ id: "g", t: "건물" }, { id: "t", t: "토지" }], hit: function (d, o) { return o.id === "t" ? d.k === "토지" : d.k !== "토지"; } }
   ];
   G[3].opts.forEach(function (o, i) { o.t = ["5년 이내", "6~10년", "11~20년", "21~30년", "30년 초과"][i]; });
-  G[0].opts[0].t = "30억 미만"; G[0].opts[4].t = "300억 이상"; G[1].opts[0].t = "50평 미만"; G[1].opts[4].t = "500평 이상"; G[2].opts[0].t = "100평 미만"; G[2].opts[4].t = "3,000평 이상";
+  G[0].opts[0].t = "30억 미만"; G[0].opts[4].t = "300억 이상"; G[1].opts[0].t = "50평 미만"; G[1].opts[4].t = "500평 이상"; G[2].opts[0].t = "50평 미만"; G[2].opts[7].t = "3,000평 이상";
 
   function on(C, g) { return g.opts.filter(function (o) { return (C[g.key] || []).indexOf(o.id) >= 0; }); }
   function match(d, C, skip) { return G.every(function (g) { if (g.key === skip) return true; var s = on(C, g); return !s.length || s.some(function (o) { return g.hit(d, o); }); }); }
