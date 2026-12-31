@@ -30,7 +30,7 @@
       else if (nw >= GATE.minNew) value = "point";
       else { value = "range"; why.push("새로 지은 큰 건물 거래가 " + nw + "건뿐이라 매입가는 범위로만 보임"); }
     } else if (g === "B") { land = mul ? "multiple" : ppp ? "ppp" : "none"; why.push("거래는 있지만 식의 오차가 크거나 거래가 적어 매입가는 내지 않음"); }
-    else if (g === "C") { land = ppp ? "ppp" : "none"; why.push("거래가 적어 토지 평당가 요약만 보임"); }
+    else if (g === "C") { land = ppp ? "ppp" : "none"; why.push(R.stats.n >= GATE.bN ? "거래는 " + R.stats.n + "건 있지만 공시지가가 붙은 자료가 부족해 토지 평당가 요약만 보임" : "거래가 적어 토지 평당가 요약만 보임"); }
     else why.push("거래가 10건 미만이라 금액을 내지 않음");
     return { grade: g, land: land, value: value, band: R.valueBand > 0 ? R.valueBand : GATE.band, why: why };
   }
@@ -128,7 +128,7 @@
       if (r.grade && r.stats && r.grade !== gradeOf(r.stats)) e.push(t + ": 등급 " + r.grade + "가 기준과 다름(" + gradeOf(r.stats) + ")");
       q(r.gjMultiple, "gjMultiple"); q(r.landPpp, "landPpp");
       if (r.model) (r.model.value || []).concat(r.model.land || []).forEach(function (m) { if (!m.coef || !isFinite(m.coef.c) || !isFinite(m.coef.lg) || !(m.err > 0)) e.push(t + ": 식 '" + m.name + "'에 coef.c, coef.lg, err가 필요함"); });
-      if (r.rone && !(r.rone.officeYield > 0 && r.rone.officeYield < 0.2)) e.push(t + ": rone.officeYield는 소수(0.0236)로 적음");
+      if (r.rone) { var ys = (r.rone.shops || []).map(function (x) { return x[1]; }); if (r.rone.officeYield != null) ys.push(r.rone.officeYield); if (!ys.length || ys.some(function (y) { return !(y > 0 && y < 0.2); })) e.push(t + ": rone 수익률은 소수(0.0236)로 적고, 오피스나 상가 가운데 하나는 있어야 함"); }
     });
     return e;
   }

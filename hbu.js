@@ -53,7 +53,7 @@
   var GRADE = {
     A: ["식으로 계산", "이 지역 거래로 만든 식으로 땅 시세를 냅니다."],
     B: ["땅값 범위만", "공시지가의 몇 배에 거래됐는지로 땅값 범위만 봅니다."],
-    C: ["평당가 요약만", "거래가 적어 토지 평당가 분포만 보여 줍니다."],
+    C: ["평당가 요약만", "토지 평당가 분포만 보여 줍니다."],
     D: ["금액 없음", "거래가 10건도 안 돼 금액을 내지 않습니다."]
   };
   function sidos() { var o = []; Object.keys(Z.regions).forEach(function (c) { var s = Z.regions[c].sido; if (o.indexOf(s) < 0) o.push(s); }); return ["서울", "경기", "부산"].filter(function (s) { return o.indexOf(s) >= 0; }).concat(o.filter(function (s) { return ["서울", "경기", "부산"].indexOf(s) < 0; })); }
@@ -67,7 +67,7 @@
     el("hb-grade").innerHTML = '<span class="hb-gmark g' + g + '">' + g + '</span><div><b>' + GRADE[g][0] + "</b><p>" + GRADE[g][1] + "</p><p class=\"n\">" + esc(bits.join(" · ")) + (s.from ? " (" + esc(s.from) + "~" + esc(s.to) + ")" : "") + "</p>" +
       plan.why.map(function (w) { return '<p class="w">' + esc(w) + "</p>"; }).join("") + "</div>";
     var d = el("hb-draft"); d.hidden = !Z.draft;
-    d.textContent = Z.draft ? "화면을 시험하려고 만든 임시 지역 자료입니다. 정식 자료로 바꾸기 전에는 판단에 쓰지 마세요." : "";
+    d.textContent = Z.draft ? "아직 검산이 끝나지 않은 지역 자료입니다. 정식 자료로 바꾸기 전에는 판단에 쓰지 마세요." : "";
   }
 
   // ---------- 땅 ----------
@@ -184,14 +184,14 @@
   function renderRent(t12) {
     var q = reg.rone, box = el("hb-rent"), pub = null, nw = null;
     if (!q) { box.hidden = false; box.classList.add("none"); el("hb-rone").textContent = "이 지역의 R-ONE 임대료·수익률 자료를 아직 모으지 못했습니다. 강남구 값으로 대신하지 않습니다."; el("hb-rent-src").textContent = ""; return; }
-    box.classList.remove("none");
     if (t12 && t12.ok && !t12.range && q.rent) {
       var A2 = { rone: { yield: { "오피스 도산대로": q.officeYield }, rent: q.rent, vacancy: q.vacancy, opex: q.opex, newRent: q.newRent } }, plate = state.site.area * state.site.bcr / 100;
       pub = R.rentRoll(A2, t12, plate, null, false); if (q.newRent) nw = R.rentRoll(A2, t12, plate, null, true);
     }
+    box.classList.toggle("none", !pub);              // 임대료가 없으면 빈 막대 대신 공식 수익률만 보인다
     [["pub", pub], ["new", nw]].forEach(function (x) { el("hb-rent-" + x[0]).textContent = x[1] ? pct(x[1].yield, 1) : "—"; el("hb-rent-" + x[0] + "-bar").style.width = x[1] ? Math.min(100, x[1].yield / Math.max(pub.yield, nw ? nw.yield : 0, 0.03) * 100).toFixed(1) + "%" : "0"; });
-    el("hb-rone").innerHTML = "R-ONE 비교: " + [[q.officeName, q.officeYield]].concat(q.shops || []).map(function (x) { return esc(x[0]) + " <b>" + pct(x[1], 2) + "</b>"; }).join(" · ");
-    el("hb-rent-src").textContent = [q.rentSrc, q.vacancy != null ? "공실 " + pct(q.vacancy, 1) : null, q.opex != null ? "운영비 " + pct(q.opex, 0) + " 가정" : null, q.newRent ? "신축 실적: " + q.newRent.src : null].filter(Boolean).join(" · ") + ". 임대 수익률은 비교용이며 매입가 계산에는 넣지 않습니다.";
+    el("hb-rone").innerHTML = "R-ONE 비교: " + (q.officeYield ? [[q.officeName, q.officeYield]] : []).concat(q.shops || []).map(function (x) { return esc(x[0]) + " <b>" + pct(x[1], 2) + "</b>"; }).join(" · ");
+    el("hb-rent-src").textContent = [q.rent ? q.rentSrc : "이 지역은 층별 임대료를 아직 모으지 못해 완공 뒤 수익률은 계산하지 않음", q.vacancy != null ? "공실 " + pct(q.vacancy, 1) : null, q.opex != null ? "운영비 " + pct(q.opex, 0) + " 가정" : null, q.newRent ? "신축 실적: " + q.newRent.src : null].filter(Boolean).join(" · ") + ". 임대 수익률은 비교용이며 매입가 계산에는 넣지 않습니다.";
   }
 
   // ---------- 30종 카드 ----------
