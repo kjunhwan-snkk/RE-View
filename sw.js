@@ -19,11 +19,11 @@ var DATA = "review-data-" + CACHE_VER;     // data/*.json
 var ASSET = "review-asset-" + CACHE_VER;   // 글꼴·이미지
 var KEEP = [SHELL, DATA, ASSET];
 var BASE = new URL("./", self.location).href;           // 사이트 루트(…/RE-View/)
-var PAGES = ["index.html", "address.html", "transactions.html", "volume.html", "stats.html"];
+var PAGES = ["index.html", "address.html", "transactions.html", "volume.html", "hbu.html", "stats.html"];
 var NET_TIMEOUT = 3500;
 var killed = false;   // 킬스위치가 켜지면 더 이상 아무것도 담지 않음
 
-// ---- 설치: 다섯 화면과 그 화면이 직접 쓰는 JS·CSS·아이콘을 미리 담음(하나 실패해도 설치는 계속)
+// ---- 설치: 여섯 화면과 그 화면이 직접 쓰는 JS·CSS·아이콘을 미리 담음(하나 실패해도 설치는 계속)
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (cache) {
     return Promise.all(PAGES.map(function (p) {

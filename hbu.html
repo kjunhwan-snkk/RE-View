@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-180.png" />
+<meta name="theme-color" content="#0f271e" />
+
+<title>최적용도 (HBU 30종) · 알이뷰 REview</title>
+<meta property="og:site_name" content="알이뷰 REview" />
+<meta property="og:title" content="최적용도 · 알이뷰 REview" />
+<meta property="og:description" content="한 필지에 가장 값어치 있는 용도를 30종으로 비교합니다. 용도별 목표·한계 매입가와 핵심 체크리스트를 같은 기준(v14.3)으로 검토합니다." />
+<link rel="stylesheet" href="styles.css?v=202701010130" />
+<link rel="stylesheet" href="hbu.css?v=202701010130" />
+</head>
+<body>
+<nav id="dc-nav"></nav>
+
+<main class="hb-wrap">
+  <header class="hb-head">
+    <div class="hb-kicker">알이뷰 REview · HBU 30종</div>
+    <h1 class="hb-h1">최적용도 <span>HBU</span></h1>
+    <p class="hb-lead">한 필지에 가장 값어치 있는 용도를 <b>30종</b>으로 비교합니다. 같은 땅·같은 기준(<b>v14.3</b>)으로 용도별 <b>목표 매입가</b>와 <b>한계 매입가</b>를 계산하고, 용도마다 다른 핵심 지표·체크리스트를 보여 줍니다.</p>
+    <div class="hb-notice" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg><span>감정평가나 투자 권유가 아닙니다 · 기준일 2026-12-31 (v14.3)</span></div>
+  </header>
+
+  <!-- ===== 대표 사례 요약 ===== -->
+  <section class="hb-card hb-summary" aria-labelledby="hb-sum-t">
+    <div class="hb-sum-top">
+      <div>
+        <div class="hb-kicker">대표 사례</div>
+        <h2 id="hb-sum-t" class="hb-h2">강남구 청담동 46-20</h2>
+        <p class="hb-site-line" id="hb-site-line">준주거지역(청담지구 C1) · 대지 866.6㎡ · 공시지가 33,640,000원/㎡ · 건폐율 60% · 높이 50m</p>
+      </div>
+      <div class="hb-basis-chips">
+        <span class="dc-chip">예비비 3%</span>
+        <span class="dc-chip gray" id="hb-eq-chip">자기 돈 이자 0%</span>
+      </div>
+    </div>
+
+    <div class="hb-seg-row">
+      <div class="hb-seg" role="group" aria-label="용적률">
+        <span class="hb-seg-l">용적률</span>
+        <button type="button" data-far="400" class="on" aria-pressed="true">400% 기준</button>
+        <button type="button" data-far="440" aria-pressed="false">440% 허용</button>
+      </div>
+      <div class="hb-seg" role="group" aria-label="자기 돈 이자">
+        <span class="hb-seg-l">자기 돈 이자</span>
+        <button type="button" data-eq="0" class="on" aria-pressed="true">0%</button>
+        <button type="button" data-eq="6" aria-pressed="false">6%</button>
+      </div>
+    </div>
+    <p class="hb-note" id="hb-far-note">440%를 받아도 목표 매입가는 거의 같음. 차이가 추정 오차 안이라 어느 쪽이 낫다고 할 수 없음.</p>
+
+    <div class="hb-kpis">
+      <button type="button" class="hb-kpi" data-open="T12">
+        <span class="hb-kpi-l">오피스 · 목표 매입가</span>
+        <span class="hb-kpi-v" id="hb-k12-v">—</span>
+        <span class="hb-kpi-s" id="hb-k12-s">—</span>
+      </button>
+      <button type="button" class="hb-kpi" data-open="T13">
+        <span class="hb-kpi-l">근생 · 목표 매입가</span>
+        <span class="hb-kpi-v" id="hb-k13-v">—</span>
+        <span class="hb-kpi-s" id="hb-k13-s">—</span>
+      </button>
+      <button type="button" class="hb-kpi wide" data-open="T04">
+        <span class="hb-kpi-l">LH 신축매입약정 · 2027 취득세 70% 감면</span>
+        <span class="hb-kpi-v" id="hb-k04-v">—</span>
+        <span class="hb-kpi-s" id="hb-k04-s">—</span>
+      </button>
+    </div>
+
+    <div class="hb-rent">
+      <h3>임대 수익률 (오피스, 완공 뒤)</h3>
+      <div class="hb-rent-bars">
+        <div class="hb-bar-box">
+          <span class="bl">공공 임대료 기준</span>
+          <span class="bv" id="hb-rent-pub">—</span>
+          <div class="hb-bar-track"><div class="hb-bar-fill" id="hb-rent-pub-bar" style="width:0%"></div></div>
+        </div>
+        <div class="hb-bar-box new">
+          <span class="bl">신축 실적(도산150 공시) 기준</span>
+          <span class="bv" id="hb-rent-new">—</span>
+          <div class="hb-bar-track"><div class="hb-bar-fill" id="hb-rent-new-bar" style="width:0%"></div></div>
+        </div>
+      </div>
+      <p class="hb-rone">R-ONE 비교: <b>도산대로 오피스 2.36%</b> · 청담 소규모 상가 <b>1.06%</b> · 청담 중대형 상가 <b>1.13%</b></p>
+      <p class="hb-fine">층별 공공 임대료(1·2층 청담 중대형 상가, 3층 이상 도산대로 오피스) · 공실 4.8% · 운영비 10% 가정. 신축 실적은 도산150(논현동, 2023년 준공, 연면적 약 3,820평) 2026년 평균 48,880원/㎡(월, 임대면적 기준으로 봄). 이 값은 경고용이며 매입가는 바꾸지 않습니다.</p>
+    </div>
+
+    <p class="hb-verdict" id="hb-verdict">—</p>
+  </section>
+
+  <!-- ===== 간단 재계산 ===== -->
+  <section class="hb-card hb-sim" aria-labelledby="hb-sim-t">
+    <h2 id="hb-sim-t" class="hb-h2">간단 재계산</h2>
+    <p class="hb-sub">대지면적·공시지가·주차대수를 바꾸면 30종의 목표·한계 매입가가 v14.3 계산식으로 바로 다시 계산됩니다. 건폐율 60% · 높이 50m · 준주거지역 · 기존 건물 1,712.07㎡(4층, 철거비 반영)은 고정입니다.</p>
+    <div class="hb-fields">
+      <label class="hb-field"><span>대지면적 (㎡)</span><input type="number" id="hb-in-area" inputmode="decimal" step="0.1" min="1" value="866.6" /></label>
+      <label class="hb-field"><span>공시지가 (원/㎡)</span><input type="text" id="hb-in-gj" inputmode="numeric" value="33,640,000" autocomplete="off" /></label>
+      <label class="hb-field wide"><span>주차대수 (대) — 비우면 용도별 기준</span><input type="number" id="hb-in-cars" inputmode="numeric" step="1" min="0" placeholder="예: 31" /></label>
+    </div>
+    <div class="hb-sim-actions">
+      <span class="hb-changed" id="hb-changed" hidden>내가 바꾼 값 기준</span>
+      <button type="button" class="dc-btn" id="hb-reset">기준값으로</button>
+    </div>
+    <p class="hb-msg" id="hb-sim-msg" hidden></p>
+  </section>
+
+  <!-- ===== 30종 전체 탐색 ===== -->
+  <section aria-labelledby="hb-list-t">
+    <div class="hb-list-head">
+      <h2 id="hb-list-t" class="hb-h2">30종 전체 탐색</h2>
+      <span class="hb-count" id="hb-count">불러오는 중…</span>
+    </div>
+    <div class="hb-chips" id="hb-status-chips" role="group" aria-label="산출 상태 필터"></div>
+    <div class="hb-search"><input type="search" id="hb-search" placeholder="용도 검색 (예: 오피스, 호스텔, 데이터센터)" autocomplete="off" aria-label="용도 검색" /></div>
+    <div class="hb-chips hb-scroll hb-gchips" id="hb-group-chips" role="group" aria-label="부동산 종류 필터"></div>
+    <div class="hb-list" id="hb-list"><div class="hb-empty">30종 자료를 불러오는 중입니다…</div></div>
+  </section>
+
+  <footer class="hb-foot">
+    <b>알이뷰 REview · 최적용도 (HBU)</b> · 계산식 v14.3 (기준일 2026-12-31) · 국토교통부 실거래·공시지가, 조달청 공사비, 한국부동산원 R-ONE 임대료·수익률 공개자료 기준<br/>
+    감정평가나 투자 권유가 아닙니다. 금액은 공개 자료로 계산한 검토값이며 실제 거래·감정 결과와 다를 수 있습니다. · 작성 신한투자증권 김준환
+  </footer>
+</main>
+
+<div class="hb-modal-bd" id="hb-modal" hidden>
+  <div class="hb-modal" role="dialog" aria-modal="true" aria-labelledby="hb-m-title" tabindex="-1">
+    <div class="hb-m-head">
+      <div>
+        <h3 id="hb-m-title">—</h3>
+        <p id="hb-m-sub">—</p>
+      </div>
+      <button type="button" class="hb-m-close" id="hb-m-close" aria-label="닫기">×</button>
+    </div>
+    <div id="hb-m-body"></div>
+  </div>
+</div>
+
+<script src="common.js?v=202701010130"></script>
+<script src="hbu-calc.js?v=202701010130"></script>
+<script src="hbu.js?v=202701010130"></script>
+</body>
+</html>
