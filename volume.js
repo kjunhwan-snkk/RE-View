@@ -2701,6 +2701,7 @@
         }
       }, 120);
     }
+    if (v !== "3d") turnNorth(0);
     if (v === "3d") {
       render3D();
       setTimeout(function () {
@@ -3077,7 +3078,7 @@
     document.head.appendChild(sc);
   }
 
-  var R3 = { renderer: null, scene: null, camera: null, group: null, theta: Math.PI + 0.55, phi: 1.0, radius: 190, target: [0, 6, 0] };
+  var R3 = { renderer: null, scene: null, camera: null, group: null, theta: -0.55, phi: 1.0, radius: 190, target: [0, 6, 0] };
 
   function render3D() {
     if (!S.localPoly.length) return;
@@ -3103,7 +3104,9 @@
         grid.material.transparent = true;
         grid.material.opacity = 0.4;
         R3.scene.add(grid);
+        // 그림 좌표는 y가 북쪽인데 3D에서는 z가 남쪽이어야 동·서가 바뀌지 않는다. 묶음 전체를 z로 뒤집어 맞춘다
         R3.group = new THREE.Group();
+        R3.group.scale.z = -1;
         R3.scene.add(R3.group);
         bindOrbit(R3.renderer.domElement);
       }
@@ -3209,7 +3212,13 @@
     R3.panLimit = Math.max(span, 24);
     R3.topLimit = Math.max(y, 10);
     R3.phi = 0.98;
-    R3.home = { target: R3.target.slice(), radius: R3.radius, phi: R3.phi, theta: Math.PI + 0.55 };
+    R3.home = { target: R3.target.slice(), radius: R3.radius, phi: R3.phi, theta: -0.55 };
+  }
+
+  /* 방위표: 3D에서는 보는 방향에 맞춰 돌고, 2D와 지적도에서는 위가 북쪽 */
+  function turnNorth(a) {
+    var v = $(".vs-north svg");
+    if (v) v.style.transform = a ? "rotate(" + (a * 180 / Math.PI).toFixed(1) + "deg)" : "";
   }
 
   function updateCamera() {
@@ -3220,6 +3229,7 @@
     var z = r * Math.sin(R3.phi) * Math.cos(R3.theta);
     R3.camera.position.set(R3.target[0] + x, R3.target[1] + y, R3.target[2] + z);
     R3.camera.lookAt(R3.target[0], R3.target[1], R3.target[2]);
+    turnNorth(R3.theta);
   }
 
   function zoom3D(f) {
@@ -3594,8 +3604,11 @@
     var explode = o.explode || 0;
     var gap = explode * (S.params.floorHeight * 0.36);
     var floors = S.params.floors, f1 = S.params.f1Height, fh = S.params.floorHeight;
-    var polys = (M.floorPolys && M.floorPolys.length) ? M.floorPolys : [S.localPoly];
-    var c = centroid(S.localPoly);
+    // 화면은 아래로 갈수록 값이 커지므로 북쪽(y)을 뒤집어 넣는다. 안 뒤집으면 동·서가 바뀐다
+    var south = function (pl) { return pl.map(function (p) { return [p[0], -p[1]]; }); };
+    var site = south(S.localPoly);
+    var polys = ((M.floorPolys && M.floorPolys.length) ? M.floorPolys : [S.localPoly]).map(south);
+    var c = centroid(site);
     var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
     var sinT = Math.sin(tilt), cosT = Math.cos(tilt);
 
@@ -3639,7 +3652,7 @@
 
     /* 지면 */
     if (o.ground !== false) {
-      var sitePts = S.localPoly.map(function (p) { return pr(p, 0); });
+      var sitePts = site.map(function (p) { return pr(p, 0); });
       if (o.shadow) {
         g.save();
         g.globalAlpha = 0.35;
@@ -3653,7 +3666,7 @@
       g.setLineDash([Math.max(6, scale * 0.6), Math.max(4, scale * 0.35)]); g.stroke(); g.setLineDash([]);
       if (o.grid !== false) {
         g.save(); g.beginPath(); path(sitePts); g.clip();
-        var bb = bbox(S.localPoly);
+        var bb = bbox(site);
         g.strokeStyle = pal.groundLine; g.globalAlpha = 0.28; g.lineWidth = 1;
         for (var gx = Math.ceil(bb[0] / 10) * 10; gx < bb[2]; gx += 10) {
           var p1 = pr([gx, bb[1]], 0), p2 = pr([gx, bb[3]], 0);
@@ -3693,7 +3706,7 @@
 
     // 지하 매스 — 지상 매스 뒤에 가려지므로 기본은 그리지 않는다(단면 표현 opt.under 일 때만)
     if (o.under && S.params.basement >= 1) {
-      var bPoly = scalePoly(S.localPoly, Math.sqrt(Math.min(1, S.params.basementRatio / 100)) * 0.995);
+      var bPoly = scalePoly(site, Math.sqrt(Math.min(1, S.params.basementRatio / 100)) * 0.995);
       box(bPoly, zBot, 0, mixHex(pal.wallB, 0.86), mixHex(pal.wallA, 0.72), mixHex(pal.wallB, 0.66), false);
     }
     // 지상 층
@@ -3708,7 +3721,7 @@
         mixHex(pal.wallB, hi ? 1.14 : 1), false);
     }
     // 옥탑 코어 (계단·EV 실)
-    var corePoly = o.core ? M.corePoly : null;
+    var corePoly = o.core && M.corePoly ? south(M.corePoly) : null;
     var roofZ = (f1 + (floors - 1) * fh) + (floors - 1) * gap + (floors === 1 ? f1 : fh) * (explode ? 0.8 : 0.985);
     if (corePoly && corePoly.length > 2) {
       box(corePoly, roofZ, roofZ + Math.max(2.0, f1 * 0.5), mixHex(pal.coreTop, 1), pal.core, mixHex(pal.core, 0.86), true);
@@ -3792,9 +3805,9 @@
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText("지상 " + n1(M.hTop) + "m", 0, 0);
       g.restore();
-      var siteLeft = pr(S.localPoly[0], 0);
-      for (var si = 1; si < S.localPoly.length; si++) {
-        var sp = pr(S.localPoly[si], 0);
+      var siteLeft = pr(site[0], 0);
+      for (var si = 1; si < site.length; si++) {
+        var sp = pr(site[si], 0);
         if (sp[0] < siteLeft[0]) siteLeft = sp;
       }
       g.strokeStyle = pal.accent; g.globalAlpha = 0.45; g.setLineDash([6, 5]);
@@ -4719,7 +4732,7 @@
     var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
     var span = Math.max(b[2] - b[0], b[3] - b[1], 1);
     var k = S0 * 0.6 / span;
-    function iso(p, z) { return [S0 / 2 + (p[0] - cx - (p[1] - cy)) * k * 0.7, S0 * 0.72 + (p[0] - cx + (p[1] - cy)) * k * 0.35 - (z || 0) * k]; }
+    function iso(p, z) { return [S0 / 2 + (p[0] - cx + (p[1] - cy)) * k * 0.7, S0 * 0.72 + (p[0] - cx - (p[1] - cy)) * k * 0.35 - (z || 0) * k]; }
     var floors = S.params.floors, fh = S.params.f1Height, fhh = S.params.floorHeight;
     var st = EXT_STYLE[(S.ext && S.ext.mat) || "석재"];
     for (var f = 1; f <= floors; f++) {
