@@ -66,8 +66,8 @@
     if (s.mape) bits.push("식 평균 오차 " + s.mape + "%");
     el("hb-grade").innerHTML = '<span class="hb-gmark g' + g + '">' + g + '</span><div><b>' + GRADE[g][0] + "</b><p>" + GRADE[g][1] + "</p><p class=\"n\">" + esc(bits.join(" · ")) + (s.from ? " (" + esc(s.from) + "~" + esc(s.to) + ")" : "") + "</p>" +
       plan.why.map(function (w) { return '<p class="w">' + esc(w) + "</p>"; }).join("") + "</div>";
-    var d = el("hb-draft"); d.hidden = !Z.draft;
-    d.textContent = Z.draft ? "아직 검산이 끝나지 않은 지역 자료입니다. 정식 자료로 바꾸기 전에는 판단에 쓰지 마세요." : "";
+    el("hb-draft").hidden = !Z.draft;
+    el("hb-draft").textContent = Z.draft ? "아직 검산이 끝나지 않은 지역 자료입니다. 판단에 쓰지 마세요." : "";
   }
 
   // ---------- 땅 ----------
