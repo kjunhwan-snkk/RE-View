@@ -1,4 +1,4 @@
-/* 알이뷰 계산식 2.3 (v14.3). 화면을 읽지 않는 순수 함수. 면적 ㎡, 금액 억원, 단가 만원/평 */
+/* 알이뷰 계산식 2.4 (v14.3 + 권역). 화면을 읽지 않는 순수 함수. 면적 ㎡, 금액 억원, 단가 만원/평 */
 (function (root) {
   "use strict";
   var PY = 3.305785;
@@ -17,15 +17,17 @@
   function one(A, M, site, id, far, opt) {
     opt = opt || {};
     var U = A.uses[id], G = A.uses.T13, st = [], wn = [], c = function (k) { return opt[k] != null ? opt[k] : A.common[k].v; };
-    if (A.blocked && A.blocked[id]) return { ok: false, use: A.blocked[id].split(":")[0], stop: ["법에서 막힘: " + A.blocked[id]] };
+    var bl = site.blocked || A.blocked || {};   /* 막힌 용도는 땅마다 다르다. A.blocked는 청담 46-20 것 */
+    if (bl[id]) return { ok: false, use: bl[id].split(":")[0], stop: ["법에서 막힘: " + bl[id]] };
     if (!U) return { ok: false, stop: ["모르는 용도"] };
     if (!(site.area > 0) || !(site.bcr > 0) || !(far > 0)) return { ok: false, use: U.name, stop: ["대지·건폐율·용적률이 비어 있음"] };
     var ab = above(site, U, far), a = ab.area, share = U.resCap ? Math.min(1, U.resCap / far) : 1;
     var need = opt.cars > 0 ? opt.cars * c("parkArea") : null, std = a * (share * U.ug + (1 - share) * G.ug), ug = opt.under != null ? opt.under : need != null ? need : std, tot = a + ug;
     /* 주거와 근생을 섞으면 값과 공사비를 같은 비율로 섞는다. 직접 넣은 단가는 그 용도에만 적용 */
     var mix = function (x, y) { return x * share + y * (1 - share); };
-    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, G.sale), value, errs = null;
-    if (site.gu !== "강남구") st.push("금액 자료가 강남구 것뿐임");
+    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, opt.saleG != null ? opt.saleG : G.sale), value, errs = null;
+    /* site.money: true면 이 지역 식을 씀, 글이면 그 이유로 막음, 없으면 예전 규칙 */
+    if (site.money != null ? site.money !== true : site.gu !== "강남구") st.push(site.money || "금액 자료가 강남구 것뿐임");
     if (tot >= 3000 * PY) st.push("3,000평 이상은 연면적 단가와 수익률로 따로 계산");
     if (U.mode === "근거 부족" && opt.sale == null) st.push("근거 부족: " + U.why);
     if (U.mode === "식" && opt.sale == null) {
@@ -34,9 +36,10 @@
       if (!st.length) {
         var x = { lg: Math.log(site.gj * site.area / 1e4), lf: Math.log(tot / site.area), ls: Math.log(site.area), a: 0, t: 0, off: id === "T12" ? 1 : 0, jun: /준주거/.test(site.zone) ? 1 : 0, com: /상업/.test(site.zone) ? 1 : 0 };
         errs = M.value.map(function (m) { return est(m, x); }); value = gm(errs);
-        if (tot / site.area > M.value[1].farMax || site.area > M.value[1].siteMax) wn.push("사례 범위를 벗어난 땅");
+        var mm = M.value[M.value.length - 1]; if (tot / site.area > mm.farMax || site.area > mm.siteMax) wn.push("사례 범위를 벗어난 땅");
       }
     } else { value = (a + std) / PY * sale / 1e4; /* 단가는 보통 규모의 지하를 포함한 값이라, 주차 때문에 지하가 늘어도 매출은 늘지 않는다 */ if (U.mode === "참고") wn.push("위치 차이를 고치지 않은 단가. 순위 비교에 쓰지 말 것"); }
+    if (opt.valueK > 0 && value) value *= opt.valueK;
     var old = site.old || {}, demo = old.area > 0 ? old.area / PY * A.demo.filter(function (d) { return (old.floors || 1) <= d.maxFloor; })[0].v / 1e4 : 0;
     var build = tot / PY * cost / 1e4, soft = build * c("soft"), base = build + soft, loan = base * c("ltvBuild"), mb = c("monthsBuild") / 24, mt = c("monthsTotal") / 12;
     var cut = A.acqTaxCut && A.acqTaxCut.use === id ? A.acqTaxCut.byYear[opt.acqYear || 2027] || 0 : 0;
@@ -68,8 +71,8 @@
       text: "완공 뒤 임대 수익률 약 " + (y * 100).toFixed(1) + "% (" + (own === rows.length ? "실제 임대료" : own ? "실제 임대료 " + own + "개 층, 나머지 " + (isNew ? "새 건물 실적" : "공공 임대료") : (isNew ? "새 건물 실적" : "공공 임대료")) + " 기준). 도산대로 오피스 " + (Q.yield["오피스 도산대로"] * 100).toFixed(2) + "%" };
   }
 
-  function market(M, site) {
-    var far = site.old && site.old.area > 0 ? site.old.area / site.area : null; if (!far || !(site.gj > 0) || site.gu !== "강남구") return null;
+  function market(M, site, anyGu) {
+    var far = site.old && site.old.area > 0 ? site.old.area / site.area : null; if (!far || !(site.gj > 0) || (!anyGu && site.gu !== "강남구")) return null;
     var x = { lg: Math.log(site.gj * site.area / 1e4), lf: Math.log(far), t: 0 }, v = M.land.map(function (m) { return est(m, x); }).sort(function (p, q) { return p - q; });
     return { low: v[0], high: v[v.length - 1] };
   }

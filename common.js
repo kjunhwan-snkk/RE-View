@@ -890,16 +890,44 @@
   };
 
   // Global Nav Render (알이뷰 REview 브랜드 · 한글 메뉴)
+  // 최근 본 땅. 이 기기에만 저장하고 어디에도 보내지 않는다
+  var RECENT = "review.recent.v1";
+  DC.recent = {
+    list: function () { try { var a = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } },
+    add: function (addr) { addr = String(addr || "").trim(); if (!/\d/.test(addr)) return; try { localStorage.setItem(RECENT, JSON.stringify([addr].concat(DC.recent.list().filter(function (x) { return x !== addr; })).slice(0, 8))); } catch (e) {} },
+    clear: function () { try { localStorage.removeItem(RECENT); localStorage.removeItem(SEEN); } catch (e) {} }
+  };
+  // 땅마다 마지막으로 봤을 때 주변 500m에 있던 거래를 적어 두고, 다음에 새로 실린 거래만 골라 낸다
+  var SEEN = "review.seen.v1", NEW_DAYS = 200;
+  function seenAll() { try { return JSON.parse(localStorage.getItem(SEEN) || "{}") || {}; } catch (e) { return {}; } }
+  function dealId(d) { return String(d.pn || d.rid || "").slice(-14) + d.d.slice(2).replace(/-/g, "") + Math.round(d.p); }
+  function dayBefore(d, n) { var t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); }
+  function around(lat, lng, from) { return DC.deals.filter(function (d) { return d.d >= from && Math.abs(d.lat - lat) < 0.012 && Math.abs(d.lng - lng) < 0.014 && (function () { var l = DC.dealLatLng(d); return DC.haversine(lat, lng, l.lat, l.lng) <= 500; })(); }); }
+  DC.seen = {
+    ver: function () { return (DC.version && DC.version.v) || ""; },
+    has: function (addr) { return seenAll()[addr] || null; },
+    fresh: function (addr) { var s = seenAll()[addr]; if (!s || !s.f || s.v === DC.seen.ver()) return []; return around(s.lat, s.lng, s.f).filter(function (d) { return s.k.indexOf(dealId(d)) < 0; }); },
+    save: function (addr, lat, lng) {
+      if (!addr || !(lat > 0) || !DC.deals.length) return;
+      var a = seenAll(), keep = {}, f = dayBefore(DC.latestDeal(), NEW_DAYS), now = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+      DC.recent.list().forEach(function (x) { if (a[x]) keep[x] = a[x]; });
+      keep[addr] = { lat: lat, lng: lng, v: DC.seen.ver(), at: now, f: f, k: around(lat, lng, f).map(dealId) };
+      try { localStorage.setItem(SEEN, JSON.stringify(keep)); } catch (e) {}
+    }
+  };
+
   DC.renderNav = function (active, extraAddr) {
+    if (extraAddr && (active === "dealcheck" || active === "volume")) DC.recent.add(extraAddr);
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
-    var addrParam = extraAddr ? ("?address=" + encodeURIComponent(extraAddr)) : "";
+    var land = extraAddr || DC.recent.list()[0] || "";   // 보던 땅을 가격·규모·용도 메뉴가 그대로 이어받는다
+    var addrParam = land ? ("?address=" + encodeURIComponent(land)) : "";
     // 메뉴 순서: 가격검토(본질) → 실거래 → 규모검토 → 최적용도 → 시장분석. 가격검토는 대상지 탭(기본)으로 연다.
     var items = [
       { id: "dealcheck", href: "address.html" + addrParam, label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
       { id: "volume", href: "volume.html" + addrParam, label: "규모검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>' },
-      { id: "hbu", href: "hbu.html", label: "최적용도", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>' },
+      { id: "hbu", href: "hbu.html" + addrParam, label: "최적용도", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>' },
       { id: "stats", href: "stats.html", label: "시장분석", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>' }
     ];
     nav.className = "dc-nav";
@@ -1083,6 +1111,12 @@
     function render(q) {
       q = (q || "").trim();
       var src = DC.suggestList();
+      if (!q && DC.recent.list().length) {         // 빈 칸이면 최근 본 땅을 보여 준다
+        suggestEl.innerHTML = '<div class="dc-recent-h"><span>최근 본 땅</span><button type="button">지우기</button></div>' + DC.recent.list().map(function (a) { return '<div class="dc-suggest-item" data-addr="' + esc(a) + '"><b>' + esc(a) + "</b></div>"; }).join("");
+        suggestEl.hidden = false; bind();
+        $(".dc-recent-h button", suggestEl).onmousedown = function (e) { e.preventDefault(); DC.recent.clear(); suggestEl.hidden = true; };
+        return;
+      }
       if (!q || !src.length) { suggestEl.hidden = true; return; }
       var qLower = q.toLowerCase();
       var matches = [];
@@ -1103,6 +1137,9 @@
         '</div>';
       }).join("");
       suggestEl.hidden = false;
+      bind();
+    }
+    function bind() {
       $$(".dc-suggest-item", suggestEl).forEach(function (el) {
         el.onmousedown = function (e) {
           e.preventDefault();
@@ -1114,7 +1151,8 @@
       });
     }
     inputEl.addEventListener("input", function () { render(inputEl.value); });
-    inputEl.addEventListener("focus", function () { if (inputEl.value.trim()) render(inputEl.value); });
+    inputEl.addEventListener("focus", function () { render(inputEl.value); });
+    if (document.activeElement === inputEl && !inputEl.value.trim()) render("");   // 첫 화면은 칸을 누른 뒤에야 연결되므로 바로 한 번 보여 준다
     // 가격검토(지역 조각 모드): 전체 주소 목록이 뒤늦게 도착하면 입력 중인 검색어로 다시 보여준다
     (DC._suggestWaiters = DC._suggestWaiters || []).push(function () {
       if (document.activeElement === inputEl && inputEl.value.trim()) render(inputEl.value);
@@ -1407,6 +1445,37 @@
     };
     sc.src = url + "&callback=" + cbName;
     (document.head || document.body).appendChild(sc);
+  };
+
+  // 필지 번호(PNU)와 좌표로 면적·공시지가·용도지역·기존 건물을 한 번에 조회. 못 받은 항목은 비워 둔다 (최적용도에서 씀)
+  DC.vworldParcelInfo = function (pnu, lat, lng, cb) {
+    var host = location.hostname || "kjunhwan-snkk.github.io", out = { pnu: pnu }, left = 4;
+    function call(path, read) {
+      var name = "_dcvi_" + Math.random().toString(36).slice(2), sc = document.createElement("script"), done = false;
+      function end(r) {
+        if (done) return; done = true; clearTimeout(timer);
+        if (sc.parentNode) sc.parentNode.removeChild(sc);
+        try { delete window[name]; } catch (e) { window[name] = undefined; }
+        try { if (r) read(r); } catch (e) {}
+        if (--left === 0) cb(out);
+      }
+      var timer = setTimeout(end, 6000);
+      window[name] = end; sc.onerror = function () { end(); };
+      sc.src = "https://api.vworld.kr/" + path + "&key=" + encodeURIComponent(VW_KEY) + "&domain=" + encodeURIComponent(host) + "&format=json&callback=" + name;
+      (document.head || document.body).appendChild(sc);
+    }
+    call("ned/data/ladfrlList?numOfRows=1&pageNo=1&pnu=" + pnu, function (r) { out.area = parseFloat(r.ladfrlVOList.ladfrlVOList[0].lndpclAr) || null; });
+    call("ned/data/getIndvdLandPriceAttr?numOfRows=50&pageNo=1&pnu=" + pnu, function (r) {
+      var a = r.indvdLandPrices.field.slice().sort(function (x, y) { return y.stdrYear - x.stdrYear; })[0];
+      out.gj = parseFloat(a.pblntfPclnd) || null; out.gjYear = a.stdrYear;
+    });
+    call("ned/data/getLandUseAttr?numOfRows=60&pageNo=1&pnu=" + pnu, function (r) {
+      out.uses = r.landUses.field.map(function (x) { return { name: x.prposAreaDstrcCodeNm || "", flag: x.cnflcAtNm || "" }; });
+    });
+    call("req/data?service=data&request=GetFeature&data=LT_C_BLDGINFO&size=5&page=1&geometry=false&attribute=true&crs=EPSG:4326&geomFilter=POINT(" + lng + "%20" + lat + ")", function (r) {
+      var b = r.response.result.featureCollection.features.map(function (f) { return f.properties; }).sort(function (x, y) { return (parseFloat(y.totalarea) || 0) - (parseFloat(x.totalarea) || 0); })[0];
+      if (b && parseFloat(b.totalarea) > 0) out.old = { area: parseFloat(b.totalarea), floors: parseInt(b.grnd_flr, 10) || 1, down: parseInt(b.ugrnd_flr, 10) || 0, year: parseInt(String(b.useapr_day || "").slice(0, 4), 10) || null };
+    });
   };
 
   // ---- 서비스워커(sw.js): 재방문 즉시 표시·오프라인 열람 ----
