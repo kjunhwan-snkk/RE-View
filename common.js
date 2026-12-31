@@ -895,7 +895,25 @@
   DC.recent = {
     list: function () { try { var a = JSON.parse(localStorage.getItem(RECENT) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; } catch (e) { return []; } },
     add: function (addr) { addr = String(addr || "").trim(); if (!/\d/.test(addr)) return; try { localStorage.setItem(RECENT, JSON.stringify([addr].concat(DC.recent.list().filter(function (x) { return x !== addr; })).slice(0, 8))); } catch (e) {} },
-    clear: function () { try { localStorage.removeItem(RECENT); } catch (e) {} }
+    clear: function () { try { localStorage.removeItem(RECENT); localStorage.removeItem(SEEN); } catch (e) {} }
+  };
+  // 땅마다 마지막으로 봤을 때 주변 500m에 있던 거래를 적어 두고, 다음에 새로 실린 거래만 골라 낸다
+  var SEEN = "review.seen.v1", NEW_DAYS = 200;
+  function seenAll() { try { return JSON.parse(localStorage.getItem(SEEN) || "{}") || {}; } catch (e) { return {}; } }
+  function dealId(d) { return String(d.pn || d.rid || "").slice(-14) + d.d.slice(2).replace(/-/g, "") + Math.round(d.p); }
+  function dayBefore(d, n) { var t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() - n); return t.toISOString().slice(0, 10); }
+  function around(lat, lng, from) { return DC.deals.filter(function (d) { return d.d >= from && Math.abs(d.lat - lat) < 0.012 && Math.abs(d.lng - lng) < 0.014 && (function () { var l = DC.dealLatLng(d); return DC.haversine(lat, lng, l.lat, l.lng) <= 500; })(); }); }
+  DC.seen = {
+    ver: function () { return (DC.version && DC.version.v) || ""; },
+    has: function (addr) { return seenAll()[addr] || null; },
+    fresh: function (addr) { var s = seenAll()[addr]; if (!s || !s.f || s.v === DC.seen.ver()) return []; return around(s.lat, s.lng, s.f).filter(function (d) { return s.k.indexOf(dealId(d)) < 0; }); },
+    save: function (addr, lat, lng) {
+      if (!addr || !(lat > 0) || !DC.deals.length) return;
+      var a = seenAll(), keep = {}, f = dayBefore(DC.latestDeal(), NEW_DAYS), now = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+      DC.recent.list().forEach(function (x) { if (a[x]) keep[x] = a[x]; });
+      keep[addr] = { lat: lat, lng: lng, v: DC.seen.ver(), at: now, f: f, k: around(lat, lng, f).map(dealId) };
+      try { localStorage.setItem(SEEN, JSON.stringify(keep)); } catch (e) {}
+    }
   };
 
   DC.renderNav = function (active, extraAddr) {

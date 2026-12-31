@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701010330" />
+<link rel="stylesheet" href="styles.css?v=202701010400" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -422,6 +422,10 @@
   .dc-ref-box { margin-top:10px; padding:4px 12px; background:var(--bg); border-radius:8px; }
   .dc-ref-row { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:13px; color:var(--fc-label); line-height:1.45; }
   .dc-ref-row .num, .dc-step-row > .num { white-space:nowrap; flex-shrink:0; }
+  .dc-thin { line-height: 1.5; } .dc-thin table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+  .dc-thin th, .dc-thin td { padding: 6px 4px; text-align: right; border-top: 1px solid rgba(122,77,0,.16); font-weight: 600; } .dc-thin th { border-top: 0; font-weight: 500; } .dc-thin th:first-child, .dc-thin td:first-child { text-align: left; } .dc-thin tr.on td { font-weight: 800; }
+  .dc-thin button { min-width: 64px; min-height: 36px; border: 1px solid rgba(122,77,0,.35); border-radius: 7px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+  .ad-newd h3 { margin: 0 0 6px; } .ad-newd > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--fs-label); } .ad-newd span { color: var(--fc-label); text-align: right; }
   .dc-cross-warn { background:#fdf1e3; border:1px solid #eddcb0; color:#7a4d00; border-radius:8px; padding:10px 12px; font-size:13px; line-height:1.5; }
 
   /* ===== 화면 정리 (2026-12-31) ===== */
@@ -572,14 +576,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701010330"></script>
+<script src="common.js?v=202701010400"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010330"></script>
-<script src="adjust.js?v=202701010330"></script>
+<script src="udp.js?v=202701010400"></script>
+<script src="adjust.js?v=202701010400"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -604,7 +608,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     nearbyAll: [],
     radiusM: 500,
     dcRadiusM: 500,
-    dcRadiusOptions: [250, 500, 750],   // 사례비교 반경 선택지(m)
+    dcRadiusOptions: [250, 500, 750, 1000],   // 사례비교 반경 선택지(m)
     dcYears: 3,
     selectedPicks: {},
     picksTouched: false,   // 사용자가 비교사례를 직접 고르거나 전체 취소함 → 자동 추천으로 덮어쓰지 않음
@@ -2107,6 +2111,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     S.nearbyAll = list;
 
     if (!S.picksTouched && !Object.keys(S.selectedPicks).length) autoPick();
+    widenIfThin();
+    if (S.addr && S.seenFor !== S.addr) { S.seenFor = S.addr; S.seenAt = (DC.seen.has(S.addr) || {}).at || ""; S.newDeals = DC.seen.fresh(S.addr); DC.seen.save(S.addr, tLat, tLng); }
   }
 
   function nearbyWithin(radiusM, years) {
@@ -2212,6 +2218,41 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       chosen.push(x);
       S.selectedPicks[dealKey(d)] = true;
     });
+  }
+
+  // 사례가 3건 미만이면 반경을 한 단계씩 넓힌다. 사용자가 반경을 고른 뒤에는 건드리지 않는다
+  function widenIfThin() {
+    if (S.radTouched || S.picksTouched || /[?&]score=1/.test(location.search)) return;
+    if (S.radFor !== S.addr) { S.radFor = S.addr; S.dcRadiusM = 500; S.widened = 0; S.selectedPicks = {}; autoPick(); }
+    [750, 1000].forEach(function (r) {
+      if (selectedPickCount() >= 3 || r <= S.dcRadiusM) return;
+      var old = S.selectedPicks, oldR = S.dcRadiusM; S.dcRadiusM = r; autoPick();
+      if (Object.keys(S.selectedPicks).length > Object.keys(old).length) S.widened = r; else { S.dcRadiusM = oldR; S.selectedPicks = old; }
+    });
+  }
+  // 같은 계산을 다른 반경에서 돌려 본 값. 화면 상태는 되돌려 놓는다
+  function radiusTable() {
+    var keepR = S.dcRadiusM, keepP = S.selectedPicks, out = [];
+    [250, 500, 750, 1000].forEach(function (r) {
+      S.dcRadiusM = r; if (r === keepR) S.selectedPicks = keepP; else autoPick();
+      var v = computeValuation(); out.push({ r: r, v: v, top: v ? topShare(v) : 0 });
+    });
+    S.dcRadiusM = keepR; S.selectedPicks = keepP;
+    return out;
+  }
+  function topShare(v) { return Math.max.apply(null, v.picks.map(function (p) { return p.share || 0; })); }
+  function thinHtml(v) {
+    var top = topShare(v), few = v.usedCount < 3, one = top >= 50;
+    if (!few && !one && !S.widened) return "";
+    var msg = (S.widened ? "500m 안에 쓸 사례가 3건이 안 돼 <b>반경을 " + S.widened + "m로 넓혔습니다.</b> " : "") +
+      (few ? "반영한 사례가 <b>" + v.usedCount + "건</b>뿐입니다. " : "") + (one ? "사례 한 건이 비중의 <b>" + Math.round(top) + "%</b>를 차지합니다. " : "") + (few || one ? "반경별 값을 함께 보세요." : "");
+    return '<div class="ad-warn dc-thin" id="dc-thin"><div>' + msg + '</div><table><thead><tr><th>반경</th><th>사례</th><th>가장 큰 비중</th><th>적정가</th></tr></thead><tbody>' +
+      radiusTable().map(function (x) { return '<tr' + (x.r === S.dcRadiusM ? ' class="on"' : "") + '><td>' + (x.r === S.dcRadiusM ? x.r + "m" : '<button type="button" data-rad="' + x.r + '">' + x.r + 'm</button>') + '</td>' + (x.v ? '<td>' + x.v.usedCount + '건</td><td>' + Math.round(x.top) + '%</td><td>' + (x.v.hasArea ? DC.fmtEokFull(x.v.totalEst) : DC.fmtPppShort(x.v.estLandPpp)) + '</td>' : '<td>0건</td><td>—</td><td>—</td>') + '</tr>'; }).join("") + '</tbody></table></div>';
+  }
+  function newDealHtml() {
+    var L = S.newDeals || []; if (!L.length || !S.seenAt) return "";
+    return '<div class="ad-sec ad-newd" id="ad-newd"><h3 class="fs-h3">' + DC.fmtDate(S.seenAt) + '에 본 뒤 500m 안 새 거래 ' + L.length + '건</h3>' +
+      L.slice(0, 5).map(function (d) { return '<div><b>' + DC.esc(d.shortAddr) + '</b><span class="num">' + DC.fmtDate(d.d) + ' · ' + DC.fmtEok(d.p) + (d.lppp ? ' · ' + DC.fmtPppShort(d.lppp) : '') + '</span></div>'; }).join("") + (L.length > 5 ? '<p class="fs-caption">나머지 ' + (L.length - 5) + '건은 주변 실거래에서 볼 수 있습니다.</p>' : "") + '</div>';
   }
 
   /* ===== 사례비교 지도 핀 ===== */
@@ -2897,6 +2938,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
 
       body.innerHTML =
         heroHtml +
+        newDealHtml() +
         parcelBoxHtml() +
         sangHtml +
         '<div class="ad-sec">' +
@@ -3083,7 +3125,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
             '<div class="sth"><h2>비교 사례 선택</h2><strong class="num" id="dc-pick-count">' + pickedCnt + ' / ' + PICK_MAX + '건</strong></div>' +
             '<div class="pk-bar" aria-hidden="true"><i style="width:' + Math.min(100, pickedCnt / PICK_MAX * 100) + '%"></i></div>' +
             '<div class="pk-row">' +
-              '<span class="pk-sel"><select id="dc-rad-sel" aria-label="반경"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option></select>' + DC.icoChev + '</span>' +
+              '<span class="pk-sel"><select id="dc-rad-sel" aria-label="반경"><option value="250">반경 250m</option><option value="500">반경 500m</option><option value="750">반경 750m</option><option value="1000">반경 1km</option></select>' + DC.icoChev + '</span>' +
               '<span class="pk-sel"><select id="dc-yr-sel" aria-label="기간"><option value="1">최근 1년</option><option value="2">최근 2년</option><option value="3">최근 3년</option><option value="5">최근 5년</option><option value="21">전체 (2022~)</option></select>' + DC.icoChev + '</span>' +
               '<span class="pk-n">후보 <span class="num">' + poolDc.length + '건</span> · <button type="button" id="dc-auto-pick">' + (pickedCnt > 0 ? '전체 해제' : '추천 선택') + '</button></span>' +
             '</div>' +
@@ -3122,7 +3164,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
         DC.$("#dc-rad-sel").onchange = DC.$("#dc-yr-sel").onchange = function () {
           var rSel = Number(DC.$("#dc-rad-sel").value);
           S.dcRadiusM = (S.dcRadiusOptions.indexOf(rSel) >= 0) ? rSel : 500;
-          S.dcYears = Number(DC.$("#dc-yr-sel").value);
+          S.dcYears = Number(DC.$("#dc-yr-sel").value); S.radTouched = true; S.widened = 0;
           if (S.picksTouched) {
             // 직접 고른(또는 전체 취소한) 상태 유지 — 조건 밖으로 밀려난 선택만 정리
             prunePicks();
@@ -3202,7 +3244,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
           (val.excludedCount > 0
             ? '<div class="ad-sub-warn">극단 이상치(중위의 0.4배 미만·2.5배 초과) ' + val.excludedCount + '건은 산정에서 제외했습니다(중위 ' + DC.fmtPppShort(val.outlierMed) + ').</div>'
             : '') +
-          crossWarnHtml(val, "dc-cross-warn") +
+          crossWarnHtml(val, "dc-cross-warn") + thinHtml(val) +
           '<div class="dc-hero-card">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">' +
               '<span class="fs-label" style="color:#cce3d6; font-weight:600">' + DC.esc(d.shortAddr) + ' · 사례로 보정한 적정가(비준가격)</span>' +
@@ -3282,6 +3324,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
         var ownBtn = DC.$("#dc-own-toggle");
         if (ownBtn) ownBtn.onclick = function () { S.ownOff = S.ownOff === S.addr ? "" : S.addr; renderPanel(); };
         DC.$("#dc-repick").onclick = function () { S.dcCalculated = false; renderPanel(); renderMap(); };
+        DC.$$("#dc-thin [data-rad]").forEach(function (b) { b.onclick = function () { S.radTouched = true; S.widened = 0; S.picksTouched = false; S.dcRadiusM = Number(b.getAttribute("data-rad")); S.selectedPicks = {}; autoPick(); renderPanel(); renderMap(); }; });
         DC.$("#dc-res-detail").onclick = function () { DC.openDetailModal(d); };
         DC.$("#dc-go-rep").onclick = function () { switchTab("report"); };
       }

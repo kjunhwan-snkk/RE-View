@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="알이뷰 REview" />
 <meta property="og:description" content="서울·경기·인천 상업용 부동산 실거래 및 가격 검토" />
-<link rel="stylesheet" href="styles.css?v=202701010330" />
+<link rel="stylesheet" href="styles.css?v=202701010400" />
 <style>
   .home-wrap { max-width: 980px; margin: 0 auto; padding: 24px 14px 56px; }
   .home-hero {
@@ -54,6 +54,7 @@
   }
   .home-db-note { font-size: var(--fs-label); color: var(--muted); margin-top: 8px; line-height: 1.5; }
   .db-note-more { font-size: var(--fs-caption); color: var(--muted); margin-top: 3px; }
+  .home-new { font-style: normal; font-weight: 700; color: #8a5a00; background: #fdf1d8; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
   .home-examples span { font-size: var(--fs-label); color: var(--muted); font-weight: 600; }
   .home-ex-chip {
     font-size: var(--fs-label); font-weight: 600; color: var(--brand-blue);
@@ -232,7 +233,7 @@
   </footer>
 </main>
 
-<script src="common.js?v=202701010330"></script>
+<script src="common.js?v=202701010400"></script>
 <script>
 (function () {
   DC.renderNav("home");
@@ -277,6 +278,13 @@
     DC.$("#home-seen").hidden = false;
     DC.$("#home-seen").innerHTML = "<span>최근 본 땅</span>" + seen.map(function (a) { return '<button type="button" class="home-ex-chip" data-addr="' + DC.esc(a) + '">' + DC.esc(a.replace(/^(서울특별시|경기도|인천광역시)\s*/, "")) + "</button>"; }).join("");
   }
+  // 마지막으로 본 뒤 자료가 바뀐 땅이 있을 때만 거래 자료를 받아 새 거래 수를 붙인다
+  if (seen.some(DC.seen.has)) DC.loadVersion().then(function () {
+    if (!seen.some(function (a) { var s = DC.seen.has(a); return s && s.v !== DC.seen.ver(); })) return;
+    return DC.loadData().then(function () {
+      DC.$$("#home-seen .home-ex-chip").forEach(function (b) { var n = DC.seen.fresh(b.getAttribute("data-addr")).length; if (n) b.insertAdjacentHTML("beforeend", ' <em class="home-new">새 거래 ' + n + "</em>"); });
+    });
+  }).catch(function () {});
   DC.$$(".home-ex-chip").forEach(function (btn) {
     btn.addEventListener("click", function () {
       goAddress(btn.getAttribute("data-addr"));
