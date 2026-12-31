@@ -61,6 +61,8 @@
   function renderRegion() {
     el("hb-sido").innerHTML = sidos().map(function (s) { var on = reg.sido === s; return '<button type="button" class="hb-chip-btn' + (on ? " on" : "") + '" data-sido="' + esc(s) + '" aria-pressed="' + on + '">' + esc(s) + '<span class="cnt">' + codesOf(s).length + "</span></button>"; }).join("");
     el("hb-sgg").innerHTML = codesOf(reg.sido).map(function (c) { return '<option value="' + c + '"' + (c === code ? " selected" : "") + ">" + esc(Z.regions[c].name) + " · " + G.plan(Z.regions[c]).grade + "등급</option>"; }).join("");
+    el("hb-reg-name").textContent = reg.sido + " " + reg.name;
+    el("hb-reg-how").textContent = base.kind === "found" ? "넣은 주소에서 자동으로 찾은 지역입니다." : base.kind === "case" ? "예시 땅의 지역입니다. 주소를 넣으면 그 지역으로 바뀝니다." : "직접 고른 지역입니다. 주소를 넣으면 그 지역으로 바뀝니다.";
     var g = plan.grade, s = reg.stats || {}, bits = ["거래 " + fmtInt(s.n || 0) + "건"];
     if (s.n) bits.push("공시지가 있는 거래 " + Math.round((s.gjShare || 0) * 100) + "%");
     if (s.mape) bits.push("식 평균 오차 " + s.mape + "%");
@@ -121,7 +123,7 @@
         if (miss.length) m.push(miss.join(", ") + "을(를) 받지 못했습니다. 직접 넣어 주세요.");
         if (zs.length > 1) m.push("용도지역이 " + zs.join("과 ") + "로 나뉜 땅입니다. 지금은 " + zs[0] + "로만 계산했습니다.");
         if (gu) m.push("지구단위계획구역입니다. 결정도서의 용적률과 높이를 넣어 주세요.");
-        showMsg(m.join(" ")); if (m.length) el("hb-more").open = true;
+        showMsg(m.join(" ")); el("hb-more").open = miss.length > 0;
       });
     });
   }
@@ -474,8 +476,8 @@
     Object.keys(FIELDS).forEach(function (k) { el(FIELDS[k][0]).addEventListener("input", function () { apply(k); }); });
     el("hb-in-gj").addEventListener("blur", function () { if (state.site.gj) el("hb-in-gj").value = fmtInt(state.site.gj); });
     el("hb-in-zone").addEventListener("change", applyZone);
-    el("hb-sido").addEventListener("click", function (e) { var b = e.target.closest("button[data-sido]"); if (b && b.getAttribute("data-sido") !== reg.sido) { found = null; pick(codesOf(b.getAttribute("data-sido"))[0]); } });
-    el("hb-sgg").addEventListener("change", function () { found = null; pick(el("hb-sgg").value); });
+    el("hb-sido").addEventListener("click", function (e) { var b = e.target.closest("button[data-sido]"); if (b && b.getAttribute("data-sido") !== reg.sido) { found = null; el("hb-addr").value = ""; pick(codesOf(b.getAttribute("data-sido"))[0]); } });
+    el("hb-sgg").addEventListener("change", function () { found = null; el("hb-addr").value = ""; pick(el("hb-sgg").value); });
     el("hb-find").addEventListener("submit", function (e) { e.preventDefault(); el("hb-addr").blur(); find(el("hb-addr").value); });
     el("hb-reset").addEventListener("click", function () { state.eq = 0; el("hb-addr").value = ""; pick(code); });
 

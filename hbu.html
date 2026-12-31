@@ -13,8 +13,8 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="최적용도 · 알이뷰 REview" />
 <meta property="og:description" content="한 필지에 가장 값어치 있는 용도를 30종으로 비교합니다. 용도별 목표·한계 매입가와 핵심 체크리스트를 같은 기준(v14.3)으로 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202701010450" />
-<link rel="stylesheet" href="hbu.css?v=202701010450" />
+<link rel="stylesheet" href="styles.css?v=202701010700" />
+<link rel="stylesheet" href="hbu.css?v=202701010700" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
@@ -23,23 +23,13 @@
   <header class="hb-head">
     <div class="hb-kicker">알이뷰 REview · HBU 30종</div>
     <h1 class="hb-h1">최적용도 <span>HBU</span></h1>
-    <p class="hb-lead">지역을 고르면 그 지역 거래 자료로 <b>어디까지 믿고 볼 수 있는지</b>를 먼저 알려 주고, 되는 만큼만 금액을 보여 줍니다.</p>
-    <div class="hb-notice" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg><span>감정평가나 투자 권유가 아닙니다 · 기준일 2026-12-31 (v14.3)</span></div>
+    <p class="hb-lead"><b>주소만 넣으면</b> 지역과 땅 정보를 찾아 용도별 목표 매입가를 비교합니다. 자료가 모자란 지역은 되는 만큼만 금액을 보여 줍니다.</p>
+    <div class="hb-notice" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg><span>감정평가나 투자 권유가 아닙니다 · <span style="white-space:nowrap">기준일 2026-12-31</span> (v14.3)</span></div>
   </header>
-
-  <!-- ===== 지역 고르기 ===== -->
-  <section class="hb-card hb-region" aria-labelledby="hb-reg-t">
-    <h2 id="hb-reg-t" class="hb-h2">지역</h2>
-    <div class="hb-sido" id="hb-sido" role="group" aria-label="시·도"></div>
-    <label class="hb-field hb-sgg"><span>구·시·군</span><select id="hb-sgg"></select></label>
-    <div class="hb-grade" id="hb-grade" aria-live="polite"></div>
-    <p class="hb-draft" id="hb-draft" hidden></p>
-    <p class="hb-fine">아직 없는 자료: 부산 공시지가, 강남구 밖의 용도별 매각 단가</p>
-  </section>
 
   <!-- ===== 땅 넣기 ===== -->
   <section class="hb-card hb-sim" aria-labelledby="hb-sim-t">
-    <h2 id="hb-sim-t" class="hb-h2">땅</h2>
+    <h2 id="hb-sim-t" class="hb-h2">땅 주소</h2>
     <form class="hb-find" id="hb-find">
       <input type="search" id="hb-addr" placeholder="지번 주소 (예: 석촌동 24-8)" autocomplete="off" aria-label="지번 주소" />
       <button type="submit" class="dc-btn" id="hb-find-btn">찾기</button>
@@ -63,6 +53,19 @@
     </div>
     </details>
     <p class="hb-msg" id="hb-sim-msg" role="status" hidden></p>
+  </section>
+
+  <!-- ===== 지역 고르기 ===== -->
+  <section class="hb-card hb-region" aria-labelledby="hb-reg-t">
+    <h2 id="hb-reg-t" class="hb-h2"><span id="hb-reg-name">지역</span> 자료 수준</h2>
+    <p class="hb-reg-how" id="hb-reg-how"></p>
+    <div class="hb-grade" id="hb-grade" aria-live="polite"></div>
+    <p class="hb-draft" id="hb-draft" hidden></p>
+    <p class="hb-fine">아직 없는 자료: 부산 공시지가, 강남구 밖의 용도별 매각 단가</p>
+    <details class="hb-more" id="hb-reg-pick"><summary>주소 없이 지역만 보기</summary>
+      <div class="hb-sido" id="hb-sido" role="group" aria-label="시·도"></div>
+      <label class="hb-field hb-sgg"><span>구·시·군</span><select id="hb-sgg"></select></label>
+    </details>
   </section>
 
   <!-- ===== 결과 요약 ===== -->
@@ -165,9 +168,9 @@
   </div>
 </div>
 
-<script src="common.js?v=202701010450"></script>
-<script src="hbu-calc.js?v=202701010450"></script>
-<script src="hbu-regions.js?v=202701010450"></script>
-<script src="hbu.js?v=202701010450"></script>
+<script src="common.js?v=202701010700"></script>
+<script src="hbu-calc.js?v=202701010700"></script>
+<script src="hbu-regions.js?v=202701010700"></script>
+<script src="hbu.js?v=202701010700"></script>
 </body>
 </html>
