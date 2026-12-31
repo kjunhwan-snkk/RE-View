@@ -902,13 +902,14 @@
     if (extraAddr && (active === "dealcheck" || active === "volume")) DC.recent.add(extraAddr);
     var nav = document.getElementById("dc-nav");
     if (!nav) return;
-    var addrParam = extraAddr ? ("?address=" + encodeURIComponent(extraAddr)) : "";
+    var land = extraAddr || DC.recent.list()[0] || "";   // 보던 땅을 가격·규모·용도 메뉴가 그대로 이어받는다
+    var addrParam = land ? ("?address=" + encodeURIComponent(land)) : "";
     // 메뉴 순서: 가격검토(본질) → 실거래 → 규모검토 → 최적용도 → 시장분석. 가격검토는 대상지 탭(기본)으로 연다.
     var items = [
       { id: "dealcheck", href: "address.html" + addrParam, label: "가격검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>' },
       { id: "transactions", href: "transactions.html", label: "실거래", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>' },
       { id: "volume", href: "volume.html" + addrParam, label: "규모검토", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8l9-4 9 4-9 4-9-4z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M3 12l9 4 9-4"/></svg>' },
-      { id: "hbu", href: "hbu.html", label: "최적용도", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>' },
+      { id: "hbu", href: "hbu.html" + addrParam, label: "최적용도", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>' },
       { id: "stats", href: "stats.html", label: "시장분석", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>' }
     ];
     nav.className = "dc-nav";
@@ -1081,7 +1082,7 @@
     return '<article class="deal-card dl-row' + (opts.active ? ' active' : '') + '" data-pnu="' + esc(d.pn) + '" data-d="' + esc(d.d) + '" tabindex="0" role="button" aria-label="' + esc(d.shortAddr + ' ' + fmtEok(d.p) + ' 상세') + '">' +
       (opts.num != null ? '<span class="deal-num-badge num">' + opts.num + '</span>' : '') +
       '<div class="dl-main"><div class="dl-addr" title="' + esc(d.addr) + '">' + esc(d.shortAddr) + '</div>' +
-        '<div class="dl-sub">' + sub.join(' · ') + (masked ? ' <span class="dl-tag">지번 비공개</span>' : '') + '</div></div>' +
+        '<div class="dl-sub">' + sub.join(' · ') + '' + '</div></div>' +
       '<div class="dl-side"><div class="dl-price num">' + fmtEok(d.p) + '</div><div class="dl-date num">' + esc(fmtDate(d.d)) + '</div></div>' +
     '</article>';
   };

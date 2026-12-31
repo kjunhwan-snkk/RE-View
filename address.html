@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701010240" />
+<link rel="stylesheet" href="styles.css?v=202701010300" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -572,14 +572,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701010240"></script>
+<script src="common.js?v=202701010300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010240"></script>
-<script src="adjust.js?v=202701010240"></script>
+<script src="udp.js?v=202701010300"></script>
+<script src="adjust.js?v=202701010300"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -2898,7 +2898,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       body.innerHTML =
         heroHtml +
         parcelBoxHtml() +
-        sangHtml +
+        (sang && sang.inside ? sangHtml : '') +
         '<div class="ad-sec">' +
           '<div class="ad-sec-head">' +
             '<h2>대상 부동산 정보</h2>' +
@@ -2908,7 +2908,6 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
             '</div>' +
           '</div>' +
           kvHtml +
-          '<div style="margin-top:8px"><button type="button" class="ad-empty-toggle" id="ov-empty-toggle">빈 항목 숨기기 ' + (S.hideEmpty ? '✓' : '') + '</button></div>' +
         '</div>' +
         '<div class="ad-sec" id="ov-manual-box" style="' + ((d.la > 0 && !S.showManualBox) ? 'display:none;' : '') + 'border-color:var(--brand-blue);background:#f6faf7">' +
           '<div class="ad-sec-head" style="margin-bottom:8px">' +
@@ -2928,7 +2927,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
           '<div class="fs-label" style="margin-top:10px; padding-top:9px; border-top:1px dashed var(--line); color:var(--muted)">토지대장·공시지가·건물 연면적은 저장된 공공데이터 연동으로 자동 조회됩니다.</div>' +
         '</div>' +
         flowHtml +
-        '<a class="ad-fold ad-vol-banner" href="volume.html?address=' + encodeURIComponent(d.addr) + '">신축 규모·수지 검토 <span>규모검토 ›</span></a>';
+        '<a class="ad-fold ad-vol-banner" href="volume.html?address=' + encodeURIComponent(d.addr) + '">이 땅에 얼마나 지을 수 있나 <span>규모검토 ›</span></a>' +
+        '<a class="ad-fold ad-vol-banner" href="hbu.html?address=' + encodeURIComponent(d.addr) + '">무엇을 지으면 좋은가 <span>최적용도 ›</span></a>';
       DC.$$("#ad-body [data-info]").forEach(function (b) { b.onclick = function () { var t = document.getElementById(b.getAttribute("data-info")); t.hidden = !t.hidden; b.setAttribute("aria-expanded", t.hidden ? "false" : "true"); }; });
       var fold = DC.$("#ov-fold"); fold.open = !!S.ovFold; fold.ontoggle = function () { S.ovFold = fold.open; };
       DC.$("#ov-detail-btn").onclick = function () { DC.openDetailModal(d); };

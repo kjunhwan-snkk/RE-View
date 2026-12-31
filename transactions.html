@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202701010240" />
+<link rel="stylesheet" href="styles.css?v=202701010300" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -272,14 +272,14 @@
   </section>
 </main>
 
-<script src="common.js?v=202701010240"></script>
-<script src="cond.js?v=202701010240"></script>
+<script src="common.js?v=202701010300"></script>
+<script src="cond.js?v=202701010300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010240"></script>
+<script src="udp.js?v=202701010300"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -556,7 +556,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       return;
     }
     var sig = filterSig();
-    if (S._sig !== sig) { S._sig = sig; S.listLimit = 120; }
+    if (S._sig !== sig) { S._sig = sig; S.listLimit = 30; }
     var rows = filteredDeals();
     var backBtn = DC.$("#btn-back-sgg");
     backBtn.hidden = (S.sg === "all" && !S.dong);
@@ -658,7 +658,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       DC.$("#tx-sum-title").textContent = ((sggObj ? sggObj.name + " " : "") + (S.dong ? S.dong + " " : "")) + "실거래";
       DC.$("#tx-sum-sub").innerHTML = summaryLine(rows);
 
-      var showLimit = S.listLimit || 120;
+      var showLimit = S.listLimit || 30;
       var ordered = S.view === "table" ? sortRows(rows) : sk === "d" ? rows : rows.slice().sort(function (a, b) { return (b[sk] || 0) - (a[sk] || 0); });
       var showRows = ordered.slice(0, showLimit);
       S.shown = showRows;
@@ -672,7 +672,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
           : '');
 
       var moreBtn = DC.$("#tx-more-btn");
-      if (moreBtn) moreBtn.onclick = function () { S.listLimit = showLimit + 120; render(); };
+      if (moreBtn) moreBtn.onclick = function () { S.listLimit = showLimit + 60; render(); };
 
       DC.$$("#tx-list th[data-sort]").forEach(function (th) {
         th.onclick = function () {

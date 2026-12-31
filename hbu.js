@@ -172,6 +172,8 @@
     renderRent(rMain.T12);
 
     // 판정 (오피스 기준)
+    // 세 칸이 모두 금액 없음이면 같은 말이 되풀이되므로 칸을 감추고 아래 판정 한 줄만 남긴다
+    document.querySelector(".hb-kpis").hidden = ["hb-k12-v", "hb-k13-v", "hb-k04-v"].every(function (i) { return /없음/.test(el(i).textContent); });
     var vd = el("hb-verdict"), t12 = rMain.T12, v = verdictOf(t12);
     vd.className = "hb-verdict" + (v && v.cls ? " " + v.cls : "");
     if (v) vd.textContent = "땅 시세 " + money(L.low) + "~" + money(L.high) + " → 오피스 목표 " + money(t12.target) + " · 한계 " + money(t12.limit) + " → " + v.text + ". 자기 돈 이자 " + state.eq + "% 기준입니다.";
@@ -271,7 +273,9 @@
 
   function renderList() {
     var list = filtered();
-    el("hb-count").textContent = list.length === 30 ? "30종 전체" : list.length + "종 표시 (전체 30종)";
+    var brief = !state.all; if (brief) list = list.slice(0, 3);   // 처음에는 앞의 3종만, 나머지는 단추로 연다
+    el("hb-tools").hidden = brief; el("hb-all").hidden = !brief;
+    el("hb-count").textContent = brief ? "" : list.length === 30 ? "30종 전체" : list.length + "종 표시 (전체 30종)";
     var box = el("hb-list");
     if (!list.length) { box.innerHTML = '<div class="hb-empty">조건에 맞는 용도가 없습니다. 검색어나 필터를 바꿔 보세요.</div>'; return; }
     box.innerHTML = list.map(cardHtml).join("");
@@ -496,6 +500,7 @@
       renderList();
     });
 
+    el("hb-all").addEventListener("click", function () { state.all = true; renderList(); el("hb-list-head").scrollIntoView({ block: "start" }); });
     el("hb-list").addEventListener("click", function (e) {
       var b = e.target.closest(".hb-item[data-id]");
       if (b) openModal(b.getAttribute("data-id"));

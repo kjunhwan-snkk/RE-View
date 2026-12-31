@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701010240" />
+<link rel="stylesheet" href="styles.css?v=202701010300" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -134,7 +134,7 @@
     .st-hero { padding: 22px 26px 18px; }
     .st-k { grid-template-columns: repeat(4, 1fr); } .st-k > div { padding: 14px 0 10px; } .st-k > div + div { padding-left: 20px; border-left: 1px solid rgba(255,255,255,.18); border-top: 0 !important; }
     .st-k strong { font-size: 26px; }
-    .st-grid.a { grid-template-columns: 1fr 1.35fr; } .st-grid.b { grid-template-columns: 1fr 1.35fr; align-items: start; } .st-card { padding: 20px; }
+    .st-grid.a { grid-template-columns: 1fr; } .st-grid.b { grid-template-columns: 1fr 1.35fr; align-items: start; } .st-card { padding: 20px; }
     .st-col { display: grid; gap: 12px; }
     .st-r.sg { grid-template-columns: 26px 1fr 110px 60px 90px 80px; } .st-sp { width: 104px; }
     .sh-bg { align-items: center; } .sh { border-radius: var(--radius-card); padding: 20px 24px 24px; } .sh-grab { display: none; }
@@ -162,17 +162,14 @@
   </section>
 
   <div class="st-grid a">
-    <section class="st-card">
-      <div class="st-h"><h2>이번 기간 요약</h2></div>
-      <ul class="st-sum" id="st-sum"></ul>
-      <details class="st-more"><summary>해설 보기 <span class="chv"></span></summary><div id="st-sum-t"></div></details>
-    </section>
+    <ul id="st-sum" hidden></ul>
     <section class="st-card">
       <div class="st-h"><h2 id="st-ch-t">월별 거래량</h2>
         <div class="sg-seg" id="st-seg" role="group" aria-label="지표 선택"><button type="button" class="on" data-m="cnt">거래량</button><button type="button" data-m="ppp">평당가</button><button type="button" data-m="sum">거래금액</button></div></div>
       <div class="st-svg" id="st-ch"></div>
       <div class="st-leg" id="st-leg"></div>
       <details class="st-more"><summary>표로 보기 <span class="chv"></span></summary><div class="st-tbl-w" id="st-tbl"></div></details>
+      <details class="st-more"><summary>해설 보기 <span class="chv"></span></summary><div id="st-sum-t"></div></details>
     </section>
   </div>
 
@@ -194,8 +191,8 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701010240"></script>
-<script src="cond.js?v=202701010240"></script>
+<script src="common.js?v=202701010300"></script>
+<script src="cond.js?v=202701010300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
@@ -413,7 +410,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   // ── 심화 ──
   function deep(prev) {
     var box = el("st-adv");
-    if (!S.deep) { box.innerHTML = '<button type="button" class="st-off" id="st-off"><span><b>심화 분석</b>구×월 히트맵 · 순위 변화 · 평당가 분포</span><span>‘심화’ 켜면 표시</span></button>'; el("st-off").onclick = function () { setDeep(true); }; return; }
+    if (!S.deep) { box.innerHTML = ""; return; }
     var byY = V.months.length > 13, cols = byY ? V.months.map(function (m) { return m.slice(0, 4); }).filter(function (y, i, a) { return a.indexOf(y) === i; }) : V.months;
     var top = V.L.slice(0, 12), mx = 1, C = top.map(function (g) { var c = {}; g.cur.forEach(function (d) { var k = byY ? d.ym.slice(0, 4) : d.ym; c[k] = (c[k] || 0) + 1; if (c[k] > mx) mx = c[k]; }); return c; });
     function cell(v) { var t = v ? .1 + .9 * v / mx : 0, f = function (a, b) { return Math.round(a + (b - a) * t); }; return '<td class="num" style="background:rgb(' + f(240, 0) + "," + f(245, 104) + "," + f(242, 57) + ");color:" + (t > .5 ? "#fff" : "#13251e") + '">' + (v || "") + "</td>"; }
