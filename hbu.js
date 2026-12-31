@@ -516,7 +516,7 @@
 
   function recents() {
     var L = DC.recent.list().slice(0, 4), h = el("hb-recent"); h.hidden = !L.length;
-    h.innerHTML = "<span>최근 본 땅</span>" + L.map(function (a) { return '<button type="button" class="cx-tag">' + esc(a.replace(/^(서울특별시|경기도|부산광역시|인천광역시) /, "")) + "</button>"; }).join("");
+    h.innerHTML = "<span>최근 검색</span>" + L.map(function (a) { return '<button type="button" class="cx-tag">' + esc(a.replace(/^(서울특별시|경기도|부산광역시|인천광역시) /, "")) + "</button>"; }).join("");
     DC.$$("button", h).forEach(function (b, i) { b.onclick = function () { el("hb-addr").value = L[i]; find(L[i]); }; });
   }
 
