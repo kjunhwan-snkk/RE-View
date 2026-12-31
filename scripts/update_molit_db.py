@@ -728,11 +728,75 @@ _NATION_COLS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
                 "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA"]
 
 
-def _nation_sheet_zipname(year: int):
+def _nation_sheet_zipname(year: int, byname=None):
+    """전국 전체 워크북의 연도 시트 zip 경로.
+    2022~2026=sheet1~5, 2006~2021=sheet6~21 은 기존 배치를 그대로 쓰고,
+    2027년 이후는 번호를 짐작하지 않고 workbook.xml 의 시트 이름(연도)으로 찾는다.
+    (2027 을 sheet{year-2021} 로 계산하면 2006 의 sheet6 과 번호가 겹친다.)
+    시트가 없으면 None → 호출부가 NATION_SKIP 으로 건너뛴다."""
     if 2006 <= year <= 2021:
         return f"xl/worksheets/sheet{6 + year - 2006}.xml"
     if 2022 <= year <= 2026:
         return f"xl/worksheets/sheet{year - 2021}.xml"
+    if not byname or year < 2027:
+        return None
+    wb = byname.get("xl/workbook.xml")
+    rels = byname.get("xl/_rels/workbook.xml.rels")
+    if not wb or not rels:
+        return None
+    try:
+        with open(os.path.join(NATION_PARTS, wb["path"]), "r", encoding="utf-8") as f:
+            wb_xml = f.read()
+        sm = re.search(r'<sheet\b[^>]*\bname="' + str(int(year)) + r'"[^>]*>', wb_xml)
+        if not sm:
+            return None
+        rid_m = re.search(r'\br:id="([^"]+)"', sm.group(0))
+        if not rid_m:
+            return None
+        with open(os.path.join(NATION_PARTS, rels["path"]), "r", encoding="utf-8") as f:
+            rels_xml = f.read()
+        rm = re.search(r'<Relationship\b[^>]*\bId="' + re.escape(rid_m.group(1)) + r'"[^>]*>', rels_xml)
+        if not rm:
+            return None
+        tm = re.search(r'\bTarget="([^"]+)"', rm.group(0))
+        if not tm:
+            return None
+        target = tm.group(1)
+        if target.startswith("/"):
+            z = target.lstrip("/")
+        elif target.startswith("xl/"):
+            z = target
+        else:
+            z = "xl/" + target
+        z = os.path.normpath(z).replace(os.sep, "/")
+        return z if z in byname else None
+    except Exception:  # noqa: BLE001 - workbook.xml 형식이 다르면 건너뛴다
+        return None
+
+
+def _nation_table_zipname(sheet_z: str, byname):
+    """그 연도 시트에 붙은 Excel 표(table) 부품 경로. 2022~2026 은 sheet1~5 ↔ table1~5,
+    새 연도 시트는 시트 rels 에서 table 관계를 찾는다. 표가 없으면 None."""
+    base = os.path.basename(sheet_z or "")
+    m = re.match(r"sheet(\d+)\.xml$", base)
+    if m and 1 <= int(m.group(1)) <= 5:
+        return f"xl/tables/table{m.group(1)}.xml"
+    rels = byname.get(f"xl/worksheets/_rels/{base}.rels") if base else None
+    if not rels:
+        return None
+    try:
+        with open(os.path.join(NATION_PARTS, rels["path"]), "r", encoding="utf-8") as f:
+            rels_xml = f.read()
+        for rm in re.findall(r'<Relationship\b[^>]*>', rels_xml):
+            if 'relationships/table"' not in rm:
+                continue
+            tm = re.search(r'\bTarget="([^"]+)"', rm)
+            if not tm:
+                continue
+            z = os.path.normpath(os.path.join("xl/worksheets", tm.group(1))).replace(os.sep, "/")
+            return z if z in byname else None
+    except Exception:  # noqa: BLE001
+        return None
     return None
 
 
@@ -829,7 +893,7 @@ def append_nationwide_rows(nation_added, log=print):
         by_year.setdefault(int(yr), []).append(row)
     changed_years = []
     for yr, rows in sorted(by_year.items()):
-        zname = _nation_sheet_zipname(yr)
+        zname = _nation_sheet_zipname(yr, byname)
         e = byname.get(zname) if zname else None
         if not e:
             log(f"NATION_SKIP {yr}: 시트 없음(새 연도 시트 필요)")
@@ -873,8 +937,8 @@ def append_nationwide_rows(nation_added, log=print):
             fo.write(tail[ti:])
         os.replace(tmp, path)
         touched = [e]
-        # Excel table(2022~2026 = table1~5) ref·autoFilter ref 와 workbook definedName 범위 갱신
-        table_z = f"xl/tables/table{yr - 2021}.xml" if 2022 <= yr <= 2026 else None
+        # Excel table(2022~2026 = table1~5, 새 연도는 시트 rels 로 찾음) ref·autoFilter ref 와 workbook definedName 범위 갱신
+        table_z = _nation_table_zipname(zname, byname)
         for z2 in ([table_z] if table_z else []) + ["xl/workbook.xml"]:
             e2 = byname.get(z2)
             if not e2:
