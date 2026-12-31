@@ -221,6 +221,32 @@
   var USE_RATE = {}, USE_ITEM = {};
   USE_LIST.forEach(function (u) { USE_RATE[u.k] = u.rate; USE_ITEM[u.k] = u; });
 
+  /* ---- 주차상한제 (같은 조례 제21조·별표3 <개정 2025. 3. 27.>, 조례 제10187호 2026-10-01 시행본에서 확인) ----
+     10개 지역 안의 상업·준주거지역에만 적용. 지역 경계 도형이 없어 자동 판정하지 않고 사용자가 켠다 */
+  var CAP_RATE = {
+    "근생(소매)": 268, "근생(음식점)": 268, "근생(의원)": 268, "숙박시설": 268,
+    "업무시설(사무소)": 122, "판매시설": 122, "문화집회시설": 122, "의료시설": 122,
+    "공장": 466, "창고시설": 534, "교육연구시설": 400
+  };
+  var CAP_AREAS = [
+    ["4대문 주변", "종로구|중구|서대문구", "사직로·율곡로·종로·난계로·퇴계로·통일로"],
+    ["신촌", "서대문구|마포구", "경의선철도·이화여대길·대흥로·구 용산선철도·양화로·연희로"],
+    ["영등포", "영등포구|구로구", "여의도 및 경인로·도림로·선유로·노들로"],
+    ["강남·서초", "강남구|서초구", "반포대로·올림픽대로·분당수서로·남부순환로"],
+    ["잠실", "송파구", "올림픽로·석촌호수로·삼학사로·잠실로·송파대로·신천로·오금로·위례성대로·백제고분로"],
+    ["천호", "강동구|송파구", "올림픽로·상암로·양재대로·풍성로"],
+    ["청량리", "동대문구", "제기로·전농로·서울시립대로·천호대로·정릉천"],
+    ["용산·마포", "용산구|마포구|중구|서대문구", "강변북로·마포대로·충정로·통일로·한강대로"],
+    ["미아", "강북구|성북구|도봉구", "도봉로·오현로·오패산로·정릉로·삼양로·솔샘로"],
+    ["목동", "양천구", "목동동로·목동서로·안양천로"]
+  ];
+  function needTxt(M) { return M.capOn ? '최소 ' + M.need + '대 · 상한 ' + M.parkMax + '대' : '필요 ' + M.need + '대'; }
+  // 이 땅이 상한 지역일 수 있으면 살펴볼 지역 목록, 아니면 빈 목록
+  function capAreas() {
+    if (!/^서울/.test(S.addr || "") || zoneShare(/상업지역|준주거지역/) <= 0.5) return [];
+    return CAP_AREAS.filter(function (a) { return new RegExp(" (" + a[1] + ") ").test(S.addr + " "); });
+  }
+
   /* ---- 용도 프리셋: 선택 한 번으로 층고·코어율·매스·주차·단가를 전환 ---- */
   var MAIN_USE = {
     retail: {
@@ -1596,6 +1622,20 @@
     }
     var needRaw = need;
     need = needRaw < 1 ? 0 : Math.floor(needRaw + 0.5);
+    // 주차상한제: 주택·오피스텔은 별표2 그대로, 나머지는 별표3 최고한도. 용도별 첫째 자리까지 구해 더한다(별표3 비고 5·7)
+    out.capOn = !!(p.parkCap && capAreas().length);
+    if (out.capOn) {
+      var capNon = 0, dwellN = 0;
+      needDetail.forEach(function (d) {
+        if (!d.rate) { dwellN += d.count; return; }
+        d.capRate = CAP_RATE[d.use] || 268;   // 지하 근생·업무(추정)는 일반 기준과 같이 근생으로 본다
+        d.cap = Math.floor(d.area / d.capRate * 10) / 10; capNon += d.cap;
+      });
+      var capRaw = capNon + Math.floor(dwellN * 10) / 10;
+      out.parkMax = capRaw < 1 ? 0 : Math.floor(capRaw + 0.5);
+      out.needGeneral = need;
+      need = Math.min(out.parkMax, Math.floor(dwellN + 0.5) + (capNon >= 1 ? 1 : 0));   // 최소: 주택분 + 교통약자·긴급·화물 구획 1대(비고 10)
+    }
 
     var park = (p.parkMode === "under" || p.parkMode === "machine") ? { stalls: [], rows: [] } : parkingPlan(footBase, null);
     var coreIdx = 0;
@@ -1661,6 +1701,7 @@
     if (dl.applies && hTop > dl.maxH + 0.5) out.warnings.push("일조권 사선제한상 높이 " + n1(dl.maxH) + "m를 " + n1(hTop - dl.maxH) + "m 초과했습니다(정북방향 이격 " + n1(dl.need) + "m 필요).");
     if (out.coreRatio > 0.3) out.warnings.push("코어가 기준층 바닥의 " + Math.round(out.coreRatio * 100) + "%를 차지합니다. 소형 필지에서는 코어 면적을 직접 줄여 보세요.");
     if (out.short > 0) out.warnings.push("법정 주차 " + need + "대 중 " + out.short + "대가 부족합니다.");
+    if (out.capOn && planTotal > out.parkMax) out.warnings.push("주차상한 " + out.parkMax + "대를 " + (planTotal - out.parkMax) + "대 넘습니다. 지하 주차 면적을 줄일 수 있습니다.");
     if (out.rampNote) out.warnings.push("지하 주차 램프 여유가 부족할 수 있습니다(지하 층당 " + n0(baseFloorArea) + "㎡). 기계식·인근 주차장 검토.");
     if (hTop > 60) out.warnings.push("높이 " + n1(hTop) + "m — 가로구역별 최고높이·일조·경관 심의 대상 여부를 확인하세요.");
     return out;
@@ -1821,7 +1862,7 @@
       '<div><span>대지면적</span><strong class="num">' + n1(pyeong(M.A)) + '평</strong><em class="num">' + n0(M.A) + '㎡</em></div>' +
       '<div><span>건축면적 · 건폐율 ' + DC.fmtPct(M.bcr) + '</span><strong class="num">' + n1(pyeong(M.foot)) + '평</strong><em class="num">' + n0(M.foot) + '㎡</em></div>' +
       '<div class="' + farCls + '"><span>용적률 (상한 ' + DC.fmtPct(M.farLimit) + ')</span><strong class="num">' + DC.fmtPct(M.far) + '</strong></div>' +
-      '<div class="' + (M.short > 0 ? "warn" : "") + '"><span>주차 (계획 / 법정)</span><strong class="num">' + M.planTotal + ' / ' + M.need + '대</strong></div>';
+      '<div class="' + (M.short > 0 || (M.capOn && M.planTotal > M.parkMax) ? "warn" : "") + '"><span>주차 (계획 / ' + (M.capOn ? "상한" : "법정") + ')</span><strong class="num">' + M.planTotal + ' / ' + (M.capOn ? M.parkMax : M.need) + '대</strong></div>';
   }
 
   // 면적 단위 토글 (평 ↔ ㎡)
@@ -2171,14 +2212,14 @@
       '<div class="vs-sec-title">검토 메모</div>' +
       notes(list.slice(0, 3).map(esc)) +
       (list.length > 3 ? fold("메모 " + (list.length - 3) + "개 더 보기", "일조권·코어·지하주차", notes(list.slice(3).map(esc))) : '') +
-      fold("주차 산정 내역", "법정 " + M.need + "대",
+      fold("주차 산정 내역", M.capOn ? "상한 " + M.parkMax + "대" : "법정 " + M.need + "대",
         '<div class="vs-table-wrap"><table class="vs-table" style="min-width:0"><thead><tr><th>용도</th><th>면적(㎡)</th><th>기준</th><th>필요(대)</th></tr></thead><tbody>' +
         M.needDetail.map(function (d) {
-          return '<tr><td>' + esc(d.use) + '</td><td>' + n0(d.area) + '</td><td>' + esc(d.rateTxt || (d.rate + "㎡")) + '</td><td>' + n1(d.count) + '</td></tr>';
+          return '<tr><td>' + esc(d.use) + '</td><td>' + n0(d.area) + '</td><td>' + esc(d.cap != null ? d.capRate + "㎡" : d.rateTxt || (d.rate + "㎡")) + '</td><td>' + n1(d.cap != null ? d.cap : d.count) + '</td></tr>';
         }).join("") +
-        '<tr class="sum"><td>합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td>-</td><td>' + M.need + '</td></tr>' +
+        '<tr class="sum"><td>합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td>-</td><td>' + (M.capOn ? M.parkMax : M.need) + '</td></tr>' +
         '</tbody></table></div>' +
-        notes(["서울시 주차장 설치 및 관리 조례 별표2 기준입니다. 소수점 0.5 이상을 1대로 봅니다(합계 " + n1(M.needRaw) + "대 → " + M.need + "대). 주거는 세대·호실 기준입니다.", "설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다."]));
+        notes(M.capOn ? ["서울시 주차장 설치 및 관리 조례 제21조·별표3의 최고한도입니다. 주거는 별표2 기준을 그대로 더했습니다.", "지역 경계, 역사·환승센터 특례, 지구단위계획 완화는 별도 확인이 필요합니다."] : ["서울시 주차장 설치 및 관리 조례 별표2 기준입니다. 소수점 0.5 이상을 1대로 봅니다(합계 " + n1(M.needRaw) + "대 → " + M.need + "대). 주거는 세대·호실 기준입니다.", "설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다."]));
   }
 
   /* ---- 시뮬레이션 조건 ---- */
@@ -2341,8 +2382,14 @@
     $("#vs-panel-park").innerHTML =
       '<div class="vs-gauge" style="margin-bottom:10px">' +
         '<div><span>계획 주차</span><strong>' + M.planTotal + '대</strong><em>지상 ' + M.groundStalls + ' · 지하 ' + M.underCap + '</em></div>' +
-        '<div><span>법정 필요(간이)</span><strong class="' + (M.short > 0 ? "up" : "") + '">' + M.need + '대</strong><em>' + (M.short > 0 ? M.short + '대 부족' : "충족") + '</em></div>' +
+        (M.capOn ? '<div><span>설치 상한</span><strong class="' + (M.planTotal > M.parkMax ? "up" : "") + '">' + M.parkMax + '대</strong><em>' + (M.planTotal > M.parkMax ? (M.planTotal - M.parkMax) + '대 넘음' : '상한 안') + ' · 최소 ' + M.need + '대 · 일반 기준 ' + M.needGeneral + '대</em></div>' : '<div><span>법정 필요(간이)</span><strong class="' + (M.short > 0 ? "up" : "") + '">' + M.need + '대</strong><em>' + (M.short > 0 ? M.short + '대 부족' : "충족") + '</em></div>') +
       '</div>' +
+      (function () {
+        var c = capAreas(); if (!c.length) return "";
+        return '<div class="vs-ctl"><label class="vs-check"><input type="checkbox" id="in-parkcap"' + (p.parkCap ? " checked" : "") + ' /> 주차상한제 지역으로 계산</label>' +
+          '<div class="vs-ctl-hint">상업·준주거지역이 아래 도로 안쪽이거나 그 도로에 바로 접하면 해당합니다. 경계는 직접 확인하세요.' +
+          c.map(function (a) { return "<br><b>" + a[0] + "</b> " + a[2]; }).join("") + '</div></div>';
+      })() +
       '<div class="vs-ctl"><div class="vs-ctl-head"><span>주차 방식</span></div>' +
         '<div class="seg-wrap"><select class="fs-label" id="in-parkmode" style="width:100%; height:32px; border:1px solid var(--line); border-radius:7px; font-weight:600; padding:0 8px">' +
           '<option value="auto"' + (p.parkMode === "auto" ? " selected" : "") + '>자동 (지상 자주식 + 지하 자주식)</option>' +
@@ -2631,6 +2678,11 @@
       renderControls();
       renderAll(true);
       setStatus(p.daylight ? "일조권 사선제한을 적용해 층수를 다시 계산했습니다." : "일조권 사선제한을 해제했습니다. 실제 인허가에서는 다시 확인해야 합니다.", "ok");
+    });
+    var pc = $("#in-parkcap");
+    if (pc) pc.addEventListener("change", function () {
+      p.parkCap = !!pc.checked; renderControls(); renderAll(true);
+      setStatus(p.parkCap ? "주차상한제 최고한도로 계산했습니다." : "일반 주차 기준으로 계산했습니다.", "ok");
     });
     var pm = $("#in-parkmode");
     if (pm) pm.addEventListener("change", function () { p.parkMode = pm.value; refreshLive(); });
@@ -4000,7 +4052,7 @@
             '<div><span>연면적</span><b>' + n1(pyeong(M.total)) + '평</b><em>' + n0(M.total) + '㎡</em></div>' +
             '<div><span>용적률</span><b>' + n2(M.far) + '%</b><em>상한 ' + n2(M.farLimit) + '%</em></div>' +
             '<div><span>건폐율</span><b>' + n2(M.bcr) + '%</b><em>상한 ' + n2(M.bcrLimit) + '%</em></div>' +
-            '<div><span>계획 주차</span><b>' + M.planTotal + '대</b><em>필요 ' + M.need + '대</em></div>' +
+            '<div><span>계획 주차</span><b>' + M.planTotal + '대</b><em>' + needTxt(M) + '</em></div>' +
           '</div>' +
           '<p class="rp-cover-sum">' + esc(prof.label) + ' 기준 지상 ' + p.floors + '층·지하 ' + p.basement + '층, 연면적 ' + n1(pyeong(M.total)) + '평 규모가 가능합니다. ' +
             '용적률 ' + n2(M.far) + '%로 ' + (M.farGap > 0 ? '상한 ' + n2(M.farLimit) + '% 대비 ' + n2(M.farGap) + '%p 여유' : '상한 ' + n2(M.farLimit) + '% 초과') + '가 있고, 법정 주차 ' + M.need + '대에 대해 ' + M.planTotal + '대를 계획했습니다.</p>' +
@@ -4059,7 +4111,7 @@
           '<div><span>연면적</span><b>' + n1(pyeong(M.total)) + '평</b><em>' + n0(M.total) + '㎡ (지하 포함)</em></div>' +
           '<div><span>규모</span><b>지상 ' + p.floors + '층</b><em>지하 ' + p.basement + '층</em></div>' +
           '<div><span>높이</span><b>' + n1(M.hTop) + 'm</b><em>1층 ' + n1(p.f1Height) + 'm 기준</em></div>' +
-          '<div><span>주차</span><b>' + M.planTotal + '대</b><em>법정 필요 ' + M.need + '대</em></div>' +
+          '<div><span>주차</span><b>' + M.planTotal + '대</b><em>법정 ' + needTxt(M) + '</em></div>' +
         '</div>' +
         rpPageFoot(2, total) + '</section>');
 
@@ -4098,7 +4150,7 @@
               '<tr><th>기준층 바닥</th><td>' + n0(M.foot) + '㎡ <em class="rp-em">상층부 ' + n0(M.upperF) + '㎡ (1층의 ' + p.upperRatio + '%)</em></td></tr>' +
               '<tr><th>코어</th><td>' + n0(M.core) + '㎡/층 <em class="rp-em">바닥의 ' + Math.round((M.coreRatio || 0) * 100) + '% · ' + esc((CORE_TYPES[p.coreType] || CORE_TYPES.normal).name) + '</em></td></tr>' +
               '<tr><th>전용(추정)</th><td>' + m2p(M.netGround) + ' <em class="rp-em">전용률 ' + Math.round(prof.eff * 100) + '%</em></td></tr>' +
-              '<tr><th>주차</th><td>계획 ' + M.planTotal + '대 <em class="rp-em">지상 ' + M.groundStalls + ' · 지하 ' + M.underCap + ' · 필요 ' + M.need + '대</em></td></tr>' +
+              '<tr><th>주차</th><td>계획 ' + M.planTotal + '대 <em class="rp-em">지상 ' + M.groundStalls + ' · 지하 ' + M.underCap + ' · ' + needTxt(M) + '</em></td></tr>' +
             '</tbody></table>' +
           '</div>' +
         '</div>' +
@@ -4302,7 +4354,7 @@
               '<li>용도지역별 면적 배분은 VWorld 도형과 필지 경계의 교차 면적입니다.</li>' +
               '<li>건폐율·용적률은 대표 용도지역 면적 가중평균이며, 지구단위계획·정비구역 기준은 별도 확인이 필요합니다.</li>' +
               '<li>높이는 1층 ' + n1(p.f1Height) + 'm·기준층 ' + n1(p.floorHeight) + 'm 가정이며, 옥탑·설비층은 제외했습니다.</li>' +
-              '<li>주차는 서울시 조례 별표 2 기준이며, 설치제한지역·역세권 완화·기계식 인정특례는 반영하지 않았습니다.</li>' +
+              (S.M && S.M.capOn ? '<li>주차는 서울시 조례 별표 3(주차상한제)의 최고한도 기준이며, 지역 경계는 사용자가 고른 값입니다.</li>' : '<li>주차는 서울시 조례 별표 2 기준이며, 설치제한지역·역세권 완화·기계식 인정특례는 반영하지 않았습니다.</li>') +
             '</ul>' +
           '</div>' +
           '<div class="rp-col">' +
@@ -4325,32 +4377,32 @@
     pages.push(
       '<section class="rp-page">' + rpPageHead("06", "주차 계획과 산정 근거", S.addr) +
         '<div class="rp-fig rp-fig-wide rp-fig-park">' + printPlanSvg("parking") +
-          '<p class="rp-cap">지상 주차 배치 · 계획 ' + M.planTotal + '면(지상 ' + M.groundStalls + '면 · 지하 ' + M.underCap + '면) / 법정 필요 ' + M.need + '대</p></div>' +
+          '<p class="rp-cap">지상 주차 배치 · 계획 ' + M.planTotal + '면(지상 ' + M.groundStalls + '면 · 지하 ' + M.underCap + '면) / 법정 ' + needTxt(M) + '</p></div>' +
         '<div class="rp-cols rp-cols-top">' +
           '<div class="rp-col">' +
             '<h3 class="rp-h3">주차 산정 내역</h3>' +
             '<table class="rp-tbl"><thead><tr><th>용도</th><th>면적(㎡)</th><th>기준</th><th>필요(대)</th></tr></thead><tbody>' + parkRows +
-              '<tr class="total"><td class="l">합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td></td><td class="b">' + M.need + '</td></tr>' +
+              '<tr class="total"><td class="l">합계</td><td>' + n0(M.needDetail.reduce(function (s, d) { return s + d.area; }, 0)) + '</td><td></td><td class="b">' + (M.capOn ? M.needGeneral : M.need) + '</td></tr>' +
             '</tbody></table>' +
-            '<p class="rp-note">소수점 0.5 이상을 1대로 올려 합계 ' + n1(M.needRaw) + '대 → ' + M.need + '대로 산정했습니다. 주거는 세대·호실 기준입니다.</p>' +
+            '<p class="rp-note">소수점 0.5 이상을 1대로 올려 합계 ' + n1(M.needRaw) + '대 → ' + (M.capOn ? M.needGeneral : M.need) + '대로 산정했습니다. 주거는 세대·호실 기준입니다.' + (M.capOn ? ' 이 표는 주차상한제를 적용하기 전 일반 기준입니다.' : '') + '</p>' +
           '</div>' +
           '<div class="rp-col">' +
             '<h3 class="rp-h3">계획 요약</h3>' +
             '<div class="rp-kpis4">' +
               '<div><span>계획 주차</span><b>' + M.planTotal + '대</b></div>' +
-              '<div><span>법정 필요</span><b>' + M.need + '대</b></div>' +
+              '<div><span>' + (M.capOn ? '설치 상한' : '법정 필요') + '</span><b>' + (M.capOn ? M.parkMax : M.need) + '대</b></div>' +
               '<div><span>지상</span><b>' + M.groundStalls + '면</b></div>' +
               '<div><span>지하</span><b>' + M.underCap + '면</b></div>' +
             '</div>' +
-            '<div class="rp-callout' + (M.short > 0 ? ' warn' : '') + '"><b>' + (M.short > 0 ? '주차 부족' : '주차 확보') + '</b><span>' +
-              (M.short > 0 ? '법정 ' + M.need + '대 중 ' + M.short + '대가 부족합니다. 기계식 주차·인근 주차장 확보를 검토하세요.' : '법정 필요 ' + M.need + '대를 ' + M.planTotal + '대로 확보했습니다' + (M.excess ? ' (여유 ' + M.excess + '대)' : '') + '.') + '</span></div>' +
+            '<div class="rp-callout' + (M.short > 0 || (M.capOn && M.planTotal > M.parkMax) ? ' warn' : '') + '"><b>' + (M.short > 0 ? '주차 부족' : M.capOn && M.planTotal > M.parkMax ? '주차 상한 초과' : '주차 확보') + '</b><span>' +
+              (M.capOn && M.planTotal > M.parkMax ? '상한 ' + M.parkMax + '대보다 ' + (M.planTotal - M.parkMax) + '대 많습니다. 지하 주차 면적을 줄여 다시 계산하세요.' : M.short > 0 ? '법정 ' + M.need + '대 중 ' + M.short + '대가 부족합니다. 기계식 주차·인근 주차장 확보를 검토하세요.' : '법정 ' + needTxt(M) + '를 ' + M.planTotal + '대로 확보했습니다' + (M.excess ? ' (여유 ' + M.excess + '대)' : '') + '.') + '</span></div>' +
             (M.rampNote ? '<div class="rp-callout warn"><b>램프 여유</b><span>' + esc(M.rampNote) + '</span></div>' : '') +
-            '<p class="rp-note">설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다. 지하 주차는 층당 바닥면적으로 산정한 개략값입니다.</p>' +
+            '<p class="rp-note">' + (M.capOn ? '주차상한제 지역으로 고른 결과입니다. 지역 경계와 완화 규정은 별도 확인이 필요합니다.' : '설치제한지역·역세권 완화·주차상한제·기계식 인정특례는 별도 확인이 필요합니다.') + ' 지하 주차는 층당 바닥면적으로 산정한 개략값입니다.</p>' +
             '<h3 class="rp-h3">주차 계획 상세</h3>' +
             '<table class="rp-tbl rp-tbl-detail"><thead><tr><th>구분</th><th>위치·방식</th><th>면수</th><th>산정 근거</th></tr></thead><tbody>' +
               '<tr><td class="l">지상 주차</td><td class="l">대지 여유공간 · 자주식</td><td class="b">' + M.groundStalls + '면</td><td class="l note">2.5 × 5.0m 구획 · 6m 차로</td></tr>' +
               '<tr><td class="l">지하 주차</td><td class="l">지하 ' + p.basement + '층 · ' + (p.parkMode === "machine" ? "기계식(2단)" : "자주식") + '</td><td class="b">' + M.underCap + '면</td><td class="l note">층당 ' + n0(M.bAreas[0] || 0) + '㎡ ÷ ' + (p.parkMode === "machine" ? "24" : "40") + '㎡/면</td></tr>' +
-              '<tr class="total"><td class="l">합계</td><td class="l">계획 주차</td><td class="b">' + M.planTotal + '면</td><td class="l note">법정 필요 ' + M.need + '대</td></tr>' +
+              '<tr class="total"><td class="l">합계</td><td class="l">계획 주차</td><td class="b">' + M.planTotal + '면</td><td class="l note">법정 ' + needTxt(M) + '</td></tr>' +
             '</tbody></table>' +
           '</div>' +
         '</div>' +
@@ -4374,7 +4426,7 @@
           '<p>' + esc(S.addr) + ' (' + esc(zones.map(function (z) { return z.name; }).join(" · ")) + ', ' + n1(pyeong(M.A)) + '평)에 ' +
             esc(prof.label) + ' 기준 지상 ' + p.floors + '층·지하 ' + p.basement + '층, 연면적 ' + n1(pyeong(M.total)) + '평 규모를 검토했습니다. ' +
             '용적률 ' + n2(M.far) + '%로 상한 ' + n2(M.farLimit) + '% 대비 ' + (M.farGap > 0 ? n2(M.farGap) + '%p 여유' : '상한 초과') + ', ' +
-            '법정 주차 ' + M.need + '대에 대해 ' + M.planTotal + '대를 계획했습니다.</p>' +
+            '주차 기준 ' + needTxt(M) + '에 대해 ' + M.planTotal + '대를 계획했습니다.</p>' +
         '</div>' +
         '<h3 class="rp-h3">계산 결과에서 확인된 사항</h3>' +
         '<ul class="rp-checks">' + checks + '</ul>' +
@@ -5050,7 +5102,7 @@
       far: M.far, farLimit: M.farLimit, bcr: M.bcr, bcrLimit: M.bcrLimit,
       totalM2: M.total, totalPy: pyeong(M.total), groundM2: M.farArea, underM2: M.bTotal,
       footM2: M.foot, footPy: pyeong(M.foot), core: M.core,
-      hTop: M.hTop, hBot: M.hBot, need: M.need, planTotal: M.planTotal,
+      hTop: M.hTop, hBot: M.hBot, need: M.need, needTxt: needTxt(M), planTotal: M.planTotal,
       groups: groups, buildCost: B.buildCost, newTax: B.newTax, lift: B.lift, reserve: B.reserve,
       costTotal: B.buildCost + B.newTax + B.lift + B.reserve, warnings: M.warnings.slice(0, 3),
       basis: basisLabel(), mainUse: profileOf().label
@@ -5355,7 +5407,7 @@
       g.beginPath(); g.moveTo(c.x, sy); g.lineTo(c.x + c.w, sy); g.stroke();
       var lines2 = [
         "용적률 상한 " + bPct(D.farLimit) + "% 대비 " + (D.farLimit - D.far > 0 ? bPct(D.farLimit - D.far) + "%p 여유" : "상한 초과"),
-        "법정 주차 " + D.need + "대 → 계획 " + D.planTotal + "대"
+        "주차 " + D.needTxt + " → 계획 " + D.planTotal + "대"
       ];
       lines2.forEach(function (t, i) {
         var yy = sy + H * 0.045 + i * H * 0.032;
@@ -5466,7 +5518,7 @@
       ["건축면적", bNum(D.footM2) + "㎡", bPyeong(D.footPy) + "평"],
       ["건폐율", bPct(D.bcr) + "%", "상한 " + bPct(D.bcrLimit) + "%"],
       ["코어", bNum(D.core) + "㎡", "층당"],
-      ["계획 주차", D.planTotal + "대", "필요 " + D.need + "대"]
+      ["계획 주차", D.planTotal + "대", D.needTxt]
     ];
     var rowH = Math.min(H * 0.085, (boxH - W * 0.05) / rows.length);
     rows.forEach(function (r, i3) {
@@ -5639,7 +5691,7 @@
 
     var pts = (D.warnings.length ? D.warnings : ["입력 조건 기준 용적률·주차 기준을 충족합니다."]).slice(0, 2)
       .concat(["지구단위계획·정비구역 기준과 건축선 후퇴 확인",
-        "주차 " + D.planTotal + "대 / 필요 " + D.need + "대 — 실제 설계에서 재검토"]);
+        "주차 " + D.planTotal + "대 / " + D.needTxt + " — 실제 설계에서 재검토"]);
     var y = top + H * 0.09;
     var cardH = H * (W > H ? 0.095 : 0.075);
     pts.slice(0, 3).forEach(function (t, i) {
