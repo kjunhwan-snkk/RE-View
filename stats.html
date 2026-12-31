@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701010200" />
+<link rel="stylesheet" href="styles.css?v=202701010230" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -193,7 +193,7 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701010200"></script>
+<script src="common.js?v=202701010230"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
@@ -244,6 +244,9 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   function delta(c, p) { return p ? (c - p) / p * 100 : null; }
   function dHtml(v) { return v == null ? "" : DC.fmtChange(v); }
   function dCell(v) { return v == null ? "<em>비교자료 없음</em>" : Math.abs(v) < 0.05 ? "<em>변동 없음</em>" : '<em class="num ' + (v > 0 ? 'up">▲ ' : 'dn">▼ ') + Math.abs(v).toFixed(1) + "%</em>"; }
+  // 가격 증감은 두 기간 모두 이만큼 거래가 있을 때만 낸다. 5건씩이면 우연만으로도 가운데 27% 차이가 난다(2026년 수도권 거래로 잰 값)
+  var MIN_CHG = 10;
+  function chgOf(a, b) { return a.length >= MIN_CHG && b.length >= MIN_CHG ? delta(med(a), med(b)) : null; }
   function med(list) { return DC.median(list.map(function (d) { return d.lppp; })); }
   function big(t) { var m = /^([\d,.]+)(.*)$/.exec(t); return m ? m[1] + "<small>" + m[2] + "</small>" : t; }
 
@@ -259,16 +262,16 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     DC.deals.forEach(function (d) { if (!inReg(d)) return; if (d.d >= R.a && d.d <= R.b) cur.push(d); else if (R.pa && d.d >= R.pa && d.d < R.a) prev.push(d); });
     if (R.pa && R.pa < "2006-01-01") prev = [];
     var sum = function (l) { return l.reduce(function (s, d) { return s + d.p; }, 0); };
-    var cs = sum(cur), cm = med(cur), pm = med(prev), dn = delta(cur.length, prev.length), ds = delta(cs, sum(prev)), dm = pm ? delta(cm, pm) : null;
+    var cs = sum(cur), cm = med(cur), pm = med(prev), dn = delta(cur.length, prev.length), ds = delta(cs, sum(prev)), dm = chgOf(cur, prev);
     var G = {};
     cur.forEach(function (d) { (G[d.sg] = G[d.sg] || { code: d.sg, name: d.sgName, cur: [], prev: [] }).cur.push(d); });
     prev.forEach(function (d) { if (G[d.sg]) G[d.sg].prev.push(d); });
-    var L = Object.keys(G).map(function (k) { var g = G[k], a = med(g.cur), b = med(g.prev); return { code: k, name: g.name, n: g.cur.length, pn: g.prev.length, med: a, chg: b ? delta(a, b) : null, cur: g.cur }; }).sort(function (a, b) { return b.n - a.n; });
+    var L = Object.keys(G).map(function (k) { var g = G[k], a = med(g.cur); return { code: k, name: g.name, n: g.cur.length, pn: g.prev.length, med: a, chg: chgOf(g.cur, g.prev), cur: g.cur }; }).sort(function (a, b) { return b.n - a.n; });
     var cmp = L.filter(function (g) { return g.chg != null; }), up = cmp.filter(function (g) { return g.chg > 0; }).length;
     // 시군구 하나를 고르면 그 안의 법정동으로 오른 곳을 센다
     if (S.sg !== "all") {
       var DG = {}; cur.forEach(function (d) { (DG[d.dn] = DG[d.dn] || [[], []])[0].push(d); }); prev.forEach(function (d) { if (DG[d.dn]) DG[d.dn][1].push(d); });
-      cmp = Object.keys(DG).map(function (k) { var a = med(DG[k][0]), b = med(DG[k][1]); return { chg: a && b ? a - b : null }; }).filter(function (g) { return g.chg != null; });
+      cmp = Object.keys(DG).map(function (k) { return { chg: chgOf(DG[k][0], DG[k][1]) }; }).filter(function (g) { return g.chg != null; });
       up = cmp.filter(function (g) { return g.chg > 0; }).length;
     }
     var name = S.sg !== "all" && DC.sggMap[S.sg] ? DC.sggMap[S.sg].name : S.sido;
@@ -284,7 +287,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       '<div><span>거래</span><strong class="num">' + big(DC.num(cur.length) + "건") + "</strong>" + dCell(dn) + "</div>" +
       '<div><span>총 거래금액</span><strong class="num">' + big(DC.fmtEok(cs)) + "</strong>" + dCell(ds) + "</div>" +
       '<div><span>중위 평당가</span><strong class="num">' + DC.fmtPppShort(cm).replace("/평", "<small>/평</small>") + "</strong>" + dCell(dm) + "</div>" +
-      '<div><span>' + (S.sg === "all" ? "가격 상승 지역" : "가격 상승 법정동") + '</span><strong class="num">' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) : "비교자료 없음") + "</em></div>";
+      '<div><span>' + (S.sg === "all" ? "가격 상승 지역" : "가격 상승 법정동") + '</span><strong class="num">' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) + " · 10건 이상인 곳만" : "거래 10건 이상인 곳 없음") + "</em></div>";
     el("st-basis").textContent = prev.length ? "증감은 " + R.base + " 대비" : "직전 기간 비교자료 없음";
     el("st-info-t").innerHTML = "국토교통부 실거래 공개자료 중 " + S.min + "억 원 이상 매매를 계약일로 집계합니다. 자료 기준일 " + ((DC.meta && DC.meta.meta && DC.meta.meta.built) || "-") + "." + (R.a.slice(0, 4) <= "2021" || (R.pa && R.pa.slice(0, 4) <= "2021") ? " 2006~2021년은 법정동 단위 공개자료입니다." : "") + " 이번 달은 신고가 더 들어오므로 늘어날 수 있습니다.";
 
@@ -298,7 +301,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       li(dm >= 1 ? "arrU" : dm <= -1 ? "arrD" : "arr", "가격 <b>" + word(dm, "상승", "하락", "보합") + "</b>" + dHtml(dm)) +
       (S.sg === "all" ? li("map", (cmp.length ? cmp.length + unit + " 중 <b>" + up + "곳 상승</b>" : "<b>지역별 비교 불가</b>") + (lo ? "<small>최저 " + DC.esc(lo.name) + " " + man(lo.med) + " · 최고 " + DC.esc(hi.name) + " " + man(hi.med) + "</small>" : "")) : "");
     el("st-sum-t").innerHTML = "<p>선택한 기간의 거래는 " + DC.num(cur.length) + "건, 합계 " + DC.fmtEok(cs) + "입니다. " + (prev.length ? R.base + "에는 " + DC.num(prev.length) + "건이었고, 중위 평당가는 " + DC.fmtPppShort(pm) + "에서 " + DC.fmtPppShort(cm) + "로 바뀌었습니다." : "직전 기간 거래가 없어 증감은 계산하지 않았습니다.") + "</p>" +
-      (cmp.length && S.sg === "all" ? "<p>비교할 수 있는 " + cmp.length + "곳 중 " + up + "곳(" + DC.fmtPct(up / cmp.length * 100) + ")에서 중위 평당가가 올랐습니다. 거래된 물건의 구성이 달라져도 중위값은 움직이므로 같은 물건의 시세 변동과는 다를 수 있습니다.</p>" : "");
+      (cmp.length && S.sg === "all" ? "<p>두 기간 모두 거래가 " + MIN_CHG + "건 이상인 " + cmp.length + "곳 중 " + up + "곳(" + DC.fmtPct(up / cmp.length * 100) + ")에서 중위 평당가가 올랐습니다. 거래된 물건의 구성이 달라져도 중위값은 움직이므로 같은 물건의 시세 변동과는 다를 수 있습니다.</p>" : "");
 
     chart(); mix(cur); sggTable(); dongTable(); deep(prev);
   }

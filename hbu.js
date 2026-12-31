@@ -95,7 +95,7 @@
   }
   function limitNote() {
     var L = state.site.zone ? G.limits(code, reg, state.site.zone) : null;
-    el("hb-limit-src").textContent = home() ? "지구단위계획 결정도서 기준: " + S0.zoneNote : L ? "건폐율·용적률: " + L.src + ". 지구단위계획이 있으면 그 값을 넣어 주세요." : "용도지역을 고르면 건폐율과 용적률이 채워집니다.";
+    el("hb-limit-src").textContent = home() ? "지구단위계획 결정도서 기준: " + S0.zoneNote : L ? "건폐율·용적률: " + L.src + ". 지구단위계획이 있으면 그 값을 넣어 주세요." + (L.note ? " 예외: " + L.note : "") : "용도지역을 고르면 건폐율과 용적률이 채워집니다.";
   }
   function isChanged() { return JSON.stringify(state.site) !== JSON.stringify(siteFrom(base)) || state.cars != null || state.eq !== 0 || state.far !== "base"; }
 

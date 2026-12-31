@@ -101,7 +101,7 @@
   }
   function limits(code, R, zone) {
     var z = zoneName(zone), own = R && R.zones && R.zones[z], v = own ? [own.bcr, own.far] : String(code).slice(0, 2) === "11" ? SEOUL[z] || LAW[z] : LAW[z];
-    return v ? { bcr: v[0], far: v[1], src: own ? own.src || "지자체 조례" : String(code).slice(0, 2) === "11" ? "서울시 도시계획 조례" : "국토계획법 시행령 상한. 이 지역 조례는 더 낮을 수 있음", sure: !!own || String(code).slice(0, 2) === "11" } : null;
+    return v ? { bcr: v[0], far: v[1], src: own ? own.src || "지자체 조례" : String(code).slice(0, 2) === "11" ? "서울시 도시계획 조례" : "국토계획법 시행령 상한. 이 지역 조례는 더 낮을 수 있음", note: own && own.note || "", sure: !!own || String(code).slice(0, 2) === "11" } : null;
   }
 
   /* 용도지역에서 바로 막히는 용도(서울 조례 기준). 나머지는 화면에서 '확인 필요'로 둔다 */

@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701010200" />
+<link rel="stylesheet" href="styles.css?v=202701010230" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -572,14 +572,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701010200"></script>
+<script src="common.js?v=202701010230"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010200"></script>
-<script src="adjust.js?v=202701010200"></script>
+<script src="udp.js?v=202701010230"></script>
+<script src="adjust.js?v=202701010230"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -3441,7 +3441,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
 
           '<div style="margin-top:16px; padding:10px 12px; background:var(--bg); border-radius:8px; color:var(--muted); line-height:1.5" class="rep-avoid-break fs-label">' +
             '※ 본 검토서는 국토교통부 실거래가 공개자료에 기초한 참고자료이며, 법적 감정평가서가 아닙니다. 임대차 관계·권리관계·내부 상태 등에 따라 실제 거래가격과 차이가 발생할 수 있습니다.<br/>' +
-            '작성일: ' + new Date().toISOString().slice(0, 10) +
+            '작성일: ' + new Date().toLocaleDateString('sv-SE') + ' · 최근 거래 계약일 ' + DC.esc(DC.latestDeal()) + ' · 자료 번호 ' + DC.esc((DC.version && DC.version.v) || '-') + '. 선택한 사례와 입력값, 자료가 바뀌면 결과도 달라집니다.' +
           '</div>' +
         '</div>';
 
