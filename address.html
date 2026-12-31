@@ -572,7 +572,7 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701010230"></script>
+<script src="common.js?v=202701010235"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);

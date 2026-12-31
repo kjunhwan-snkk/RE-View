@@ -1135,6 +1135,7 @@
       return set;
     }
     var n = parseInt(mode, 10) || 1;
+    if (n === 1 && new Date().getMonth() < 3) n = 2;   // 1~3월은 새해 신고분이 거의 없어 지난해까지 함께 보여준다
     for (var i = 0; i < n && i < DC.ALL_YEARS.length; i++) set[DC.ALL_YEARS[i]] = true;
     return set;
   };
