@@ -6037,7 +6037,7 @@
     // 지도(미리보기) 아래 ㅡ 높이 조절 손잡이: 무대 높이만 바꾸고 지도 중심·줌은 그대로 둔다
     if (DC.initMapResize) {
       DC.initMapResize($("#vs-stage"), {
-        key: "volume", mq: "(max-width: 820px)",
+        key: "volume", mq: "(max-width: 820px)", grip: $("#vs-grip"),
         onChange: function () {
           if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
           if (S.view === "3d" && R3.renderer) {

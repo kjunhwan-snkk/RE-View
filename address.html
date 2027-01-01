@@ -13,11 +13,13 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701012400" />
+<link rel="stylesheet" href="styles.css?v=202701020100" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
-  .ad-map-wrap { flex: 1; position: relative; height: 100%; background: #dde8e1; }
+  /* 지도 컨테이너를 자체 쌓임 맥락(isolation + z 1)으로 봉인 — 네이버 지도 내부 로고·축척·마커(z 수백~10000)가
+     상단 메뉴(z 1000)나 다른 화면 위로 새어 나오지 않는다. overflow hidden은 지도 밖으로 넘침을 자른다. */
+  .ad-map-wrap { flex: 1; position: relative; z-index: 1; isolation: isolate; overflow: hidden; height: 100%; background: #dde8e1; }
   #nmap { width: 100%; height: 100%; }
 
   .ad-search-box {
@@ -225,6 +227,8 @@
     html, body { height: auto; overflow: visible; overflow-x: clip; }
     .ad-shell { flex-direction: column; height: auto; }
     .ad-map-wrap { height: var(--dc-map-h, max(38.4vh, 288px)); min-height: 160px; flex: none; }
+    /* 접힌 상태에서는 주소 입력 추천 목록이 지도 밖으로 펼쳐져야 해서 넘침을 자르지 않는다(쌓임 맥락은 그대로) */
+    .ad-map-wrap.map-collapsed { overflow: visible; }
     .ad-panel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--line); }
     .ad-body { overflow: visible; }
     .ad-search-box { width: calc(100% - 28px); }
@@ -315,8 +319,8 @@
     box-shadow: var(--shadow-sm); cursor: pointer; white-space: nowrap;
   }
   @media (max-width: 900px) {
+    .ad-map-wrap.map-collapsed + .dc-map-grip { display: none; }   /* 지도 접힘: 지도 밖으로 나온 손잡이 바도 숨김 */
     .ad-map-wrap.map-collapsed .dc-edge-dock { display: none; }
-    .ad-map-wrap.map-collapsed .dc-map-grip { display: none; }
     .ad-map-wrap.map-collapsed .ad-search-box { width: calc(100% - 114px); }
     .ad-map-wrap.map-collapsed .ad-map-expand { display: inline-flex; align-items: center; }
   }
@@ -324,11 +328,15 @@
     #btn-map-collapse { display: none !important; }
     .ad-map-expand { display: none !important; }
   }
+  /* 모바일: 주소 추천 목록은 지도(overflow hidden) 안에서 잘리지 않게 높이를 줄인다 */
+  @media (max-width: 900px) {
+    .ad-map-wrap:not(.map-collapsed) .dc-suggest { max-height: 236px; }
+  }
   @media print { .dc-edge-dock, .dc-map-grip, .ad-map-expand { display: none !important; } }
 
   /* 모바일 하단 시트 (지도 정보창 대체) */
   .ad-sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 320;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
     background: var(--paper); border-radius: var(--radius-card) var(--radius-card) 0 0;
     box-shadow: 0 -8px 28px rgba(17,43,35,.22); padding: 8px 14px 16px;
     transform: translateY(110%); display: block; visibility: hidden; pointer-events: none;
@@ -497,16 +505,16 @@
     .ad-tbl td, .ad-tbl th { padding: 4px 6px; }
     .ad-newd > div { padding: 5px 0; }
   }
-  /* ===== 모바일 폰트 통일: 숫자·제목 크기를 가지런히, 강조는 크기 대신 3색(진한 초록·빨강/주황·연한 회색)으로. PC 화면은 그대로 ===== */
+  /* ===== 모바일 폰트 통일: 숫자·제목 크기를 작은 쪽(12~14px, 카드 제목 14px 이내)으로 가지런히, 강조는 크기 대신 3색(진한 초록·빨강/주황·연한 회색)으로. PC 화면은 그대로 ===== */
   @media (max-width: 900px) {
-    .ad-title { font-size: 15px; }                 /* 페이지 제목 */
-    .ov-hero-v { font-size: 18px; }                /* 최상단 대표 값 1개만 18px */
+    .ad-title { font-size: 14px; }                /* 페이지 제목 */
+    .ov-hero-v { font-size: 14px; }               /* 최상단 대표 값도 다른 KPI와 같은 14px */
     .ov-hero-v small { font-size: 12px; }
-    .dc-hero-val { font-size: 17px; }
+    .dc-hero-val { font-size: 14px; }
     .k3 b, .ad-kpi strong, .kpi-val { font-size: 14px; }   /* KPI·요약 숫자 */
-    .sth h2, .sth h3 { font-size: 15px; }
+    .sth h2, .sth h3 { font-size: 14px; }
     .ad-fold > summary, a.ad-fold { font-size: 14px; }
-    .rep-sheet h2.rep-addr { font-size: 15px; }
+    .rep-sheet h2.rep-addr { font-size: 14px; }
   }
 </style>
 </head>
@@ -577,9 +585,9 @@
       <span class="ad-pick-txt" id="ad-pick-banner-txt">지도를 클릭해 추가할 필지를 선택하세요</span>
       <button type="button" id="ad-pick-banner-cancel">취소</button>
     </div>
-    <!-- 지도 아래 ㅡ 높이 조절 손잡이: 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
-    <div class="dc-map-grip" id="ad-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="324"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
   </section>
+  <!-- 지도 바로 아래 ㅡ 높이 조절 바(지도·로고·축척과 겹치지 않는 독립된 얇은 바): 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
+  <div class="dc-map-grip" id="ad-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="324"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
 
   <aside class="ad-panel">
     <div class="ad-panel-head">
@@ -601,14 +609,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701012400"></script>
+<script src="common.js?v=202701020100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701012400"></script>
-<script src="adjust.js?v=202701012400"></script>
+<script src="udp.js?v=202701020100"></script>
+<script src="adjust.js?v=202701020100"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -638,6 +646,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     selectedPicks: {},
     picksTouched: false,   // 사용자가 비교사례를 직접 고르거나 전체 취소함 → 자동 추천으로 덮어쓰지 않음
     dcCalculated: false,
+    dcShownList: null,     // 지도 핀·목록에 보여 주는 사례 목록(번호 순서 그대로)
+    dcListCond: null,      // dcShownList를 만든 조건(반경|기간) — 조건이 바뀌면 보던 핀을 유지한 채 새 후보를 잇는다
     unit: "total",
     radiusOn: true,
     cadastral: false,
@@ -1196,6 +1206,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     S.parcelMsg = "";
     S.maskedDeal = null;
     S.dcShownList = null;
+    S.dcListCond = null;
     S.picksTouched = false;
     S.lookupState = "idle";
     S.lookupMsg = "";
@@ -2289,10 +2300,40 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   }
 
   /* ===== 사례비교 지도 핀 ===== */
+  // 목록·핀에 한 번에 올리는 후보 수: 처음 30건. 반경·기간을 바꿔도 보던 핀은 같은 번호로 유지하고,
+  // 조건을 바꿀 때마다 새 후보를 최대 20건씩 덧붙인다(최대 70건 — 성능·가독성 상한).
+  var DC_PIN_BASE = 30, DC_PIN_GROW = 20, DC_PIN_MAX = 70;
+  // 반경·기간이 바뀌어 후보 풀(poolDc, 비슷한 순)이 달라져도, 이미 보고 있던 후보(지난 목록)는
+  // 같은 번호 그대로 남기고 새 후보를 뒤에 이어 붙인다 — 반경을 넓혔다고 보던 핀이 사라지지 않게.
+  function dcShownListFor(poolDc) {
+    var cond = S.dcRadiusM + "|" + S.dcYears, prev = S.dcShownList || null;
+    var byKey = {}, seen = {}, out = [];
+    poolDc.forEach(function (x) { byKey[dealKey(x.deal)] = x; });
+    if (prev && prev.length && S.dcListCond === cond) {
+      // 같은 조건: 목록 그대로(후보 풀에 없는 항목만 정리)
+      prev.forEach(function (x) { var k = dealKey(x.deal); if (byKey[k] && !seen[k]) { seen[k] = true; out.push(byKey[k]); } });
+      return out;
+    }
+    var cap = DC_PIN_BASE;
+    if (prev && prev.length) {
+      // 조건이 바뀜: 보던 목록 중 새 후보 안에 남는 것은 같은 순서·번호로 유지
+      prev.forEach(function (x) { var k = dealKey(x.deal); if (byKey[k] && !seen[k]) { seen[k] = true; out.push(byKey[k]); } });
+      cap = Math.min(DC_PIN_MAX, Math.max(DC_PIN_BASE, out.length + DC_PIN_GROW));
+      if (out.length > cap) out = out.slice(0, cap);
+    }
+    // 남은 자리는 새 후보를 비슷한 순(점수 높은 순)으로 채운다
+    for (var i = 0; i < poolDc.length && out.length < cap; i++) {
+      var x = poolDc[i], k = dealKey(x.deal);
+      if (seen[k]) continue;
+      seen[k] = true; out.push(x);
+    }
+    S.dcListCond = cond;
+    return out;
+  }
   // 지도에 표시할 사례 핀 목록: 목록(dcShownList) 순서 그대로의 번호 + 목록 밖에서 선택된 사례
   function dcPinList() {
     var pool = nearbyForDc(S.dcRadiusM, S.dcYears);
-    var shown = (S.dcShownList && S.dcShownList.length) ? S.dcShownList : pool.slice(0, 30);
+    var shown = (S.dcShownList && S.dcShownList.length) ? S.dcShownList : pool.slice(0, DC_PIN_BASE);
     var inList = {};
     var out = shown.map(function (x, i) { inList[dealKey(x.deal)] = true; return { x: x, num: i + 1 }; });
     pool.forEach(function (x) {
@@ -3153,7 +3194,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     } else if (S.tab === "dealcheck") {
       if (!S.dcCalculated) {
         var poolDc = nearbyForDc(S.dcRadiusM, S.dcYears).slice().sort(function (a, b) { return b.score - a.score; });
-        var listDc = poolDc.slice(0, 30);
+        var listDc = dcShownListFor(poolDc);
         S.dcShownList = listDc;
         var stDc = pickOutlierStat(poolDc);
         var pkgDc = packageFlags(poolDc);
@@ -3620,6 +3661,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     S.selectedPicks = {};
     S.dcCalculated = false;
     S.dcShownList = null;
+    S.dcListCond = null;
     var qs = "address=" + encodeURIComponent(addr) + (S.explicitLat ? "&lat=" + S.explicitLat.toFixed(6) + "&lng=" + S.explicitLng.toFixed(6) : "") + "&tab=" + S.tab;
     window.history.replaceState(null, "", "address.html?" + qs);
     resolveTarget().then(function () {
@@ -3718,7 +3760,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   // 지도 아래 ㅡ 손잡이: 컨테이너 높이만 바꾸고 지도 중심·줌은 유지한다(리사이즈만 알림)
   if (DC.initMapResize) {
     DC.initMapResize(document.querySelector(".ad-map-wrap"), {
-      key: "address", mq: "(max-width: 900px)",
+      key: "address", mq: "(max-width: 900px)", grip: document.getElementById("ad-grip"),
       onChange: function () {
         if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
       }

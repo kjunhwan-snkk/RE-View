@@ -292,17 +292,19 @@
 .hb-verdict .dc-info-toggle { width: 20px; height: 20px; font-size: 13px; }
 .hb-verdict .dc-info-body { flex: 1 1 100%; margin-top: 2px; font-weight: 500; color: var(--fc-label); }
 
-/* ===== 모바일 폰트 통일: 숫자·제목 크기를 가지런히, 강조는 색으로 (PC는 그대로) ===== */
+/* ===== 모바일 폰트 통일: 숫자·제목 크기를 작은 쪽(12~14px, 카드 제목 14px 이내)으로 가지런히, 강조는 색으로 (PC는 그대로) ===== */
 @media (max-width: 767px) {
-  .hb-h1 { font-size: 16px; }
-  .hb-h2 { font-size: 15px; }
-  .hb-land b { font-size: 18px; }                  /* 최상단 대표 값 1개만 */
+  .hb-h1 { font-size: 14px; }
+  .hb-h2 { font-size: 14px; }
+  .hb-land b { font-size: 14px; }                  /* 최상단 대표 값도 14px */
   .hb-land b.na { font-size: 14px; }
   .hb-kpi-v { font-size: 14px; }
   .hb-kpi-v.neg { font-size: 14px; }
   .hb-bar-box .bv { font-size: 14px; }
   .hb-item-main, .hb-item-main.neg, .hb-item-main.note { font-size: 14px; }
-  .hb-gmark { font-size: 15px; }
-  .hb-m-main .v { font-size: 18px; }
+  .hb-gmark { font-size: 14px; }
+  .hb-m-main .v { font-size: 14px; }
   .hb-m-main .v.neg { font-size: 14px; }
+  .hb-rent h3, .hb-item-name b { font-size: 14px; }
+  .hb-grade b, .hb-h3 { font-size: 14px; }
 }

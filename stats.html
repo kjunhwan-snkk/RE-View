@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701012400" />
+<link rel="stylesheet" href="styles.css?v=202701020100" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -114,7 +114,7 @@
   .st-dist i { display: block; height: 12px; border-radius: 3px; background: #a9cbb8; min-width: 2px; } .st-dist i.p { background: var(--brand-blue); } .st-dist span:nth-child(3n) { text-align: right; color: var(--muted); }
 
   /* 조건 창 */
-  .sh-bg { position: fixed; inset: 0; z-index: 210; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; justify-content: center; }
+  .sh-bg { position: fixed; inset: 0; z-index: 1100; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; justify-content: center; }
   .sh { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: var(--paper); border-radius: 18px 18px 0 0; padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); }
   .sh-grab { width: 36px; height: 4px; border-radius: 2px; background: #d3e0d8; margin: 2px auto 12px; }
   .sh h2 { font-size: 17px; font-weight: 700; color: var(--brand-navy); }
@@ -140,18 +140,40 @@
     .sh-bg { align-items: center; } .sh { border-radius: var(--radius-card); padding: 20px 24px 24px; } .sh-grab { display: none; }
   }
   @media (max-width: 820px) { .st-col { display: contents; } #st-dong { order: 3; } }
-  @media (max-width: 370px) { .st-r.sg { grid-template-columns: 16px minmax(50px, 1fr) 48px 32px 58px 56px; } .st-sp { width: 46px; } .st .sg-seg button { padding: 0 7px; } }
+  /* ===== 모바일: 순위 줄 왼쪽 잘림 해소 — 순위 칸을 두 자리 숫자(10, 11…)가 여유 있게 들어가는 너비로 넓히고 줄 왼쪽에 여백을 둔다 ===== */
+  @media (max-width: 820px) {
+    .st-r.sg { grid-template-columns: 24px minmax(56px, 1fr) 46px 32px 60px 56px; column-gap: 2px; padding-left: 2px; padding-right: 2px; }
+    .st-r.sg .st-sp { width: 46px; }
+    /* 머리글은 11px로 줄이고, 칸이 좁은 추이·평당가 머리말은 짧게 */
+    .st-r.sg.hd { font-size: var(--fs-caption); }
+    .st-r.sg.hd > :nth-child(3) { font-size: 0; }
+    .st-r.sg.hd > :nth-child(3)::after { content: "추이"; font-size: var(--fs-caption); }
+    .st-r.dn { grid-template-columns: 24px minmax(76px, 1fr) 40px 68px 44px; column-gap: 3px; padding-left: 2px; padding-right: 2px; }
+    /* 구×연도 히트맵: 카드 안 너비에 딱 맞춰(가로 넘침 없이) 좌우 여백을 가지런히 */
+    .st-heat { overflow-x: visible; }
+    .st-heat table { table-layout: fixed; }
+    .st-heat thead th:first-child, .st-heat tbody th { width: 52px; min-width: 52px; max-width: 52px; }
+    .st-heat tbody th { padding-left: 0; padding-right: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st-heat td { min-width: 0; height: 26px; padding: 0; }
+  }
+  @media (max-width: 350px) {
+    .st-r.sg { grid-template-columns: 22px minmax(44px, 1fr) 42px 28px 54px 52px; }
+    .st-r.sg .st-sp { width: 42px; }
+    .st-heat thead th:first-child, .st-heat tbody th { width: 46px; min-width: 46px; max-width: 46px; }
+  }
   /* ===== 모바일: 표 행의 세로 간격을 층별 면적표(약 26px) 수준으로 촘촘하게. 누를 수 있는 순위 행(.st-r, 40px)은 터치 영역 유지 ===== */
   @media (max-width: 820px) {
     .st-tbl th, .st-tbl td { padding: 4px 8px; }
     .st-tbl th { padding-top: 5px; padding-bottom: 5px; }
   }
-  /* ===== 모바일 폰트 통일: KPI·제목 숫자를 가지런히, 강조는 색으로. PC 화면은 그대로 ===== */
+  /* ===== 모바일 폰트 통일: KPI·제목 숫자를 작은 쪽(12~14px, 카드 제목 14px 이내)으로 가지런히, 강조는 색으로. PC 화면은 그대로 ===== */
   @media (max-width: 820px) {
-    .st-hero h1 { font-size: 15px; }
+    .st-hero h1 { font-size: 14px; }
     .st-k strong { font-size: 14px; }            /* KPI 숫자 */
+    .st-k strong small { font-size: 14px; }
     .st-hero-p { font-size: 14px; }
-    .st-h h2, .st-fold > summary { font-size: 15px; }
+    .st-h h2, .st-fold > summary { font-size: 14px; }
+    .st-off b { font-size: 14px; }
   }
 </style>
 </head>
@@ -205,8 +227,8 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701012400"></script>
-<script src="cond.js?v=202701012400"></script>
+<script src="common.js?v=202701020100"></script>
+<script src="cond.js?v=202701020100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);

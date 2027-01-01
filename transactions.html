@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202701012400" />
+<link rel="stylesheet" href="styles.css?v=202701020100" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -85,7 +85,9 @@
   .tx-sgg-name { font-size: var(--fs-h3); font-weight: 700; min-width: 0; } .tx-sgg-name small { font-size: var(--fs-body); font-weight: 300; color: var(--muted); margin-left: 7px; white-space: nowrap; }
   .tx-sgg-cnt { font-size: var(--fs-h3); font-weight: 700; flex-shrink: 0; }
 
-  .tx-map-wrap { flex: 1; position: relative; height: 100%; background: #dde8e1; }
+  /* 지도 컨테이너를 자체 쌓임 맥락(isolation + z 1)으로 봉인 — 네이버 지도 내부 로고·축척·마커(z 수백~10000)가
+     상단 메뉴(z 1000)나 다른 화면 위로 새어 나오지 않는다. overflow hidden은 지도 밖으로 넘침을 자른다. */
+  .tx-map-wrap { flex: 1; position: relative; z-index: 1; isolation: isolate; overflow: hidden; height: 100%; background: #dde8e1; }
   #nmap { width: 100%; height: 100%; }
 
   .tx-geo-pill {
@@ -144,14 +146,14 @@
     .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
     .tx-side { padding-top: 0; overflow: visible; }
     .tx-list { overflow: visible; }
-    .tx-summary-bar { border-radius: 14px 14px 0 0; margin-top: -14px; position: relative; z-index: 40; padding-top: 8px; }
-    /* 지도 아래 ㅡ 모양은 공통 높이 조절 손잡이(.dc-map-grip)가 대신한다 */
+    /* 지도 아래 ㅡ 모양은 공통 높이 조절 바(.dc-map-grip)가 대신한다. 바가 지도 밖에 붙어 있으므로 요약 카드의 위쪽 겹침·둥근 모서리는 두지 않는다 */
+    .tx-summary-bar { margin-top: 0; border-radius: 0; position: relative; z-index: 40; padding-top: 10px; }
     .tx-sheet-grab { display: none; }
     /* 모바일: 상단 고정 메뉴(50px) 밑으로 표 머리글도 붙어 내려오게 */
     .tx-table th { top: var(--nav-h); }
     .tx-side { border-top: 0; }
     .tx-cond { left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 104px); top: 14px; border-color: transparent; box-shadow: var(--shadow); }
-    .tx-fbg:not([hidden]) { position: fixed; inset: 0; z-index: 105; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; }
+    .tx-fbg:not([hidden]) { position: fixed; inset: 0; z-index: 1100; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; }
     .tx-fbg { opacity: 0; transition: opacity .18s var(--mo-ease); }
     .tx-fbg:not([hidden]) .tx-filters { transform: translateY(18px); transition: transform .2s var(--mo-ease); }
     .tx-fbg.mo-open { opacity: 1; }
@@ -175,8 +177,8 @@
   }
   /* ===== 모바일 폰트 통일: 숫자·제목 크기를 가지런히, 강조는 색으로. PC 화면은 그대로 ===== */
   @media (max-width: 860px) {
-    .tx-summary-title { font-size: 15px; }        /* 카드 제목 */
-    .tx-ftitle { font-size: 15px; }
+    .tx-summary-title { font-size: 14px; }        /* 카드 제목 */
+    .tx-ftitle { font-size: 14px; }
     .deal-price { font-size: 14px; }               /* 거래 금액 숫자 */
     .tx-sgg-name, .tx-sgg-cnt { font-size: 14px; }
   }
@@ -246,6 +248,10 @@
     </footer>
   </aside>
 
+  <!-- 지도 바로 아래 ㅡ 높이 조절 바(지도·로고·축척과 겹치지 않는 독립된 얇은 바): 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대)
+       모바일 .tx-shell은 column-reverse(지도가 위)라 마크업에서는 지도 섹션 바로 앞에 둔다 -->
+  <div class="dc-map-grip" id="tx-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="446"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
+
   <section class="tx-map-wrap">
     <div id="nmap"></div>
     <!-- 지도 위 · 좌측 끝 표시 설정(접이식) -->
@@ -293,19 +299,18 @@
     <div id="map-auth-err" hidden style="position:absolute;inset:0;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;text-align:center">
       <div><h3 style="color:var(--brand-navy)">네이버 지도 인증 확인 필요</h3><p class="fs-body" style="color:var(--muted); margin-top:6px">Client ID 및 Web 서비스 URL 등록을 확인해 주세요.</p></div>
     </div>
-    <!-- 지도 아래 ㅡ 높이 조절 손잡이: 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
-    <div class="dc-map-grip" id="tx-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="446"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
+    <!-- 지도 아래 ㅡ 높이 조절 바는 지도 밖(#tx-grip)으로 옮겼다 -->
   </section>
 </main>
 
-<script src="common.js?v=202701012400"></script>
-<script src="cond.js?v=202701012400"></script>
+<script src="common.js?v=202701020100"></script>
+<script src="cond.js?v=202701020100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701012400"></script>
+<script src="udp.js?v=202701020100"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -845,7 +850,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   // 지도 아래 ㅡ 손잡이: 컨테이너 높이만 바꾸고 지도 중심·줌은 유지한다(리사이즈만 알림)
   if (DC.initMapResize) {
     DC.initMapResize(document.querySelector(".tx-map-wrap"), {
-      key: "transactions", mq: "(max-width: 860px)",
+      key: "transactions", mq: "(max-width: 860px)", grip: document.getElementById("tx-grip"),
       onChange: function () {
         if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
       }

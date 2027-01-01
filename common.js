@@ -1021,7 +1021,9 @@
     if (typeof wrap === "string") wrap = document.getElementById(wrap);
     if (!wrap) return null;
     opts = opts || {};
-    var grip = wrap.querySelector(".dc-map-grip");
+    // 손잡이는 지도 컨테이너 바로 아래의 얇은 바(지도 밖)로 옮겼다 — opts.grip으로 그 요소를 받는다(없으면 예전처럼 안에서 찾음)
+    var grip = opts.grip || wrap.querySelector(".dc-map-grip");
+    if (typeof grip === "string") grip = document.getElementById(grip);
     if (!grip) return null;
     var KEY = "review.mapH." + (opts.key || "map");
     var mq = window.matchMedia ? window.matchMedia(opts.mq || "(max-width: 900px)") : null;
@@ -1086,6 +1088,7 @@
       var on = isActive();
       state.active = on;
       wrap.classList.toggle("dc-map-resizable", on);
+      grip.classList.toggle("dc-map-resizable", on);   // 바가 지도 밖에 있으므로 바 자신에도 표시
       var s = on ? load() : 0;
       if (s) apply(s, false); else reset();
     }
