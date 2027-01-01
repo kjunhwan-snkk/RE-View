@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701010715" />
+<link rel="stylesheet" href="styles.css?v=202701012100" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -328,10 +328,11 @@
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 320;
     background: var(--paper); border-radius: var(--radius-card) var(--radius-card) 0 0;
     box-shadow: 0 -8px 28px rgba(17,43,35,.22); padding: 8px 14px 16px;
-    transform: translateY(110%); transition: transform .22s ease; display: none;
+    transform: translateY(110%); display: block; visibility: hidden; pointer-events: none;
+    transition: transform .22s var(--mo-ease), visibility 0s linear .22s;
     max-height: 62vh; overflow-y: auto;
   }
-  .ad-sheet.on { transform: translateY(0); display: block; }
+  .ad-sheet.on { transform: translateY(0); visibility: visible; pointer-events: auto; transition: transform .22s var(--mo-ease), visibility 0s; }
   .ad-sheet-grip { width: 38px; height: 4px; border-radius: var(--radius-chip); background: var(--line); margin: 2px auto 8px; }
   .ad-sheet-close {
     position: absolute; top: 8px; right: 10px; width: 28px; height: 28px; border-radius: var(--radius-btn);
@@ -576,14 +577,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701010715"></script>
+<script src="common.js?v=202701012100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701010715"></script>
-<script src="adjust.js?v=202701010715"></script>
+<script src="udp.js?v=202701012100"></script>
+<script src="adjust.js?v=202701012100"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -2695,6 +2696,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     }
     sh.innerHTML = '<div class="ad-sheet-grip"></div><div class="ad-sheet-body">' + html + "</div>" +
       '<button type="button" class="ad-sheet-close" aria-label="닫기">×</button>';
+    void sh.offsetWidth;   // 접힌 자리에서 transition 시작
     sh.classList.add("on");
     sh.querySelector(".ad-sheet-close").onclick = function () { sh.classList.remove("on"); };
     if (after) setTimeout(after, 20);
@@ -2764,9 +2766,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     closeInfoPanel();
     S.parcelPickMode = false;
     updatePickBanner();
+    var prevTab = S.tab;
     S.tab = tab;
     DC.$$(".ad-tab").forEach(function (el) { el.classList.toggle("on", el.getAttribute("data-tab") === tab); });
+    if (DC.slideSync) { var tabsEl = DC.$(".ad-tabs"); if (tabsEl) DC.slideSync(tabsEl); }
     renderPanel();
+    // 앞 탭으로 가면 오른쪽에서, 뒤 탭으로 돌아가면 왼쪽에서 내용이 가볍게 들어온다
+    var order = ["overview", "dealcheck", "deals", "stats", "report"];
+    var oi = order.indexOf(prevTab), ni = order.indexOf(tab);
+    if (oi >= 0 && ni >= 0 && oi !== ni && DC.slideIn) DC.slideIn(DC.$("#ad-body"), ni - oi, { dist: 14 });
     renderMap();
     updateDocTitle();
   }
@@ -2910,7 +2918,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       var flowBasis = "반경 " + ovR + "m · 최근 3년";
       var heroHtml =
         '<section class="ov-hero"><div class="ov-hero-k">주변 토지 시세 · ' + flowBasis + '</div>' +
-          (flow.med ? '<div class="ov-hero-v num">' + DC.fmtPppShort(flow.med).replace("/평", "") + '<small>/평 (중위)</small></div>' : '<div class="ov-hero-v">거래 없음</div>') +
+          (flow.med ? '<div class="ov-hero-v num" id="ov-hero-v">' + DC.fmtPppShort(flow.med).replace("/평", "") + '<small>/평 (중위)</small></div>' : '<div class="ov-hero-v">거래 없음</div>') +
           '<div class="ov-hero-s num">' + (flow.n ? '주요 거래 범위 ' + DC.fmtPppShort(flow.q25).replace("/평", "") + ' ~ ' + DC.fmtPppShort(flow.q75) : '반경을 넓혀 확인해 주세요') + '</div>' +
           '<div class="ov-hero-f"><span>표본 <b class="num">' + DC.num(flow.n) + '건</b></span><span>3년 흐름 <b class="' + (flow.trend > 0 ? 'up' : flow.trend < 0 ? 'dn' : '') + '">' + trendLbl + '</b></span>' +
             (aggObj.gongsi.ppp ? '<span>공시지가 <b class="num">' + DC.fmtPpp(aggObj.gongsi.ppp) + '</b></span>' : '') + '</div>' +
@@ -3002,6 +3010,8 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       };
       DC.$("#ov-go-deals").onclick = function () { switchTab("deals"); };
       DC.$("#ov-go-dc").onclick = function () { switchTab("dealcheck"); };
+      var ovHeroEl = flow.med ? DC.$("#ov-hero-v") : null;
+      if (ovHeroEl && DC.countChange) DC.countChange(ovHeroEl, flow.med, function (v) { return DC.fmtPppShort(v).replace("/평", "") + "<small>/평 (중위)</small>"; }, { key: "addr.ov.med" });
     } else if (S.tab === "deals") {
       var list = nearbyWithin(S.dcRadiusM, 3).slice(0, 60);
       var ppps = list.map(function (x) { return x.deal.lppp; }).filter(Boolean);
@@ -3031,8 +3041,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
           return nView === "list" ? DC.renderDealRow(x.deal, { num: x.no, dist: x.dist, approx: !x.exact })
             : DC.renderDealCard(x.deal, { num: x.no, dist: x.dist, approx: !x.exact, hideSummaryLink: true });
         }).join("") + (nView === "list" ? '</div>' : '');
-      DC.$$("#n-sort button").forEach(function (b) { b.onclick = function () { S.nearSort = b.getAttribute("data-k"); renderPanel(); }; });
-      DC.$$("#n-view button").forEach(function (b) { b.onclick = function () { S.nearView = b.getAttribute("data-v"); renderPanel(); }; });
+      DC.$$("#n-sort button").forEach(function (b) { b.onclick = function () {
+        var bodyEl = DC.$("#ad-body");
+        var prevRects = DC.flipCapture(bodyEl, ".deal-card", DC.cardKey);
+        S.nearSort = b.getAttribute("data-k"); renderPanel();
+        DC.flipPlay(prevRects, bodyEl, ".deal-card", DC.cardKey, { limit: 28, max: 80 });
+        if (DC.slideSync) DC.slideSync(DC.$("#n-sort"));
+      }; });
+      DC.$$("#n-view button").forEach(function (b) { b.onclick = function () { S.nearView = b.getAttribute("data-v"); renderPanel(); if (DC.slideSync) DC.slideSync(DC.$("#n-sort")); }; });
+      if (DC.slideSync) DC.slideSync(DC.$("#n-sort"));
 
       var refBtn = DC.$("#ref-detail-btn");
       if (refBtn) refBtn.onclick = function () { DC.openDetailModal(d); };
@@ -3250,7 +3267,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
               '<span class="fs-label" style="color:#cce3d6; font-weight:600">' + DC.esc(d.shortAddr) + ' · 사례로 보정한 적정가(비준가격)</span>' +
               '<button type="button" id="dc-res-detail" class="dc-btn fs-label" style="white-space:nowrap; flex-shrink:0; padding:4px 9px; background:rgba(255,255,255,.15); color:#fff; border-color:rgba(255,255,255,.25)">상세</button>' +
             '</div>' +
-            '<div class="dc-hero-val num">' + (val.hasArea ? DC.fmtEokFull(val.totalEst) : DC.fmtPpp(val.estLandPpp)) + '</div>' +
+            '<div class="dc-hero-val num" id="dc-hero-val">' + (val.hasArea ? DC.fmtEokFull(val.totalEst) : DC.fmtPpp(val.estLandPpp)) + '</div>' +
             '<div class="dc-hero-sub num">' + (val.hasArea
               ? '(추정 건물 ' + DC.fmtEokFull(val.estBldgTotal) + ' · 토지 ' + DC.fmtEokFull(val.estLandTotal) + ' · [' + DC.fmtPpp(val.estLandPpp) + '])'
               : '(대상지 실거래 이력 없음 · 대지면적 미확인으로 평당가 기준 산출)') + '</div>' +
@@ -3327,6 +3344,11 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
         DC.$$("#dc-thin [data-rad]").forEach(function (b) { b.onclick = function () { S.radTouched = true; S.widened = 0; S.picksTouched = false; S.dcRadiusM = Number(b.getAttribute("data-rad")); S.selectedPicks = {}; autoPick(); renderPanel(); renderMap(); }; });
         DC.$("#dc-res-detail").onclick = function () { DC.openDetailModal(d); };
         DC.$("#dc-go-rep").onclick = function () { switchTab("report"); };
+        var heroValEl = DC.$("#dc-hero-val");
+        if (heroValEl && DC.countChange) {
+          if (val.hasArea && val.totalEst > 0) DC.countChange(heroValEl, val.totalEst, function (v) { return DC.fmtEokFull(v); }, { key: "addr.hero.total" });
+          else if (!val.hasArea && val.estLandPpp > 0) DC.countChange(heroValEl, val.estLandPpp, function (v) { return DC.fmtPpp(v); }, { key: "addr.hero.ppp" });
+        }
       }
     } else if (S.tab === "report") {
       var valR = computeValuation();

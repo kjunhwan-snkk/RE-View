@@ -275,3 +275,6 @@
 }
 
 .hb-reg-how { margin: 4px 0 0; font-size: var(--fs-label); color: var(--muted); }
+
+/* 03 · 임대 수익률 막대는 너비가 바뀔 때 부드럽게 */
+.hb-bar-fill { transition: width .22s var(--mo-ease); }

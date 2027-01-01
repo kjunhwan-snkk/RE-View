@@ -959,19 +959,53 @@
     if (typeof dock === "string") dock = document.getElementById(dock);
     if (!dock) return;
     var tg = dock.querySelector(".dc-edge-toggle");
-    dock.setAttribute("data-open", open ? "true" : "false");
-    if (tg) {
-      tg.setAttribute("aria-expanded", open ? "true" : "false");
+    var items = dock.querySelector(".dc-edge-items");
+    var cur = dock._moWantOpen != null ? dock._moWantOpen : (dock.getAttribute("data-open") === "true");
+    dock._moWantOpen = open;
+    function label(on) {
+      if (!tg) return;
+      tg.setAttribute("aria-expanded", on ? "true" : "false");
       var base = dock.getAttribute("data-label") || "지도 메뉴";
-      tg.setAttribute("aria-label", base + (open ? " 접기" : " 펼치기"));
+      tg.setAttribute("aria-label", base + (on ? " 접기" : " 펼치기"));
     }
+    var dir = dock.classList.contains("dc-edge-dock-left") ? -1 : 1;
+    var canAnim = !!(items && items.animate && !(DC.reducedMotion && DC.reducedMotion()));
+    if (open) {
+      dock.setAttribute("data-open", "true");
+      label(true);
+      if (cur || !canAnim) return;
+      if (items._moAnim) { try { items._moAnim.cancel(); } catch (e) {} items._moAnim = null; }
+      try { items._moAnim = items.animate([{ opacity: 0, transform: "translateX(" + (dir * 10) + "px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: (DC.EASE || "ease-out") }); } catch (e) { items._moAnim = null; }
+      return;
+    }
+    // 닫기: 열려 있는 중이라도 지금 높이·자리에서 바로 반대로 닫는다
+    if (dock.getAttribute("data-open") === "false") { label(false); return; }
+    if (!canAnim) {
+      if (items && items._moAnim) { try { items._moAnim.cancel(); } catch (e) {} items._moAnim = null; }
+      dock.setAttribute("data-open", "false"); label(false); return;
+    }
+    if (items._moAnim) { try { items._moAnim.cancel(); } catch (e) {} items._moAnim = null; }
+    var a;
+    try {
+      a = items.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + (dir * 10) + "px)" }], { duration: 140, easing: (DC.EASE || "ease-out"), fill: "forwards" });
+    } catch (e) {
+      dock.setAttribute("data-open", "false"); label(false); return;
+    }
+    items._moAnim = a;
+    a.onfinish = function () {
+      if (items._moAnim !== a) return;
+      items._moAnim = null;
+      try { a.cancel(); } catch (e) {}
+      if (dock._moWantOpen === false) { dock.setAttribute("data-open", "false"); label(false); }
+    };
   };
   DC.initEdgeDocks = function (root) {
     DC.$$(".dc-edge-dock", root || document).forEach(function (dock) {
       var tg = dock.querySelector(".dc-edge-toggle");
       if (!tg) return;
       tg.addEventListener("click", function () {
-        DC.setEdgeDock(dock, dock.getAttribute("data-open") !== "true");
+        var on = dock._moWantOpen != null ? dock._moWantOpen : (dock.getAttribute("data-open") === "true");
+        DC.setEdgeDock(dock, !on);
       });
       DC.setEdgeDock(dock, dock.getAttribute("data-open") === "true");
     });
@@ -1040,7 +1074,8 @@
         '</div>' +
       '</div>';
     document.body.appendChild(div);
-    function close() { div.remove(); }
+    if (DC.overlayOpen) DC.overlayOpen(div);
+    function close() { if (DC.overlayClose) DC.overlayClose(div, function () { div.remove(); }); else div.remove(); }
     div.querySelector(".dc-modal-close").onclick = close;
     div.querySelector("#dc-m-close-btn").onclick = close;
     div.onclick = function (e) { if (e.target === div) close(); };
@@ -1515,6 +1550,232 @@
       });
     });
   })();
+
+
+  // ================= 움직임(마이크로 인터랙션) 공통 도구 =================
+  // 사용자 조작에만 반응하고, 동작 줄이기(prefers-reduced-motion)를 켠 기기에서는 즉시 바뀐다.
+  var _rmq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  DC.reducedMotion = function () { return !!(_rmq && _rmq.matches); };
+  DC.EASE = "cubic-bezier(.2,.8,.2,1)";
+  DC._numLast = {};
+
+  // 숫자 카운트: from → to 를 fmt(값) 문자열로 그린다. 연달아 바뀌면 이전 프레임을 취소한다.
+  DC.animateNumber = function (el, from, to, fmt, opts) {
+    if (!el || to == null || !isFinite(to) || typeof fmt !== "function") return;
+    if (el._cntRaf) { cancelAnimationFrame(el._cntRaf); el._cntRaf = 0; }
+    var dur = opts && opts.dur != null ? opts.dur : 220;
+    if (DC.reducedMotion() || from == null || !isFinite(from) || from === to || dur <= 0) {
+      el.innerHTML = fmt(to);
+      return;
+    }
+    var t0 = 0;
+    function step(ts) {
+      if (!t0) t0 = ts;
+      var p = Math.min(1, (ts - t0) / dur);
+      if (p >= 1) { el._cntRaf = 0; el.innerHTML = fmt(to); return; }
+      var e = 1 - Math.pow(1 - p, 3);
+      el.innerHTML = fmt(from + (to - from) * e);
+      el._cntRaf = requestAnimationFrame(step);
+    }
+    el._cntRaf = requestAnimationFrame(step);
+  };
+  DC.stopCount = function (el) { if (el && el._cntRaf) { cancelAnimationFrame(el._cntRaf); el._cntRaf = 0; } };
+  // 요소에 마지막으로 그린 숫자를 기억해 두고(또는 opts.key 로) 바뀔 때만 카운트한다
+  DC.countChange = function (el, to, fmt, opts) {
+    if (!el || to == null || !isFinite(to)) return;
+    opts = opts || {};
+    var prev;
+    if (opts.key) { prev = DC._numLast[opts.key]; DC._numLast[opts.key] = to; }
+    else { prev = el._numShown; el._numShown = to; }
+    if (prev == null) prev = opts.fromZero ? 0 : to;
+    DC.animateNumber(el, prev, to, fmt, opts);
+  };
+
+  // 창·시트(모달·아래 시트) 열고 닫기: 클래스(mo-open)로 CSS transition 을 돌린다.
+  // 열리는 도중에 닫아도 지금 상태에서 바로 반대로 닫히고, 잠금 플래그로 클릭을 막지 않는다.
+  DC.overlayOpen = function (bd) {
+    if (!bd) return;
+    if (bd._moEnd) { bd.removeEventListener("transitionend", bd._moEnd); bd._moEnd = null; }
+    if (bd._moTimer) { clearTimeout(bd._moTimer); bd._moTimer = 0; }
+    bd._moToken = (bd._moToken || 0) + 1;
+    bd.hidden = false;
+    bd.style.pointerEvents = "";
+    if (DC.reducedMotion() || bd.classList.contains("mo-open")) { bd.classList.add("mo-open"); return; }
+    void bd.offsetWidth;   // 처음 상태를 기준으로 transition 을 시작시킨다
+    bd.classList.add("mo-open");
+  };
+  DC.overlayClose = function (bd, done) {
+    if (!bd) { if (done) done(); return; }
+    if (bd.hidden) { if (done) done(); return; }
+    if (bd._moEnd) { bd.removeEventListener("transitionend", bd._moEnd); bd._moEnd = null; }
+    if (bd._moTimer) { clearTimeout(bd._moTimer); bd._moTimer = 0; }
+    var token = bd._moToken = (bd._moToken || 0) + 1;
+    var wasOpen = bd.classList.contains("mo-open");
+    bd.classList.remove("mo-open");
+    bd.style.pointerEvents = "none";   // 닫히는 동안에도 뒤쪽 화면을 바로 누를 수 있게
+    if (!wasOpen || DC.reducedMotion()) { bd.hidden = true; bd.style.pointerEvents = ""; if (done) done(); return; }
+    function finish() {
+      if (bd._moToken !== token) return;
+      if (bd._moEnd) { bd.removeEventListener("transitionend", bd._moEnd); bd._moEnd = null; }
+      if (bd._moTimer) { clearTimeout(bd._moTimer); bd._moTimer = 0; }
+      bd.hidden = true;
+      bd.style.pointerEvents = "";
+      if (done) done();
+    }
+    var onEnd = function (e) { if (e.target === bd) finish(); };
+    bd._moEnd = onEnd;
+    bd.addEventListener("transitionend", onEnd);
+    bd._moTimer = setTimeout(finish, 300);
+  };
+
+  // 04 · <details> 펼치기/접기: 높이를 부드럽게 늘리고 줄인다(중간에 다시 누르면 그 자리에서 반대로).
+  function toggleDetailsMotion(d) {
+    var sum = null;
+    for (var i = 0; i < d.children.length; i++) if (d.children[i].tagName === "SUMMARY") { sum = d.children[i]; break; }
+    var wantOpen = d._moWant != null ? !d._moWant : !d.open;
+    var startH = d.getBoundingClientRect().height;
+    if (d._moAnim) { try { d._moAnim.cancel(); } catch (x) {} d._moAnim = null; }
+    var cs = getComputedStyle(d);
+    var padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    var bdT = parseFloat(cs.borderTopWidth) || 0, bdB = parseFloat(cs.borderBottomWidth) || 0;
+    var sumH = sum ? sum.getBoundingClientRect().height : 0;
+    var closedH = sumH + padT + padB + bdT + bdB;
+    if (wantOpen) d.open = true;
+    var endH = wantOpen ? d.scrollHeight + bdT + bdB : closedH;
+    d._moWant = wantOpen;
+    if (!d.animate || Math.abs(endH - startH) < 1) { if (!wantOpen) d.open = false; d._moWant = null; return; }
+    d.style.overflow = "hidden";
+    var anim = d.animate([{ height: startH + "px" }, { height: endH + "px" }], { duration: 200, easing: DC.EASE });
+    d._moAnim = anim;
+    anim.onfinish = function () {
+      if (d._moAnim !== anim) return;
+      d._moAnim = null;
+      d.style.overflow = "";
+      if (d._moWant === false) d.open = false;
+      d._moWant = null;
+    };
+    anim.oncancel = function () {
+      if (d._moAnim === anim) { d._moAnim = null; d.style.overflow = ""; }
+    };
+  }
+  var _detailsBound = false;
+  function setupDetailsMotion() {
+    if (_detailsBound) return; _detailsBound = true;
+    document.addEventListener("click", function (e) {
+      if (DC.reducedMotion()) return;
+      var t = e.target;
+      var sum = t && t.closest ? t.closest("summary") : null;
+      if (!sum || e.defaultPrevented) return;
+      var d = sum.parentNode;
+      if (!d || d.tagName !== "DETAILS") return;
+      e.preventDefault();
+      toggleDetailsMotion(d);
+    }, true);
+  }
+
+  // 02 · 탭·세그먼트 밑줄/알약 표시가 활성 버튼 자리로 미끄러지듯 이동
+  DC.slideSync = function (container) {
+    if (!container || !container.classList) return;
+    var isLine = container.classList.contains("ad-tabs");
+    var ind = container.querySelector(":scope > .dc-ind");
+    var btns = DC.$$(":scope > button", container);
+    if (!btns.length) return;
+    if (!ind) {
+      ind = document.createElement("i");
+      ind.className = isLine ? "dc-ind dc-ind-line" : "dc-ind";
+      ind.setAttribute("aria-hidden", "true");
+      container.insertBefore(ind, container.firstChild);
+      container.classList.add("has-ind", "dc-slide");
+    }
+    var active = null;
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].classList.contains("on") || btns[i].getAttribute("aria-pressed") === "true") { active = btns[i]; break; }
+    }
+    var first = !container._indReady;
+    if (first) ind.style.transition = "none";
+    if (!active) {
+      ind.style.opacity = "0";
+      if (first) { void ind.offsetWidth; ind.style.transition = ""; }
+      container._indReady = true;
+      return;
+    }
+    ind.style.opacity = "1";
+    ind.style.width = active.offsetWidth + "px";
+    if (isLine) {
+      ind.style.transform = "translateX(" + active.offsetLeft + "px)";
+    } else {
+      ind.style.height = active.offsetHeight + "px";
+      ind.style.transform = "translate(" + active.offsetLeft + "px," + active.offsetTop + "px)";
+    }
+    if (first) { void ind.offsetWidth; ind.style.transition = ""; }
+    container._indReady = true;
+  };
+  DC.SLIDE_SEL = ".sg-seg, .hb-seg, .vs-tabs, .vs-vtabs, .vs-unit-toggle, .ad-tabs";
+  DC.initSlides = function (root) {
+    DC.$$(DC.SLIDE_SEL, root || document).forEach(function (c) { DC.slideSync(c); });
+  };
+  var _slideSyncRaf = 0;
+  function syncAllSlides() {
+    if (_slideSyncRaf) return;
+    _slideSyncRaf = requestAnimationFrame(function () { _slideSyncRaf = 0; DC.initSlides(); });
+  }
+
+  // 09 · 단계·탭 전환: 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 가볍게 들어온다
+  DC.slideIn = function (el, dir, opts) {
+    if (!el || !el.animate || DC.reducedMotion() || !dir) return;
+    var dist = (opts && opts.dist) || 16;
+    var dur = (opts && opts.dur) || 180;
+    try {
+      el.animate([{ opacity: 0, transform: "translateX(" + (dir > 0 ? dist : -dist) + "px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: dur, easing: DC.EASE });
+    } catch (e) {}
+  };
+
+  // 10 · 정렬하면 행·카드가 새 자리로 미끄러져 옮겨 가는 FLIP (상위 limit 개만, 큰 목록은 생략)
+  DC.cardKey = function (el) { return (el.getAttribute("data-pnu") || "") + "|" + (el.getAttribute("data-d") || ""); };
+  DC.flipCapture = function (root, sel, keyFn) {
+    var out = {}, counts = {};
+    if (!root) return out;
+    DC.$$(sel, root).forEach(function (el) {
+      var k = (keyFn || DC.cardKey)(el);
+      var c = counts[k] = (counts[k] || 0) + 1;
+      var r = el.getBoundingClientRect();
+      out[k + "#" + c] = { top: r.top, left: r.left };
+    });
+    return out;
+  };
+  DC.flipPlay = function (prev, root, sel, keyFn, opts) {
+    if (!prev || DC.reducedMotion() || !root) return;
+    opts = opts || {};
+    var limit = opts.limit || 28, max = opts.max || 200;
+    var els = DC.$$(sel, root);
+    if (els.length > max) return;
+    var counts = {}, n = 0;
+    els.forEach(function (el) {
+      var k = (keyFn || DC.cardKey)(el);
+      var c = counts[k] = (counts[k] || 0) + 1;
+      var p = prev[k + "#" + c];
+      if (!p || n >= limit || !el.animate) return;
+      var r = el.getBoundingClientRect();
+      var dy = p.top - r.top, dx = p.left - r.left;
+      if (Math.abs(dy) < 1 && Math.abs(dx) < 1) return;
+      n++;
+      try { el.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 190, easing: DC.EASE }); } catch (e) {}
+    });
+  };
+
+  function initMotion() {
+    setupDetailsMotion();
+    DC.initSlides();
+    document.addEventListener("click", function (e) {
+      var t = e.target;
+      var c = t && t.closest ? t.closest(DC.SLIDE_SEL) : null;
+      if (c) requestAnimationFrame(function () { DC.slideSync(c); });
+    });
+    window.addEventListener("resize", syncAllSlides);
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(syncAllSlides);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMotion);
+  else initMotion();
 
   window.DC = DC;
 })(window);

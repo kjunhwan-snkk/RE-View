@@ -40,7 +40,13 @@
     var D = JSON.parse(JSON.stringify(C)), back = document.activeElement, host = document.createElement("div");
     host.className = "cx-bg"; host.innerHTML = '<div class="cx-sh" role="dialog" aria-modal="true" aria-label="거래 조건"><h2>거래 조건</h2><p class="cx-help">같은 줄은 하나라도 맞으면, 다른 줄끼리는 모두 맞아야 남습니다.</p><div class="cx-body"></div><div class="cx-foot"><button type="button" class="x">모두 풀기</button><button type="button" class="ok"></button></div></div>';
     document.body.appendChild(host); var of = document.body.style.overflow; document.body.style.overflow = "hidden";
-    function close() { host.remove(); document.body.style.overflow = of; document.removeEventListener("keydown", key); if (back && back.focus) back.focus(); }
+    if (DC.overlayOpen) DC.overlayOpen(host);
+    var closed = false;
+    function close() {
+      if (closed) return; closed = true;
+      document.body.style.overflow = of; document.removeEventListener("keydown", key); if (back && back.focus) back.focus();
+      if (DC.overlayClose) DC.overlayClose(host, function () { host.remove(); }); else host.remove();
+    }
     function key(e) { if (e.key === "Escape") close(); if (e.key === "Tab") { var f = DC.$$("button", host), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } }
     function draw(focus) {
       DC.$(".cx-body", host).innerHTML = G.map(function (g) {
@@ -51,7 +57,7 @@
       DC.$(".ok", host).textContent = DC.num(left) + "건 보기"; DC.$(".cx-help", host).textContent = "같은 줄은 하나라도 맞으면, 다른 줄끼리는 모두 맞아야 남습니다." + (no ? " 고른 항목이 비어 있는 거래 " + DC.num(no) + "건은 빠집니다." : "");
       DC.$$(".cx-opts button", host).forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-g"), o = b.getAttribute("data-o"), a = (D[k] || []).slice(), i = a.indexOf(o); if (i >= 0) a.splice(i, 1); else a.push(o); if (a.length) D[k] = a; else delete D[k]; var t = DC.$(".cx-sh", host).scrollTop; draw(k + o); DC.$(".cx-sh", host).scrollTop = t; }; if (focus === b.getAttribute("data-g") + b.getAttribute("data-o")) b.focus({ preventScroll: true }); });
     }
-    draw(); DC.$(".x", host).onclick = function () { D = {}; draw(); }; DC.$(".ok", host).onclick = function () { close(); ok(D); };
+    draw(); DC.$(".x", host).onclick = function () { D = {}; draw(); }; DC.$(".ok", host).onclick = function () { if (closed) return; ok(D); close(); };
     host.onclick = function (e) { if (e.target === host) close(); }; document.addEventListener("keydown", key); DC.$(".ok", host).focus({ preventScroll: true });
   }
   DC.cond = { match: match, groups: groups, encode: encode, decode: decode, text: text, dropped: dropped, bar: bar, sheet: sheet, GROUPS: G };

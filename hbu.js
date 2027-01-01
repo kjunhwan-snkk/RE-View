@@ -156,13 +156,17 @@
       b.textContent = farOf(f) + "% " + (f === "base" ? "기준" : "허용"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
     });
     [0, 6].forEach(function (v) { var b = DOC.querySelector('.hb-seg button[data-eq="' + v + '"]'), on = state.eq === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    DC.$$(".hb-seg").forEach(function (c) { if (DC.slideSync) DC.slideSync(c); });
 
     var other = state.far === "max" ? "base" : "max", rMain = {};
     [["T12", "hb-k12"], ["T13", "hb-k13"], ["T04", "hb-k04"]].forEach(function (pair) {
       var id = pair[0], p = pair[1], m = rMain[id] = calc(id, state.far), ot = two ? calc(id, other) : null, vEl = el(p + "-v"), sEl = el(p + "-s"), bits = [];
+      if (DC.stopCount) DC.stopCount(vEl);
       vEl.classList.toggle("neg", !m.ok || !!m.text);
       if (!m.ok) { vEl.textContent = "금액 없음"; sEl.textContent = stopText(m) + (m.area ? " · 지상 " + fmtInt(Math.round(m.area.above / PY)) + "평 " + m.area.floors + "층 규모" : ""); return; }
-      vEl.textContent = m.text || targetText(m);
+      if (m.text) vEl.textContent = m.text;
+      else if (!m.range && m.target != null && isFinite(m.target)) DC.countChange(vEl, m.target, money, { key: "hbu.target." + id });
+      else vEl.textContent = targetText(m);
       if (m.text) bits.push("목표 " + targetText(m));
       bits.push("한계 " + limitText(m));
       if (m.range) bits.push("완공가치 ±" + Math.round(m.range.band * 100) + "%로 본 범위");
@@ -192,7 +196,13 @@
       pub = R.rentRoll(A2, t12, plate, null, false); if (q.newRent) nw = R.rentRoll(A2, t12, plate, null, true);
     }
     box.classList.toggle("none", !pub);              // 임대료가 없으면 빈 막대 대신 공식 수익률만 보인다
-    [["pub", pub], ["new", nw]].forEach(function (x) { el("hb-rent-" + x[0]).textContent = x[1] ? pct(x[1].yield, 1) : "—"; el("hb-rent-" + x[0] + "-bar").style.width = x[1] ? Math.min(100, x[1].yield / Math.max(pub.yield, nw ? nw.yield : 0, 0.03) * 100).toFixed(1) + "%" : "0"; });
+    [["pub", pub], ["new", nw]].forEach(function (x) {
+      var rEl = el("hb-rent-" + x[0]);
+      if (DC.stopCount) DC.stopCount(rEl);
+      if (x[1]) DC.countChange(rEl, x[1].yield, function (v) { return pct(v, 1); }, { key: "hbu.rent." + x[0] });
+      else rEl.textContent = "—";
+      el("hb-rent-" + x[0] + "-bar").style.width = x[1] ? Math.min(100, x[1].yield / Math.max(pub.yield, nw ? nw.yield : 0, 0.03) * 100).toFixed(1) + "%" : "0";
+    });
     el("hb-rone").innerHTML = "R-ONE 비교: " + (q.officeYield ? [[q.officeName, q.officeYield]] : []).concat(q.shops || []).map(function (x) { return esc(x[0]) + " <b>" + pct(x[1], 2) + "</b>"; }).join(" · ");
     el("hb-rent-src").textContent = [q.rent ? q.rentSrc : "이 지역은 층별 임대료를 아직 모으지 못해 완공 뒤 수익률은 계산하지 않음", q.vacancy != null ? "공실 " + pct(q.vacancy, 1) : null, q.opex != null ? "운영비 " + pct(q.opex, 0) + " 가정" : null, q.newRent ? "신축 실적: " + q.newRent.src : null].filter(Boolean).join(" · ") + ". 임대 수익률은 비교용이며 매입가 계산에는 넣지 않습니다.";
   }
@@ -410,7 +420,8 @@
     lastFocus = DOC.activeElement;
     el("hb-m-body").innerHTML = buildModal(t);
     var m = el("hb-modal");
-    m.hidden = false;
+    m._moClosing = false;
+    if (DC.overlayOpen) DC.overlayOpen(m); else m.hidden = false;
     DOC.body.style.overflow = "hidden";
     var box = m.querySelector(".hb-modal");
     box.scrollTop = 0;
@@ -418,10 +429,12 @@
   }
   function closeModal() {
     var m = el("hb-modal");
-    if (m.hidden) return;
-    m.hidden = true;
+    if (m.hidden || m._moClosing) return;
+    m._moClosing = true;
     DOC.body.style.overflow = "";
     if (lastFocus && lastFocus.focus) lastFocus.focus();
+    if (DC.overlayClose) DC.overlayClose(m, function () { m._moClosing = false; });
+    else { m.hidden = true; m._moClosing = false; }
   }
 
   // ---------- 다시 그리기 ----------

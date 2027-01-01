@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701010715" />
+<link rel="stylesheet" href="styles.css?v=202701012100" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -194,8 +194,8 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701010715"></script>
-<script src="cond.js?v=202701010715"></script>
+<script src="common.js?v=202701012100"></script>
+<script src="cond.js?v=202701012100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
@@ -296,10 +296,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     el("st-period").textContent = dot(R.a) + " – " + (S.per.a ? dot(R.bShow) + (R.b === DC.deals[0].d ? "." + R.b.slice(8) : "") : dot(R.b)) + " · 계약일 기준";
     el("st-title").textContent = name + " 상업용 부동산";
     el("st-k").innerHTML =
-      '<div><span>거래</span><strong class="num">' + big(DC.num(cur.length) + "건") + "</strong>" + dCell(dn) + "</div>" +
-      '<div><span>총 거래금액</span><strong class="num">' + big(DC.fmtEok(cs)) + "</strong>" + dCell(ds) + "</div>" +
-      '<div><span>중위 평당가</span><strong class="num">' + DC.fmtPppShort(cm).replace("/평", "<small>/평</small>") + "</strong>" + dCell(dm) + "</div>" +
-      '<div><span>' + (S.sg === "all" ? "가격 상승 지역" : "가격 상승 법정동") + '</span><strong class="num">' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) + " · 10건 이상인 곳만" : "거래 10건 이상인 곳 없음") + "</em></div>";
+      '<div><span>거래</span><strong class="num" id="st-k-cnt">' + big(DC.num(cur.length) + "건") + "</strong>" + dCell(dn) + "</div>" +
+      '<div><span>총 거래금액</span><strong class="num" id="st-k-sum">' + big(DC.fmtEok(cs)) + "</strong>" + dCell(ds) + "</div>" +
+      '<div><span>중위 평당가</span><strong class="num" id="st-k-med">' + DC.fmtPppShort(cm).replace("/평", "<small>/평</small>") + "</strong>" + dCell(dm) + "</div>" +
+      '<div><span>' + (S.sg === "all" ? "가격 상승 지역" : "가격 상승 법정동") + '</span><strong class="num"' + (cmp.length ? ' id="st-k-up"' : "") + '>' + (cmp.length ? up + "<small>/" + cmp.length + "곳</small>" : "-") + "</strong><em>" + (cmp.length ? DC.fmtPct(up / cmp.length * 100, 0) + " · 10건 이상인 곳만" : "거래 10건 이상인 곳 없음") + "</em></div>";
+    // 주요 요약 숫자는 바뀔 때만 짧게 카운트한다(표시 형식은 위와 같은 함수 그대로)
+    DC.countChange(el("st-k-cnt"), cur.length, function (v) { return big(DC.num(Math.round(v)) + "건"); }, { key: "stats.cnt", fromZero: true });
+    DC.countChange(el("st-k-sum"), cs, function (v) { return big(DC.fmtEok(v)); }, { key: "stats.sum" });
+    if (cm > 0) DC.countChange(el("st-k-med"), cm, function (v) { return DC.fmtPppShort(v).replace("/평", "<small>/평</small>"); }, { key: "stats.med" });
+    if (cmp.length && el("st-k-up")) DC.countChange(el("st-k-up"), up, function (v) { return Math.round(v) + "<small>/" + cmp.length + "곳</small>"; }, { key: "stats.up" });
     el("st-basis").textContent = prev.length ? "증감은 " + R.base + " 대비" : "직전 기간 비교자료 없음";
     el("st-info-t").innerHTML = "국토교통부 실거래 공개자료 중 " + S.min + "억 원 이상 매매를 계약일로 집계합니다. 자료 기준일 " + ((DC.meta && DC.meta.meta && DC.meta.meta.built) || "-") + "." + (R.a.slice(0, 4) <= "2021" || (R.pa && R.pa.slice(0, 4) <= "2021") ? " 2006~2021년은 법정동 단위 공개자료입니다." : "") + " 이번 달은 신고가 더 들어오므로 늘어날 수 있습니다.";
 
@@ -431,8 +436,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     var D = JSON.parse(JSON.stringify({ per: S.per, sido: S.sido, sg: S.sg, min: S.min })), q = "", open = !!D.per.a, host = el("sheet"), back = document.activeElement;
     var last = DC.deals[0].ym, ySel = [], y; for (y = Number(last.slice(0, 4)); y >= 2006; y--) ySel.push(y);
     host.innerHTML = '<div class="sh-bg"><div class="sh" role="dialog" aria-modal="true" aria-label="조건 설정"><div class="sh-grab"></div><h2>조건 설정</h2><h3>기간</h3><div class="sg-seg" id="q-p"></div><button type="button" class="sh-link" id="q-c">기간 직접 선택 (월 단위) ›</button><div class="sh-range" id="q-r"></div><h3>지역</h3><div class="sh-pills" id="q-s"></div><h3>시군구</h3><div class="sh-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q-f" type="search" placeholder="시군구 검색 (예: 강남)" aria-label="시군구 검색" autocomplete="off"></div><div class="sh-pills" id="q-g"></div><h3>최소 거래금액</h3><div class="sh-pills" id="q-m"></div><div class="sh-foot"><button type="button" id="q-x">초기화</button><button type="button" class="ok" id="q-ok">적용</button></div></div></div>';
+    var bgEl = host.firstChild, closedSheet = false;
+    if (DC.overlayOpen) DC.overlayOpen(bgEl);
     document.body.style.overflow = "hidden"; el("st-cond").setAttribute("aria-expanded", "true");
-    function close() { host.innerHTML = ""; document.body.style.overflow = ""; el("st-cond").setAttribute("aria-expanded", "false"); document.removeEventListener("keydown", key); if (back && back.focus) back.focus(); }
+    function close() {
+      if (closedSheet) return; closedSheet = true;
+      document.body.style.overflow = ""; el("st-cond").setAttribute("aria-expanded", "false"); document.removeEventListener("keydown", key); if (back && back.focus) back.focus();
+      function done() { if (host.firstChild === bgEl) host.innerHTML = ""; }
+      if (DC.overlayClose) DC.overlayClose(bgEl, done); else done();
+    }
     function key(e) { if (e.key === "Escape") close(); if (e.key === "Tab") { var f = DC.$$("button,input,select", host), a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } }
     function b(on, v, t) { return '<button type="button" class="' + (on ? "on" : "") + '" aria-pressed="' + !!on + '" data-v="' + v + '">' + t + "</button>"; }
     function on(id, f) { DC.$$("#" + id + " button").forEach(function (x) { x.onclick = function () { f(x.getAttribute("data-v")); draw(); }; }); }
@@ -463,7 +475,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   el("st-cond").onclick = function () { if (DC.deals.length) sheet(); };
   el("st-deep").onclick = function () { if (V) setDeep(!S.deep); };
   el("st-info").onclick = function () { var t = el("st-info-t"); t.hidden = !t.hidden; this.setAttribute("aria-expanded", !t.hidden); };
-  DC.$$("#st-seg button").forEach(function (b) { b.onclick = function () { S.metric = b.getAttribute("data-m"); DC.$$("#st-seg button").forEach(function (x) { x.classList.toggle("on", x === b); }); if (V) chart(); }; });
+  DC.$$("#st-seg button").forEach(function (b) { b.onclick = function () { S.metric = b.getAttribute("data-m"); DC.$$("#st-seg button").forEach(function (x) { x.classList.toggle("on", x === b); }); if (DC.slideSync) DC.slideSync(el("st-seg")); if (V) chart(); }; });
   var rw = 0; window.addEventListener("resize", function () { if (V && Math.abs(window.innerWidth - rw) > 4) { rw = window.innerWidth; chart(); } }); rw = window.innerWidth;
 
   if (window.innerWidth > 820) el("st-dong").open = true;

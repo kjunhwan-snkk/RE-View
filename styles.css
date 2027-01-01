@@ -792,3 +792,89 @@ button, input, select { font-family: inherit; }
 .cx-foot .ok { background: var(--brand-navy); border-color: var(--brand-navy); color: #fff; }
 .cx-sh button:focus-visible, .cx-tag:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
 @media (min-width: 720px) { .cx-bg { align-items: center; } .cx-sh { border-radius: var(--radius-card); } }
+
+
+/* ============================================================
+   움직임(마이크로 인터랙션) — 2027-01-01
+   사용자 조작에만 반응하고, 동작 줄이기(prefers-reduced-motion)에서는 즉시 바뀐다.
+   ============================================================ */
+:root { --mo-ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* 01 · 버튼 눌림: 누르는 순간 아주 조금 들어갔다가 빠르게 돌아온다 */
+@media (prefers-reduced-motion: no-preference) {
+  .qk, .home-search-btn, .home-ex-chip,
+  .sg-seg button, .hb-seg button, .hb-kpi, .hb-chip-btn, .hb-m-close, .hb-item,
+  .vs-tabs button, .vs-vtabs button, .vs-unit-toggle button, .vs-bottombar button, .vs-more-b, .vs-ex,
+  .cx-opts button, .cx-foot button, .cx-tag, .sh-pills button, .sh-foot button, .sh-link,
+  .st-cond, .st-btn, .st-r, .tx-cond, .tx-filter-more, .tx-sgg-item, .tx-vt button,
+  .dc-yr-preset, .udp-tabs button, .deal-detail-btn, .dc-modal-close, .ad-sheet-close,
+  .dc-menu a
+  { transition: transform .12s var(--mo-ease); }
+  .dc-btn, .ad-tab, .dc-yr-chip { transition: transform .12s var(--mo-ease), background .15s, color .15s, border-color .15s, box-shadow .15s; }
+  .dc-menu a { transition: transform .12s var(--mo-ease), background .15s, color .15s, border-color .15s; }
+  .dc-edge-btn { transition: background .12s, color .12s, border-color .12s, transform .12s var(--mo-ease); }
+  .dc-edge-toggle { transition: background .12s, width .15s, height .15s, border-radius .15s, transform .12s var(--mo-ease); }
+
+  .home-search-btn:active, .home-ex-chip:active, .dc-btn:active, .ad-tab:active, .sg-seg button:active,
+  .hb-seg button:active, .hb-chip-btn:active, .hb-m-close:active, .dc-yr-preset:active, .dc-yr-chip:active,
+  .vs-tabs button:active, .vs-vtabs button:active, .vs-unit-toggle button:active, .vs-bottombar button:active,
+  .vs-more-b:active, .vs-ex:active, .cx-opts button:active, .cx-foot button:active, .cx-tag:active,
+  .sh-pills button:active, .sh-foot button:active, .sh-link:active, .st-cond:active, .st-btn:active, .st-r:active,
+  .tx-cond:active, .tx-filter-more:active, .tx-sgg-item:active, .tx-vt button:active, .udp-tabs button:active,
+  .deal-detail-btn:active, .dc-modal-close:active, .ad-sheet-close:active, .dc-edge-btn:active, .dc-edge-toggle:active, .dc-menu a:active
+  { transform: scale(.97); }
+  .qk:active, .hb-kpi:active, .hb-item:active, .tx-sgg-item:active, .st-r:active { transform: scale(.985); }
+}
+
+/* 02 · 탭·세그먼트 표시(밑줄·알약)가 활성 버튼 자리로 미끄러진다 */
+.dc-slide { position: relative; }
+.dc-slide > .dc-ind {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform .2s var(--mo-ease), width .2s var(--mo-ease), height .2s var(--mo-ease);
+}
+.sg-seg.has-ind > .dc-ind { background: var(--paper); border-radius: var(--radius-btn); box-shadow: 0 1px 3px rgba(17,43,35,.12); }
+.sg-seg.has-ind > button { position: relative; z-index: 1; }
+.sg-seg.has-ind > button.on { background: transparent; box-shadow: none; }
+
+.hb-seg.has-ind > .dc-ind { background: var(--brand-navy); border-radius: 0; }
+.hb-seg.has-ind > button { position: relative; z-index: 1; background: transparent; }
+.hb-seg.has-ind > button.on { background: transparent; }
+.hb-seg.has-ind > button.on, .hb-seg.has-ind > button.on + button { border-left-color: transparent; }
+
+.vs-tabs.has-ind > .dc-ind { background: var(--paper); border: 1px solid var(--brand-blue-line); border-radius: var(--radius-btn); box-shadow: var(--shadow-sm); }
+.vs-tabs.has-ind > button { position: relative; z-index: 1; }
+.vs-tabs.has-ind > button.on { background: transparent; border-color: transparent; box-shadow: none; }
+
+.vs-vtabs.has-ind > .dc-ind { background: #e8f2ec; border-radius: var(--radius-btn); }
+.vs-vtabs.has-ind > button { position: relative; z-index: 1; }
+.vs-vtabs.has-ind > button.on { background: transparent; }
+
+.vs-unit-toggle.has-ind > .dc-ind { background: var(--brand-navy); border-radius: 0; }
+.vs-unit-toggle.has-ind > button { position: relative; z-index: 1; background: transparent; }
+.vs-unit-toggle.has-ind > button.on { background: transparent; }
+
+.ad-tabs.has-ind > .dc-ind-line {
+  top: auto; bottom: 0; height: 2px; z-index: 1; border-radius: 1px; background: var(--brand-navy);
+  transition: transform .2s var(--mo-ease), width .2s var(--mo-ease);
+}
+.ad-tabs.has-ind > .ad-tab.on { box-shadow: none; }
+
+/* 04 · 카드 펼치기: <details> 는 JS(common.js toggleDetailsMotion)가 높이를 이어 준다 */
+details > summary { -webkit-tap-highlight-color: transparent; }
+
+/* 12 · 창·시트 열기/닫기 (여는 도중 닫아도 그 자리에서 바로 반대로) */
+.dc-modal-backdrop, .cx-bg, .sh-bg, .hb-modal-bd { opacity: 0; transition: opacity .18s var(--mo-ease); }
+.dc-modal-backdrop.mo-open, .cx-bg.mo-open, .sh-bg.mo-open, .hb-modal-bd.mo-open { opacity: 1; }
+.dc-modal-backdrop > .dc-modal, .cx-bg > .cx-sh, .sh-bg > .sh, .hb-modal-bd > .hb-modal { transform: translateY(16px); transition: transform .2s var(--mo-ease); }
+.dc-modal-backdrop.mo-open > .dc-modal, .cx-bg.mo-open > .cx-sh, .sh-bg.mo-open > .sh, .hb-modal-bd.mo-open > .hb-modal { transform: none; }
+
+/* 동작 줄이기: 모든 전환·애니메이션을 즉시 끝낸다 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

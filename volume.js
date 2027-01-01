@@ -2954,6 +2954,7 @@
   }
 
   function setView(v) {
+    var viewOrder = ["map", "plan", "parking", "3d"], oldView = S.view;
     S.view = v;
     $("#vs-card-viewer").setAttribute("data-view", v);
     $$("#vs-views button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-view") === v); });
@@ -2961,6 +2962,9 @@
     showEl($("#vs-svg"), v === "plan" || v === "parking");
     showEl($("#vs-3d"), v === "3d");
     showEl($("#vs-3d-hint"), v === "3d");
+    if (DC.slideSync) { var vbar = $("#vs-views"); if (vbar) DC.slideSync(vbar); }
+    var vi0 = viewOrder.indexOf(oldView), vi1 = viewOrder.indexOf(v);
+    if (vi0 >= 0 && vi1 >= 0 && vi0 !== vi1 && DC.slideIn) DC.slideIn(v === "map" ? $("#vs-map") : v === "3d" ? $("#vs-3d") : $("#vs-svg"), vi1 - vi0, { dist: 12, dur: 170 });
     $("#vs-floor-wrap").style.display = (v === "plan" || v === "parking" || v === "3d") ? "" : "none";
     if (v === "map") {
       renderMap();
@@ -3718,11 +3722,18 @@
     var M = S.M;
     var kp = $("#vs-biz-kpis");
     kp.innerHTML =
-      '<div class="vs-biz-kpi"><span>총사업비</span><strong>' + eok(B.total) + '</strong></div>' +
-      (B.loan ? '<div class="vs-biz-kpi"><span>필요 자기자금</span><strong>' + eok(B.self) + '</strong></div>' : '') +
-      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익</span><strong>' +
+      '<div class="vs-biz-kpi"><span>총사업비</span><strong id="vs-biz-total">' + eok(B.total) + '</strong></div>' +
+      (B.loan ? '<div class="vs-biz-kpi"><span>필요 자기자금</span><strong id="vs-biz-self">' + eok(B.self) + '</strong></div>' : '') +
+      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익</span><strong id="vs-biz-profit">' +
         (B.profit == null ? bizNa(B) : eok(B.profit)) + '</strong></div>' +
       (B.hasBuy && B.hasSell ? '' : '<div class="fs-label" style="grid-column:1/-1; font-weight:700; color:#7a4d00; background:#fdf1d8; border:1px solid #eddcb0; border-radius:8px; padding:6px 9px; line-height:1.45">매입가와 매각가(억원)를 입력하면 사업이익·수익률이 계산됩니다.</div>');
+
+    // 주요 수지는 바뀔 때만 짧게 카운트한다(형식은 eok 그대로)
+    if (DC.countChange) {
+      if (isFinite(B.total)) DC.countChange($("#vs-biz-total"), B.total, eok, { key: "vol.biz.total" });
+      if (B.loan && isFinite(B.self)) DC.countChange($("#vs-biz-self"), B.self, eok, { key: "vol.biz.self" });
+      if (B.profit != null && isFinite(B.profit)) DC.countChange($("#vs-biz-profit"), B.profit, eok, { key: "vol.biz.profit" });
+    }
 
     var rows = [
       ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
@@ -4749,10 +4760,18 @@
       bar.addEventListener("click", function (e) {
         var btn = e.target.closest("button[data-tab]");
         if (!btn) return;
-        var name = btn.getAttribute("data-tab");
-        $$("button", bar).forEach(function (x) { x.classList.toggle("on", x === btn); });
-        var scope = bar.parentNode;
-        $$(".vs-panel", scope).forEach(function (p) { p.classList.toggle("on", p.getAttribute("data-panel") === name); });
+        var name = btn.getAttribute("data-tab"), btns = $$("button", bar);
+        var oldIdx = -1, newIdx = -1;
+        btns.forEach(function (x, i) { if (x.classList.contains("on")) oldIdx = i; if (x === btn) newIdx = i; });
+        btns.forEach(function (x) { x.classList.toggle("on", x === btn); });
+        var scope = bar.parentNode, shownPanel = null;
+        $$(".vs-panel", scope).forEach(function (p) {
+          var on = p.getAttribute("data-panel") === name;
+          p.classList.toggle("on", on);
+          if (on) shownPanel = p;
+        });
+        if (DC.slideSync) DC.slideSync(bar);
+        if (shownPanel && oldIdx >= 0 && newIdx >= 0 && oldIdx !== newIdx && DC.slideIn) DC.slideIn(shownPanel, newIdx - oldIdx, { dist: 14 });
         if (bar.getAttribute("data-tabs") === "sim" && S.ready) renderControls();
       });
     });
