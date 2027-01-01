@@ -2053,7 +2053,7 @@
     var sb = $("#vs-searchbox");
     if (sb && !S.findOpen) sb.hidden = true;
     box.innerHTML =
-      '<div class="vs-sum-top"><span>연면적 (지상+지하)</span><strong class="num">' + n1(pyeong(M.total)) + '평</strong><em class="num">' + n0(M.total) + '㎡ · 지상 ' + S.params.floors + '층 · 지하 ' + S.params.basement + '층</em></div>' +
+      '<div class="vs-sum-top"><span>연면적 (지상+지하)</span><strong class="num">' + n1(pyeong(M.total)) + '평</strong><em class="num">' + n0(M.total) + '㎡</em></div>' +
       '<div><span>대지면적</span><strong class="num">' + n1(pyeong(M.A)) + '평</strong><em class="num">' + n0(M.A) + '㎡' + (S.sbOut && S.sbOut.cut > 0 ? ' · 후퇴 −' + n1(S.sbOut.cut) + '㎡' : '') + '</em></div>' +
       '<div><span>건축면적 · 건폐율 ' + DC.fmtPct(M.bcr) + '</span><strong class="num">' + n1(pyeong(M.foot)) + '평</strong><em class="num">' + n0(M.foot) + '㎡</em></div>' +
       '<div class="' + farCls + '"><span>용적률 (상한 ' + DC.fmtPct(M.farLimit) + ')</span><strong class="num">' + DC.fmtPct(M.far) + '</strong></div>' +
@@ -2080,9 +2080,11 @@
   }
 
   function renderParamsSummary() {
+    // 카드 헤드의 요약줄(지상·지하 층수·용적률)은 바로 아래 조절값과 같은 숫자라 걱정었다 — 섹션 이름만 둔다
     var M = S.M;
     if (!M) return;
-    $("#vs-params-sum").textContent = esc(profileOf().short) + " · 지상 " + S.params.floors + "F · 지하 " + S.params.basement + "F · " + n2(M.far) + "%";
+    var ps = $("#vs-params-sum");
+    if (ps) ps.textContent = "";
   }
 
   /* ---- 상단 용도 바 · 경고 ---- */
@@ -2353,13 +2355,13 @@
       '<div class="vs-sec-title">신축 계획 개요</div>' +
       '<div class="vs-def"><dt>계획 용도</dt><dd>' + esc(profileOf().label) + '</dd></div>' +
       '<div class="vs-def"><dt>층수</dt><dd>지상 ' + S.params.floors + '층 / 지하 ' + S.params.basement + '층</dd></div>' +
-      '<div class="vs-def"><dt>건축면적</dt><dd>' + p2m(M.foot) + '</dd></div>' +
-      '<div class="vs-def"><dt>전체 연면적</dt><dd>' + p2m(M.total) + '</dd></div>' +
-      '<div class="vs-def"><dt>건폐율 / 용적률</dt><dd>' + n2(M.bcr) + '% / ' + n2(M.far) + '%</dd></div>' +
-      '<div class="vs-def"><dt>주차</dt><dd>지상 ' + M.groundStalls + ' / 지하 ' + M.underCap + ' · 총 ' + M.planTotal + '대</dd></div>' +
       (M.warnings.length ? '<div class="vs-def"><dt>계획 상태</dt><dd class="wn">확인 필요 ' + M.warnings.length + '건</dd></div>' : '') +
-      fold("상세 항목 " + (M.warnings.length ? 6 : 7) + "개 더 보기", "전용률·코어·높이",
+      fold("상세 항목 더 보기", "면적·주차·높이",
         (M.warnings.length ? '' : '<div class="vs-def"><dt>계획 상태</dt><dd>상한 이내</dd></div>') +
+        '<div class="vs-def"><dt>건축면적</dt><dd>' + p2m(M.foot) + '</dd></div>' +
+        '<div class="vs-def"><dt>전체 연면적</dt><dd>' + p2m(M.total) + '</dd></div>' +
+        '<div class="vs-def"><dt>건폐율 / 용적률</dt><dd>' + n2(M.bcr) + '% / ' + n2(M.far) + '%</dd></div>' +
+        '<div class="vs-def"><dt>주차</dt><dd>지상 ' + M.groundStalls + ' / 지하 ' + M.underCap + ' · 총 ' + M.planTotal + '대</dd></div>' +
         '<div class="vs-def"><dt>전용률(가정)</dt><dd>' + Math.round(profileOf().eff * 100) + '% · 코어율 ' + n1(profileOf().core * 100) + '%</dd></div>' +
         '<div class="vs-def"><dt>용적률 산정면적</dt><dd>' + p2m(M.farArea) + '</dd></div>' +
         '<div class="vs-def"><dt>전용(추정)</dt><dd>' + p2m(M.netGround) + '</dd></div>' +
@@ -2578,7 +2580,7 @@
     /* 주차 */
     $("#vs-panel-park").innerHTML =
       '<div class="vs-gauge" style="margin-bottom:10px">' +
-        '<div><span>계획 주차</span><strong>' + M.planTotal + '대</strong><em>지상 ' + M.groundStalls + ' · 지하 ' + M.underCap + '</em></div>' +
+        '<div><span>계획 주차</span><strong>' + M.planTotal + '대</strong></div>' +
         (M.capOn ? '<div><span>설치 상한</span><strong class="' + (M.planTotal > M.parkMax ? "up" : "") + '">' + M.parkMax + '대</strong><em>' + (M.planTotal > M.parkMax ? (M.planTotal - M.parkMax) + '대 넘음' : '상한 안') + ' · 최소 ' + M.need + '대 · 일반 기준 ' + M.needGeneral + '대</em></div>' : '<div><span>법정 필요(간이)</span><strong class="' + (M.short > 0 ? "up" : "") + '">' + M.need + '대</strong><em>' + (M.short > 0 ? M.short + '대 부족' : "충족") + '</em></div>') +
       '</div>' +
       (function () {
@@ -3666,8 +3668,10 @@
       '<tr class="sum"><td>지하 소계</td><td></td><td></td><td>-</td><td>-</td><td>' + U(M.bTotal) + '</td><td>' + U(M.bTotal) + '</td></tr>' +
       '<tr class="total"><td>전체 합계</td><td></td><td></td><td>' + U(M.netGround) + '</td><td>' + U(M.coreTotal) + '</td><td>' + U(M.bTotal) + '</td><td>' + U(M.total) + '</td></tr>' +
       '</tbody></table>' +
-      '<p class="vs-note vs-wide">면적 단위: ' + (u === "m2" ? "㎡" : "평") + ' (위 토글로 전환). 전용(추정) + 층공용(코어) = 지상 층전체 · 지하는 주차·설비 면적으로 구분했습니다. ' +
-      (bNotes.length ? '지하 깊이는 표의 높이 열과 같은 값(지표면 기준 누적, ' + bNotes.join(" · ") + ')입니다.' : '') + '</p>';
+      // 표 아래 안내는 ⊕ 버튼 뒤에 접어 둔다(기본 닫힘)
+      '<div class="vs-area-foot"><button type="button" class="dc-info-toggle" aria-expanded="false" aria-controls="vs-area-note" aria-label="층별 면적표 안내 보기"></button><span class="dc-info-lbl">면적표 안내</span>' +
+      '<div class="dc-info-body" id="vs-area-note" hidden><p>면적 단위: ' + (u === "m2" ? "㎡" : "평") + ' (위 토글로 전환). 전용(추정) + 층공용(코어) = 지상 층전체 · 지하는 주차·설비 면적으로 구분했습니다. ' +
+      (bNotes.length ? '지하 깊이는 표의 높이 열과 같은 값(지표면 기준 누적, ' + bNotes.join(" · ") + ')입니다.' : '') + '</p></div></div>';
     // 상단 요약 문구(지상·지하·합계)는 표 아래 소계 행과 겹쳐 제거했다 — 헤더에는 제목과 평/㎡ 토글만 둔다
   }
 
@@ -5212,9 +5216,12 @@
     api.warn.textContent = "";
     api.state = "ok";
     api.note.innerHTML =
-      '<p class="vs-note"><b>주변 도로와 건물은 실제와 다를 수 있음</b></p>' +
-      '<p class="vs-note">AI 이미지의 층수·후퇴선·차량 진입은 3D 매스·면적표와 대조해 주세요. 계산의 기준은 3D 매스와 면적표입니다.</p>' +
-      '<p class="vs-note">' + "AI 외관 이미지 생성 · 약 " + secs + "초 · 45초에 1장" + '</p>';
+      '<div class="vs-area-foot"><button type="button" class="dc-info-toggle" aria-expanded="false" aria-controls="vs-ext-note" aria-label="AI 외관 이미지 안내 보기"></button><span class="dc-info-lbl">이미지 안내</span>' +
+      '<div class="dc-info-body" id="vs-ext-note" hidden>' +
+        '<p><b>주변 도로와 건물은 실제와 다를 수 있음</b></p>' +
+        '<p>AI 이미지의 층수·후퇴선·차량 진입은 3D 매스·면적표와 대조해 주세요. 계산의 기준은 3D 매스와 면적표입니다.</p>' +
+        '<p>' + "AI 외관 이미지 생성 · 약 " + secs + "초 · 45초에 1장" + '</p>' +
+      '</div></div>';
     api.save.hidden = false;
     api.save.href = url;
     api.save.setAttribute("download", "AI외관_" + safeFileName(S.addr) + ".jpg");

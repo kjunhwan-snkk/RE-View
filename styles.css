@@ -494,6 +494,31 @@ button, input, select { font-family: inherit; }
 .dc-map-grip:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
 body.dc-map-resizing, body.dc-map-resizing * { cursor: ns-resize !important; -webkit-user-select: none; user-select: none; }
 
+/* ========== ⊕ 정보 버튼 (작은 연한 회색 원형 +, 누르면 ×로 돌아가며 세부 근거를 펼침) ========== */
+.dc-info-toggle {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; flex-shrink: 0;
+  border: 1px solid var(--line); background: var(--paper); color: var(--muted);
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; vertical-align: middle;
+  transition: transform .16s, color .12s, border-color .12s, background .12s;
+}
+.dc-info-toggle::before { content: "+"; display: block; margin-top: -1px; }
+.dc-info-toggle::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }   /* 터치 영역을 넓힌다 */
+.dc-info-toggle[aria-expanded="true"] { transform: rotate(45deg); color: var(--ink); border-color: #b9c9c0; background: #f4f7f5; }
+@media (hover: hover) { .dc-info-toggle:hover { color: var(--ink); border-color: #b9c9c0; } }
+.dc-info-toggle:focus { outline: none; }
+.dc-info-toggle:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+.dc-info-body {
+  margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: var(--radius-btn);
+  background: #f7faf8; color: var(--fc-label); font-size: var(--fs-caption); line-height: 1.55;
+  text-align: left; white-space: normal; font-weight: 500;
+}
+.dc-info-body[hidden] { display: none !important; }
+.dc-info-body p + p { margin-top: 4px; }
+.dc-info-lbl { font-size: var(--fs-caption); color: var(--muted); font-weight: 600; }
+.dc-info-foot, .vs-area-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.dc-info-foot .dc-info-body, .vs-area-foot .dc-info-body { flex: 1 1 100%; margin-top: 2px; }
+
 /* ========== Modal (Building / Deal Detail) ========== */
 .dc-modal-backdrop {
   position: fixed; inset: 0; z-index: 200;

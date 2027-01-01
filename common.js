@@ -1914,5 +1914,46 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initMotion);
   else initMotion();
 
+  // ⊕ 정보 버튼: 작은 연한 회색 원형 + 를 누르면 세부 근거·안내를 펼치고 다시 누르면 접는다(+가 돌아 × 가 된다).
+  // HTML: <button class="dc-info-toggle" aria-expanded="false" aria-controls="some-id"></button><div class="dc-info-body" id="some-id" hidden>…</div>
+  DC.infoBodyOf = function (btn) {
+    if (!btn) return null;
+    var id = btn.getAttribute("aria-controls");
+    if (id) return document.getElementById(id);
+    var n = btn.nextElementSibling;
+    while (n && !(n.classList && n.classList.contains("dc-info-body"))) {
+      if (n.matches && n.matches(".dc-info-toggle")) return null;
+      n = n.nextElementSibling;
+    }
+    return n && n.classList && n.classList.contains("dc-info-body") ? n : null;
+  };
+  DC.setInfo = function (btn, body, on) {
+    if (!btn || !body) return;
+    var open = on == null ? body.hidden : !!on;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    var lbl = btn.getAttribute("data-label");
+    if (lbl) btn.setAttribute("aria-label", lbl + (open ? " 접기" : " 보기"));
+    if (open) {
+      body.hidden = false;
+      if (!DC.reducedMotion() && body.animate) {
+        try { body.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: 160, easing: DC.EASE || "ease-out" }); } catch (e) {}
+      }
+    } else {
+      body.hidden = true;
+    }
+  };
+  DC.initInfoToggles = function () {
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest(".dc-info-toggle") : null;
+      if (!t || t.disabled) return;
+      var body = DC.infoBodyOf(t);
+      if (!body) return;
+      e.preventDefault();
+      DC.setInfo(t, body, body.hidden);
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", DC.initInfoToggles);
+  else DC.initInfoToggles();
+
   window.DC = DC;
 })(window);

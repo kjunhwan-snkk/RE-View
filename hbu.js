@@ -177,11 +177,23 @@
 
     renderRent(rMain.T12);
 
-    // 판정 (오피스 기준)
+    // 판정 (오피스 기준) — 기본은 짧은 판정 한 줄만, 근거 문장은 ⊕ 뒤에 접어 둔다
     var vd = el("hb-verdict"), t12 = rMain.T12, v = verdictOf(t12);
     vd.className = "hb-verdict" + (v && v.cls ? " " + v.cls : "");
-    if (v) vd.textContent = "땅 시세 " + money(L.low) + "~" + money(L.high) + " → 오피스 목표 " + money(t12.target) + " · 한계 " + money(t12.limit) + " → " + v.text + ". 자기 돈 이자 " + state.eq + "% 기준입니다.";
-    else vd.textContent = t12 && t12.ok && t12.range ? "매입가가 범위로만 나와서 살 만한지는 판정하지 않습니다. 새 건물 거래나 임대 자료로 완공가치를 먼저 확인해 주세요." : "이 지역·이 땅은 매입가를 내지 않아 판정도 하지 않습니다. 지을 수 있는 규모와 인허가 점검표까지만 봐 주세요.";
+    var vdDetail = "", vdShort = "";
+    if (v) {
+      vdShort = esc(v.text);
+      vdDetail = "땅 시세 " + money(L.low) + "~" + money(L.high) + " → 오피스 목표 " + money(t12.target) + " · 한계 " + money(t12.limit) + " → " + esc(v.text) + ". 자기 돈 이자 " + state.eq + "% 기준입니다.";
+    } else if (t12 && t12.ok && t12.range) {
+      vdShort = "판정 보류";
+      vdDetail = "매입가가 범위로만 나와서 살 만한지는 판정하지 않습니다. 새 건물 거래나 임대 자료로 완공가치를 먼저 확인해 주세요.";
+    } else {
+      vdShort = "판정 안 함";
+      vdDetail = "이 지역·이 땅은 매입가를 내지 않아 판정도 하지 않습니다. 지을 수 있는 규모와 인허가 점검표까지만 봐 주세요.";
+    }
+    vd.innerHTML = '<b class="hb-verdict-tag">' + vdShort + '</b>' +
+      '<button type="button" class="dc-info-toggle" aria-expanded="false" aria-controls="hb-verdict-more" aria-label="판정 근거 보기"></button>' +
+      '<div class="dc-info-body" id="hb-verdict-more" hidden>' + vdDetail + '</div>';
     el("hb-changed").hidden = !isChanged();
   }
 
@@ -243,8 +255,8 @@
       h += '<div class="hb-item-main neg">법에서 막힘 — ' + esc(bt[0]) + "</div>";
       h += '<div class="hb-item-sub">' + esc(bt[1]) + "</div>";
     } else if (t.noAmount) {
-      h += '<div class="hb-item-main note">' + esc(t.noAmountNote) + "</div>";
-      h += '<div class="hb-item-sub">완공가치는 수전 MW, 공사비는 IT Load MW 기준이라 기준이 달라 금액을 표시하지 않습니다.</div>';
+      // 카드는 짧은 한 줄만 — 자세한 기준 설명은 모달 안쪽에만 둔다
+      h += '<div class="hb-item-main note">기준 구분 필요 · 금액 미표시</div>';
     } else if (!main.ok) {
       h += '<div class="hb-item-main neg">금액 산출 안 함</div>';
       h += '<div class="hb-item-sub">' + esc([stopText(main), size].filter(Boolean).join(" · ")) + "</div>";
@@ -410,7 +422,8 @@
     if (t.sizeNote) h += '<p class="hb-m-src"><b>면적·규모 권장선</b> ' + esc(t.sizeNote) + "</p>";
     h += "</div>";
 
-    h += '<p class="hb-m-foot">' + esc(D.meta.disclaimer) + " · 기준일 " + esc(D.meta.asOf) + " (" + esc(D.meta.version) + ") · 계산식 " + esc(D.meta.formula) + "</p>";
+    // 하단 공통 고지는 페이지 푸터와 겹쳐 모달에는 기준일·계산식만 짧게
+    h += '<p class="hb-m-foot">기준일 ' + esc(D.meta.asOf) + " (" + esc(D.meta.version) + ") · 계산식 " + esc(D.meta.formula) + "</p>";
     return h;
   }
 

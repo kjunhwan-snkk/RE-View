@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701012300" />
+<link rel="stylesheet" href="styles.css?v=202701012400" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -41,6 +41,7 @@
     padding: 5px 11px; border-radius: var(--radius-btn); font-size: var(--fs-label); font-weight: 600; color: var(--fc-label);
     box-shadow: var(--shadow-sm);
   }
+  .ad-map-hint:empty { display: none; }
   .dc-rad-lbl {
     background: rgba(255,255,255,.94); border: 1.5px solid #006839; color: #0b4d31;
     font-size: 10.5px; font-weight: 800; line-height: 1.25; padding: 1px 6px; border-radius: 999px;
@@ -496,6 +497,17 @@
     .ad-tbl td, .ad-tbl th { padding: 4px 6px; }
     .ad-newd > div { padding: 5px 0; }
   }
+  /* ===== 모바일 폰트 통일: 숫자·제목 크기를 가지런히, 강조는 크기 대신 3색(진한 초록·빨강/주황·연한 회색)으로. PC 화면은 그대로 ===== */
+  @media (max-width: 900px) {
+    .ad-title { font-size: 15px; }                 /* 페이지 제목 */
+    .ov-hero-v { font-size: 18px; }                /* 최상단 대표 값 1개만 18px */
+    .ov-hero-v small { font-size: 12px; }
+    .dc-hero-val { font-size: 17px; }
+    .k3 b, .ad-kpi strong, .kpi-val { font-size: 14px; }   /* KPI·요약 숫자 */
+    .sth h2, .sth h3 { font-size: 15px; }
+    .ad-fold > summary, a.ad-fold { font-size: 14px; }
+    .rep-sheet h2.rep-addr { font-size: 15px; }
+  }
 </style>
 </head>
 <body>
@@ -511,7 +523,6 @@
         <button type="submit">검색</button>
       </form>
       <div class="dc-suggest" id="ad-suggest" hidden></div>
-      <div class="ad-map-hint" id="ad-map-hint">대상지 요약과 주변 시장 정보를 확인하세요</div>
     </div>
 
     <!-- 지도 위 · 좌측 끝 표시 설정(접이식) -->
@@ -590,14 +601,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701012300"></script>
+<script src="common.js?v=202701012400"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701012300"></script>
-<script src="adjust.js?v=202701012300"></script>
+<script src="udp.js?v=202701012400"></script>
+<script src="adjust.js?v=202701012400"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -639,6 +650,14 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   };
 
   var MAP = { map: null, ready: false, cad: null, iw: null, markers: [], circles: [] };
+  // 지도 위 안내줄: 상단 고정 기본 안내문은 없앴고, 탭별로 필요한 짧은 안내만 남긴다
+  function setHint(t) { var h = document.getElementById("ad-map-hint"); if (h) h.textContent = t; }
+  function initMapHint() {
+    var box = document.querySelector(".ad-search-box");
+    if (!box || document.getElementById("ad-map-hint")) return;
+    var h = document.createElement("div"); h.className = "ad-map-hint"; h.id = "ad-map-hint"; box.appendChild(h);
+  }
+  initMapHint();   // 기본 글자는 없음(빈 칸은 CSS :empty 로 숨김) — 탭별 짧은 안내가 필요할 때만 생긴다
   var DC_TOAST_TIMER = 0;
   var DC_LAST_PIN_CLICK = 0;   // 사례비교 핀 클릭 직후의 지도 click 이벤트 무시용
 
@@ -2622,11 +2641,11 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     if (!MAP.ready) return;
     clearMap();
     if (!S.hasTarget || !S.targetDeal || S.lookupState !== "ok") {
-      DC.$("#ad-map-hint").textContent = S.lookupState === "masked"
+      setHint(S.lookupState === "masked"
         ? "지번이 비공개된 거래입니다 · 동 단위로만 확인할 수 있습니다"
         : (S.lookupState === "notfound" || S.lookupState === "error")
           ? "대상지를 확인하지 못했습니다 · 주소를 다시 확인하거나 지도에서 필지를 클릭하세요"
-          : "지도에서 위치를 클릭하거나 주소·지번을 검색하세요";
+          : "지도에서 위치를 클릭하거나 주소·지번을 검색하세요");
       return;
     }
 
@@ -2640,7 +2659,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
     if (S.radiusOn) drawRadiusCircles(tLL, S.targetLat, S.targetLng);
 
     if (S.tab === "overview") {
-      DC.$("#ad-map-hint").textContent = "대상지 요약과 주변 시장 정보를 확인하세요";
+      setHint("");
       var iwHtml =
         '<div style="padding:12px 14px;min-width:210px;font-family:var(--font-sans)">' +
           '<div class="fs-body" style="font-weight:800; color:#112b23">' + DC.esc(S.targetDeal.shortAddr) + '</div>' +
@@ -2667,16 +2686,16 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
         setTimeout(bindTargetIw, 30);
       }
     } else if (S.tab === "deals") {
-      DC.$("#ad-map-hint").textContent = "실거래 탭 · 지도 번호와 아래 거래가 연결됩니다";
+      setHint("실거래 탭 · 지도 번호와 아래 거래가 연결됩니다");
       // 필지 추가 모드에서는 거래 핀을 그리지 않는다(지도 클릭 = 필지 선택)
       var list = S.parcelPickMode ? [] : nearbyWithin(S.dcRadiusM, 3).slice(0, 60);
       list.forEach(function (x, i) {
         addNumberedPin(x, i + 1, false);
       });
     } else if (S.tab === "stats") {
-      DC.$("#ad-map-hint").textContent = (S.targetDeal.sgName || "") + " 최근 1년 시장 통계";
+      setHint((S.targetDeal.sgName || "") + " 최근 1년 시장 통계");
     } else if (S.tab === "report") {
-      DC.$("#ad-map-hint").textContent = "리포트 · 인쇄하거나 PDF로 저장하세요";
+      setHint("리포트 · 인쇄하거나 PDF로 저장하세요");
       var listDcR = S.parcelPickMode ? [] : nearbyForDc(S.dcRadiusM, S.dcYears).slice(0, 40);
       var pinNoR = 0;
       listDcR.forEach(function (x) {
@@ -2686,7 +2705,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       // 비교사례 후보 핀: 선택/미선택을 스타일로 구분, 핀 탭으로 선택↔해제(필지 추가 모드에서는 숨김)
       var pinsDc = S.parcelPickMode ? [] : dcPinList();
       var cntPick = selectedPickCount();
-      DC.$("#ad-map-hint").textContent = "핀을 눌러 선택·해제 · 사례 " + cntPick + "/10개 선택 · 반경 " + S.dcRadiusM + "m";
+      setHint("핀을 눌러 선택·해제 · 사례 " + cntPick + "/10개 선택 · 반경 " + S.dcRadiusM + "m");
       pinsDc.forEach(function (p) {
         addDcPickPin(p.x, p.num, !!S.selectedPicks[dealKey(p.x.deal)]);
       });
@@ -2939,7 +2958,6 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
       var flowHtml =
         '<details class="ad-fold" id="ov-fold"><summary>근거·사례 보기 <span>산출 근거 · 표 · 지도</span>' + DC.icoChev + '</summary><div class="ad-fold-b">' +
           '<div class="ov-kv">' +
-            '<span>250m 중위</span><b class="num">' + DC.fmtPppShort(med250) + '</b>' +
             '<span>최근 1년 거래</span><b class="num">' + flow.recentN + '건</b>' +
             '<span>대상지 접도</span><b>' + (d.roadFlag ? '도로 ' + DC.esc(d.roadFlag) : '미확인') + '</b>' +
           '</div>' +
@@ -2947,7 +2965,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
               '<ul class="fs-label">' +
                 '<li>비교사례를 보정하기 위해 주변 <b>반경 ' + ovR + 'm·최근 3년</b> 범위로 넓혀 반영했습니다.</li>' +
                 '<li>장기 표본(반경 ' + ovR + 'm·최근 5년)은 거래 시점이 달라 참고값으로 보아야 합니다.' + (flow.wideQ25 ? ' (장기 중위 범위 ' + DC.fmtPppShort(flow.wideQ25) + '~' + DC.fmtPppShort(flow.wideQ75) + ')' : '') + '</li>' +
-                (flow.n ? '<li>반경 ' + ovR + 'm 유효거래 <b>' + flow.n + '건</b> 중 최근 1년은 ' + flow.recentN + '건이며, 최근 거래는 ' + DC.fmtPppShort(flow.q25) + '~' + DC.fmtPppShort(flow.q75) + '에 주로 형성되어 있습니다.</li>' : '<li>반경 ' + ovR + 'm에 비교할 토지 거래가 없습니다. 반경을 넓혀 확인해 주세요.</li>') +
+                (flow.n ? '<li>반경 ' + ovR + 'm 유효거래 <b>' + flow.n + '건</b> 중 최근 1년은 ' + flow.recentN + '건입니다.</li>' : '<li>반경 ' + ovR + 'm에 비교할 토지 거래가 없습니다. 반경을 넓혀 확인해 주세요.</li>') +
                 (gapTxt ? '<li>' + gapTxt + '</li>' : '') +
               '</ul>' +
             '</div>' +
@@ -3747,10 +3765,10 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
         }
         if (UDP.tap(lat, lng)) return;
         if (!S.hasTarget) {
-          DC.$("#ad-map-hint").textContent = "클릭한 위치 주소를 확인하고 있습니다...";
+          setHint("클릭한 위치 주소를 확인하고 있습니다...");
           DC.reverseGeocode(lat, lng, function (res) {
             if (!res || !res.addr) {
-              DC.$("#ad-map-hint").textContent = "주소를 찾지 못했습니다. 다시 클릭해 주세요.";
+              setHint("주소를 찾지 못했습니다. 다시 클릭해 주세요.");
               return;
             }
             var cleanAddr = res.jibun || res.addr;

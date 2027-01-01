@@ -960,3 +960,11 @@ body.rp-preview .rp-page {
   table.vs-table th, table.vs-table td { padding: 5px 4px; }
   #vs-panel-reason .vs-table th, #vs-panel-reason .vs-table td { padding: 4px 3px; }
 }
+
+/* ===== 모바일 폰트 통일: 숫자·제목 크기를 가지런히, 강조는 색으로 (PC는 그대로) ===== */
+@media (max-width: 820px) {
+  .vs-sum .vs-sum-top strong { font-size: 18px; }   /* 최상단 대표 값 1개만 18px */
+  .vs-sum strong, .vs-biz-kpi strong, .vs-kpi strong, .vs-gauge strong { font-size: 14px; }
+  .vs-viewer-head h2, .vs-card-head h2 { font-size: 15px; }
+  .vs-h1 { font-size: 16px; }
+}
