@@ -1014,6 +1014,143 @@
     DC.$$(".dc-edge-dock", root || document).forEach(function (dock) { DC.setEdgeDock(dock, false); });
   };
 
+  // 지도 높이 조절 손잡이(ㅡ): 아래로 끌면 지도가 커지고 위로 끌면 작아진다. 가볍게 탭하면 기본↔확대.
+  // 바뀌는 것은 지도 컨테이너 높이(보여 주는 영역)뿐 — 지도 전체 비율(축소/확대)은 건드리지 않는다.
+  // 각 페이지는 onChange에서 지도 라이브러리에 resize만 알려 중심 좌표·줌을 그대로 둔다.
+  DC.initMapResize = function (wrap, opts) {
+    if (typeof wrap === "string") wrap = document.getElementById(wrap);
+    if (!wrap) return null;
+    opts = opts || {};
+    var grip = wrap.querySelector(".dc-map-grip");
+    if (!grip) return null;
+    var KEY = "review.mapH." + (opts.key || "map");
+    var mq = window.matchMedia ? window.matchMedia(opts.mq || "(max-width: 900px)") : null;
+    var MIN_H = opts.min || 160, MAX_VH = opts.maxVh || 0.78, TAP_SCALE = opts.tapScale || 1.5;
+    var state = { active: false, h: 0 };
+    var drag = null, rafId = 0;
+
+    function isActive() { return mq ? mq.matches : true; }
+    function collapsed() { return wrap.classList.contains("map-collapsed"); }
+    function navH() { var n = document.getElementById("dc-nav"); return n ? n.offsetHeight : 0; }
+    function baseH() {   // CSS가 정한 기본 높이(--dc-map-h를 잠시 뺀 값)
+      var had = wrap.style.getPropertyValue("--dc-map-h");
+      wrap.style.removeProperty("--dc-map-h");
+      var h = wrap.getBoundingClientRect().height;
+      if (had) wrap.style.setProperty("--dc-map-h", had);
+      return h || 0;
+    }
+    function bounds() {
+      var vh = window.innerHeight || 800;
+      var b = Math.round(baseH());
+      var min = Math.min(MIN_H, b || MIN_H);
+      var max = Math.min(vh * MAX_VH, vh - navH() - 96);   // 위 메뉴·아래 내용이 최소한 보이게
+      if (!(max > min + 24)) max = min + 24;
+      return { min: Math.round(min), max: Math.round(max), base: b };
+    }
+    function save(h) { try { if (h) localStorage.setItem(KEY, String(h)); else localStorage.removeItem(KEY); } catch (e) {} }
+    function load() { var v = 0; try { v = parseFloat(localStorage.getItem(KEY) || ""); } catch (e) {} return v > 0 ? v : 0; }
+    function notify() {
+      if (!opts.onChange) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(function () { rafId = 0; try { opts.onChange(state.h); } catch (e) {} });
+    }
+    function apply(h, persist) {
+      var bd = bounds();
+      h = Math.max(bd.min, Math.min(bd.max, Math.round(h)));
+      var changed = state.h !== h || wrap.getAttribute("data-map-h") !== String(h);
+      state.h = h;
+      wrap.style.setProperty("--dc-map-h", h + "px");
+      wrap.setAttribute("data-map-h", String(h));
+      grip.setAttribute("aria-valuemin", String(bd.min));
+      grip.setAttribute("aria-valuemax", String(bd.max));
+      grip.setAttribute("aria-valuenow", String(h));
+      if (persist) save(h);
+      if (changed) notify();
+      return h;
+    }
+    function reset() {
+      var was = state.h || wrap.getAttribute("data-map-h");
+      state.h = 0;
+      wrap.style.removeProperty("--dc-map-h");
+      wrap.removeAttribute("data-map-h");
+      if (was) notify();
+    }
+    // 가볍게 탭: 지금 높이가 확대 높이보다 작으면 확대, 아니면 기본으로
+    function toggle() {
+      var bd = bounds();
+      var ex = Math.min(bd.max, Math.round(bd.base * TAP_SCALE));
+      var cur = state.h || bd.base;
+      return apply(cur < ex - 8 ? ex : bd.base, true);
+    }
+    function syncMode() {
+      var on = isActive();
+      state.active = on;
+      wrap.classList.toggle("dc-map-resizable", on);
+      var s = on ? load() : 0;
+      if (s) apply(s, false); else reset();
+    }
+
+    function onDown(e) {
+      if (!state.active || collapsed()) return;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      var pid = e.pointerId;
+      drag = { pid: pid, startY: e.clientY, startH: state.h || baseH(), moved: false, t0: Date.now() };
+      try { grip.setPointerCapture(pid); } catch (err) {}
+      grip.classList.add("dragging");
+      document.body.classList.add("dc-map-resizing");
+      e.preventDefault();
+    }
+    function onMove(e) {
+      if (!drag || e.pointerId !== drag.pid) return;
+      var dy = e.clientY - drag.startY;
+      if (!drag.moved && Math.abs(dy) < 5) return;       // 5px 미만은 아직 탭 후보
+      drag.moved = true;
+      e.preventDefault();
+      apply(drag.startH + dy, false);
+    }
+    function onUp(e) {
+      if (!drag || (e && e.pointerId != null && e.pointerId !== drag.pid)) return;
+      var d = drag;
+      drag = null;
+      grip.classList.remove("dragging");
+      document.body.classList.remove("dc-map-resizing");
+      try { grip.releasePointerCapture(d.pid); } catch (err) {}
+      if (!d.moved && Date.now() - d.t0 < 450) { toggle(); return; }
+      if (d.moved) save(state.h);
+    }
+    function onKey(e) {
+      if (!state.active || collapsed()) return;
+      var bd = bounds(), cur = state.h || bd.base, next = 0;
+      if (e.key === "ArrowDown") next = cur + 24;
+      else if (e.key === "ArrowUp") next = cur - 24;
+      else if (e.key === "Home") next = bd.min;
+      else if (e.key === "End") next = bd.max;
+      else return;
+      e.preventDefault();
+      apply(next, true);
+    }
+
+    grip.addEventListener("pointerdown", onDown);
+    grip.addEventListener("pointermove", onMove);
+    grip.addEventListener("pointerup", onUp);
+    grip.addEventListener("pointercancel", onUp);
+    grip.addEventListener("keydown", onKey);
+    if (mq) {
+      if (mq.addEventListener) mq.addEventListener("change", syncMode);
+      else if (mq.addListener) mq.addListener(syncMode);
+    }
+    window.addEventListener("resize", function () { if (state.active && state.h) apply(state.h, false); });
+    window.addEventListener("orientationchange", function () { if (state.active && state.h) apply(state.h, false); });
+    syncMode();
+    return {
+      toggle: toggle,
+      apply: function (h) { return apply(h, true); },
+      reset: function () { reset(); save(0); },
+      bounds: bounds,
+      current: function () { return state.h; }
+    };
+  };
+
   // Building & Deal Detail Modal:
   // Left col: 매매가 / 토지 평단가 / 건물 평단가
   // Right col: 토지 면적 / 연면적 / 규모 (PNU 제외, 평 단위만)

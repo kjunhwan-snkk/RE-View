@@ -278,3 +278,10 @@
 
 /* 03 · 임대 수익률 막대는 너비가 바뀔 때 부드럽게 */
 .hb-bar-fill { transition: width .22s var(--mo-ease); }
+
+/* ===== 모바일: 결과 표·목록의 세로 간격을 층별 면적표(약 26px) 수준으로 촘촘하게 통일한다. PC 화면은 그대로 ===== */
+@media (max-width: 639px) {
+  .hb-m-tbl th, .hb-m-tbl td { padding: 4px 8px; }
+  .hb-m-list li { padding: 6px 10px; }
+  .hb-m-sec { margin-top: 10px; }
+}

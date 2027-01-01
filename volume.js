@@ -3668,7 +3668,7 @@
       '</tbody></table>' +
       '<p class="vs-note vs-wide">면적 단위: ' + (u === "m2" ? "㎡" : "평") + ' (위 토글로 전환). 전용(추정) + 층공용(코어) = 지상 층전체 · 지하는 주차·설비 면적으로 구분했습니다. ' +
       (bNotes.length ? '지하 깊이는 표의 높이 열과 같은 값(지표면 기준 누적, ' + bNotes.join(" · ") + ')입니다.' : '') + '</p>';
-    $("#vs-area-sum").textContent = "지상 " + n0(pyeong(M.farArea)) + "평 · 지하 " + n0(pyeong(M.bTotal)) + "평 · 합계 " + n0(pyeong(M.total)) + "평";
+    // 상단 요약 문구(지상·지하·합계)는 표 아래 소계 행과 겹쳐 제거했다 — 헤더에는 제목과 평/㎡ 토글만 둔다
   }
 
   /* ---------------- 사업수지 ---------------- */
@@ -6027,6 +6027,23 @@
     DC.renderNav("volume");
     S.params = null;
     bindStatic();
+    // 지도(미리보기) 아래 ㅡ 높이 조절 손잡이: 무대 높이만 바꾸고 지도 중심·줌은 그대로 둔다
+    if (DC.initMapResize) {
+      DC.initMapResize($("#vs-stage"), {
+        key: "volume", mq: "(max-width: 820px)",
+        onChange: function () {
+          if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
+          if (S.view === "3d" && R3.renderer) {
+            var host = $("#vs-3d");
+            R3.renderer.setSize(host.clientWidth, host.clientHeight, false);
+            R3.camera.aspect = host.clientWidth / host.clientHeight;
+            R3.camera.updateProjectionMatrix();
+            R3.renderer.render(R3.scene, R3.camera);
+          }
+          if (S.view === "plan" || S.view === "parking") renderSvg();
+        }
+      });
+    }
     renderKpis();          // 주소 입력 전: KPI 대신 안내 카드, 상단 저장/출력 버튼 숨김
 
     var q = new URLSearchParams(location.search);

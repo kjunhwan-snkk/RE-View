@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="시장분석 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 시장 흐름, 월별 거래량 및 시군구 비교" />
-<link rel="stylesheet" href="styles.css?v=202701012100" />
+<link rel="stylesheet" href="styles.css?v=202701012300" />
 <style>
   .st { --up: #c93a2c; --dn: #2a62c9; max-width: 1080px; margin: 0 auto; padding: 0 14px 60px; }
   .chg.dn { color: #2a62c9; }
@@ -141,6 +141,11 @@
   }
   @media (max-width: 820px) { .st-col { display: contents; } #st-dong { order: 3; } }
   @media (max-width: 370px) { .st-r.sg { grid-template-columns: 16px minmax(50px, 1fr) 48px 32px 58px 56px; } .st-sp { width: 46px; } .st .sg-seg button { padding: 0 7px; } }
+  /* ===== 모바일: 표 행의 세로 간격을 층별 면적표(약 26px) 수준으로 촘촘하게. 누를 수 있는 순위 행(.st-r, 40px)은 터치 영역 유지 ===== */
+  @media (max-width: 820px) {
+    .st-tbl th, .st-tbl td { padding: 4px 8px; }
+    .st-tbl th { padding-top: 5px; padding-bottom: 5px; }
+  }
 </style>
 </head>
 <body>
@@ -194,8 +199,8 @@
 </footer>
 <div id="sheet"></div>
 
-<script src="common.js?v=202701012100"></script>
-<script src="cond.js?v=202701012100"></script>
+<script src="common.js?v=202701012300"></script>
+<script src="cond.js?v=202701012300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);

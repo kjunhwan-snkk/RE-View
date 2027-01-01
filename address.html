@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="가격검토 · 알이뷰 REview" />
 <meta property="og:description" content="대상지 실거래 내역, 반경 250·500·750m 비교 및 비준가격 산출" />
-<link rel="stylesheet" href="styles.css?v=202701012100" />
+<link rel="stylesheet" href="styles.css?v=202701012300" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .ad-shell { display: flex; height: calc(100vh - var(--nav-h)); width: 100%; }
@@ -220,9 +220,10 @@
   }
 
   @media (max-width: 900px) {
-    html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
+    /* overflow-x: clip — hidden은 스크롤 컨테이너를 만들어 상단 메뉴(sticky)를 풀어 버린다 */
+    html, body { height: auto; overflow: visible; overflow-x: clip; }
     .ad-shell { flex-direction: column; height: auto; }
-    .ad-map-wrap { height: 44vh; min-height: 290px; flex: none; }
+    .ad-map-wrap { height: var(--dc-map-h, max(38.4vh, 288px)); min-height: 160px; flex: none; }
     .ad-panel { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--line); }
     .ad-body { overflow: visible; }
     .ad-search-box { width: calc(100% - 28px); }
@@ -297,7 +298,7 @@
   @media (max-width: 900px) {
     .ad-map-hint { display: none !important; }
     .ad-pick-banner { top: 58px; bottom: auto; left: 10px; right: 10px; transform: none; width: auto; max-width: none; }
-    .ad-map-wrap { height: 32vh; min-height: 240px; }
+    .ad-map-wrap { height: var(--dc-map-h, max(38.4vh, 288px)); min-height: 160px; }
     .ad-map-wrap.map-collapsed { height: 56px; min-height: 56px; }
     .ad-search-box { top: 10px; left: 10px; width: calc(100% - 20px); }
     /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
@@ -314,6 +315,7 @@
   }
   @media (max-width: 900px) {
     .ad-map-wrap.map-collapsed .dc-edge-dock { display: none; }
+    .ad-map-wrap.map-collapsed .dc-map-grip { display: none; }
     .ad-map-wrap.map-collapsed .ad-search-box { width: calc(100% - 114px); }
     .ad-map-wrap.map-collapsed .ad-map-expand { display: inline-flex; align-items: center; }
   }
@@ -321,7 +323,7 @@
     #btn-map-collapse { display: none !important; }
     .ad-map-expand { display: none !important; }
   }
-  @media print { .dc-edge-dock, .ad-map-expand { display: none !important; } }
+  @media print { .dc-edge-dock, .dc-map-grip, .ad-map-expand { display: none !important; } }
 
   /* 모바일 하단 시트 (지도 정보창 대체) */
   .ad-sheet {
@@ -485,6 +487,15 @@
     .rep-sheet .kpi-row-4 .kpi:nth-child(3) { border-left: 0; } .rep-sheet .kpi-row-4 .kpi:nth-child(n+3) { border-top: 1px solid #e4ede7; }
   }
   .ov-hero-b:focus-visible, .pl-add:focus-visible, .nv button:focus-visible, .pk-n button:focus-visible, .ad-fold > summary:focus-visible, a.ad-fold:focus-visible, .rep-near > summary:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+  /* ===== 모바일: 표·요약 행의 세로 간격을 층별 면적표(약 26px) 수준으로 촘촘하게 통일한다. PC 화면은 그대로 ===== */
+  @media (max-width: 900px) {
+    .pl-line { min-height: 40px; }               /* 필지 줄 — 안의 ＋ 필지 버튼(34px) 터치 영역은 그대로 */
+    .dc-step-row { padding: 4px 0; }
+    .dc-ref-row { padding: 4px 0; }
+    .tb5 td, .tb5 th { padding: 4px 0; }
+    .ad-tbl td, .ad-tbl th { padding: 4px 6px; }
+    .ad-newd > div { padding: 5px 0; }
+  }
 </style>
 </head>
 <body>
@@ -555,6 +566,8 @@
       <span class="ad-pick-txt" id="ad-pick-banner-txt">지도를 클릭해 추가할 필지를 선택하세요</span>
       <button type="button" id="ad-pick-banner-cancel">취소</button>
     </div>
+    <!-- 지도 아래 ㅡ 높이 조절 손잡이: 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
+    <div class="dc-map-grip" id="ad-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="324"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
   </section>
 
   <aside class="ad-panel">
@@ -577,14 +590,14 @@
   </aside>
 </main>
 
-<script src="common.js?v=202701012100"></script>
+<script src="common.js?v=202701012300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701012100"></script>
-<script src="adjust.js?v=202701012100"></script>
+<script src="udp.js?v=202701012300"></script>
+<script src="adjust.js?v=202701012300"></script>
 <script>
 (function () {
   var params = new URLSearchParams(window.location.search);
@@ -3682,6 +3695,16 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   var mapExpandBtn = DC.$("#btn-map-expand");
   if (mapExpandBtn) {
     mapExpandBtn.onclick = function () { setMapCollapsed(false); };
+  }
+
+  // 지도 아래 ㅡ 손잡이: 컨테이너 높이만 바꾸고 지도 중심·줌은 유지한다(리사이즈만 알림)
+  if (DC.initMapResize) {
+    DC.initMapResize(document.querySelector(".ad-map-wrap"), {
+      key: "address", mq: "(max-width: 900px)",
+      onChange: function () {
+        if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
+      }
+    });
   }
 
   // 지역 조각 미리 받기: 네이버 지도 SDK를 기다리는 동안 첫 주소의 시군구 조각을 먼저 받아 둔다.

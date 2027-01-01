@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="실거래 지도 · 알이뷰 REview" />
 <meta property="og:description" content="수도권 상업용 부동산 실거래 지도 및 상세 내역" />
-<link rel="stylesheet" href="styles.css?v=202701012100" />
+<link rel="stylesheet" href="styles.css?v=202701012300" />
 <style>
   html, body { height: 100%; overflow: hidden; }
   .tx-shell {
@@ -137,14 +137,18 @@
 
 
   @media (max-width: 860px) {
-    html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
+    /* overflow-x: clip — hidden은 스크롤 컨테이너를 만들어 상단 메뉴(sticky)를 풀어 버린다 */
+    html, body { height: auto; overflow: visible; overflow-x: clip; }
     .tx-shell { flex-direction: column-reverse; height: auto; }
-    .tx-map-wrap { height: 44vh; min-height: 290px; flex: none; }
+    .tx-map-wrap { height: var(--dc-map-h, max(52.8vh, 348px)); min-height: 160px; flex: none; }
     .tx-side { width: 100%; height: auto; border-right: none; border-top: 1px solid var(--line); }
     .tx-side { padding-top: 0; overflow: visible; }
     .tx-list { overflow: visible; }
     .tx-summary-bar { border-radius: 14px 14px 0 0; margin-top: -14px; position: relative; z-index: 40; padding-top: 8px; }
-    .tx-sheet-grab { display: block; width: 36px; height: 4px; border-radius: 2px; background: #d3e0d8; margin: 0 auto 8px; }
+    /* 지도 아래 ㅡ 모양은 공통 높이 조절 손잡이(.dc-map-grip)가 대신한다 */
+    .tx-sheet-grab { display: none; }
+    /* 모바일: 상단 고정 메뉴(50px) 밑으로 표 머리글도 붙어 내려오게 */
+    .tx-table th { top: var(--nav-h); }
     .tx-side { border-top: 0; }
     .tx-cond { left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 104px); top: 14px; border-color: transparent; box-shadow: var(--shadow); }
     .tx-fbg:not([hidden]) { position: fixed; inset: 0; z-index: 105; background: rgba(17,43,35,.45); display: flex; align-items: flex-end; }
@@ -157,8 +161,17 @@
     .tx-ftitle { display: block; font-size: 17px; font-weight: 700; color: var(--brand-navy); margin-bottom: 14px; }
     .tx-sel { height: 44px; background: var(--paper); font-size: var(--fs-body); padding: 0 8px; } .tx-filter-row { margin-bottom: 9px; gap: 8px; grid-template-columns: 38px minmax(0,1fr) minmax(0,1fr); } .tx-filter-row.g2 { grid-template-columns: 38px minmax(0,1fr) 38px minmax(0,1fr); } .tx-flabel { font-size: var(--fs-label); }
     .tx-filter-more { height: 38px; padding: 0 14px; font-size: var(--fs-label); } .tx-fok { min-height: 48px; font-size: var(--fs-h3); }
-    /* 모바일: 네이버 지도 확대·축소(좌상단)와 겹치지 않게 가장자리 메뉴를 아래쪽 구석에 둔다 */
-    .tx-map-wrap .dc-edge-dock { top: auto; bottom: 34px; transform: none; }
+  }
+  /* ===== 모바일: 거래 목록·표의 세로 간격을 층별 면적표(약 26px) 수준으로 촘촘하게. 카드 전체 클릭 영역은 그대로 크다 ===== */
+  @media (max-width: 860px) {
+    .tx-table td, .tx-table th { padding: 5px 8px; }
+    .deal-card { padding: 10px 12px; }
+    .deal-card-top { margin-bottom: 4px; }
+    .deal-price-row { margin-bottom: 6px; }
+    .deal-spec-grid { padding-top: 6px; gap: 3px 10px; }
+    .deal-card-foot { margin-top: 6px; padding-top: 6px; }
+    .deal-card.dl-row { padding: 8px 0; }        /* 실거래 목록 줄 — 줄 전체가 누를 수 있는 영역(≥44px 유지) */
+    .dl-sub { margin-top: 2px; }
   }
 </style>
 </head>
@@ -273,17 +286,19 @@
     <div id="map-auth-err" hidden style="position:absolute;inset:0;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50;text-align:center">
       <div><h3 style="color:var(--brand-navy)">네이버 지도 인증 확인 필요</h3><p class="fs-body" style="color:var(--muted); margin-top:6px">Client ID 및 Web 서비스 URL 등록을 확인해 주세요.</p></div>
     </div>
+    <!-- 지도 아래 ㅡ 높이 조절 손잡이: 아래로 끌면 지도가 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
+    <div class="dc-map-grip" id="tx-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="446"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
   </section>
 </main>
 
-<script src="common.js?v=202701012100"></script>
-<script src="cond.js?v=202701012100"></script>
+<script src="common.js?v=202701012300"></script>
+<script src="cond.js?v=202701012300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
 }).catch(function () {});
 </script>
-<script src="udp.js?v=202701012100"></script>
+<script src="udp.js?v=202701012300"></script>
 <script>
 (function () {
   DC.renderNav("transactions");
@@ -820,6 +835,15 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
   DC.$("#tx-filter-more").onclick = function () { DC.cond.sheet(filteredDeals(true), S.C, setCond); };
 
   if (DC.initEdgeDocks) DC.initEdgeDocks();
+  // 지도 아래 ㅡ 손잡이: 컨테이너 높이만 바꾸고 지도 중심·줌은 유지한다(리사이즈만 알림)
+  if (DC.initMapResize) {
+    DC.initMapResize(document.querySelector(".tx-map-wrap"), {
+      key: "transactions", mq: "(max-width: 860px)",
+      onChange: function () {
+        if (MAP.map && window.naver && naver.maps) { try { naver.maps.Event.trigger(MAP.map, "resize"); } catch (e) {} }
+      }
+    });
+  }
   function updateTxDockDots() {
     var v = document.getElementById("tx-dock-view");
     var l = document.getElementById("tx-dock-layers");

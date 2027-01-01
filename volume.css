@@ -259,13 +259,13 @@ table.vs-table.vs-table-sm th, table.vs-table.vs-table-sm td { padding: 5px 5px;
   background: rgba(9, 26, 21, .6); border: 1px solid rgba(126,201,162,.32); border-radius: var(--radius-btn); padding: 4px 7px;
 }
 .vs-north svg { width: 16px; height: 16px; }
-/* 줌 도구: 오른쪽 세로 중앙 — 나침반(상단)·네이버 축척·로고(하단)와 겹치지 않게 */
+/* 줌 도구: 오른쪽 아래 모서리 — 네이버 지도 축척·로고(맨 아래)보다 위에 두고, 왼쪽 아래 손잡이(ㅡ)와 마주 보게 한다 */
 .vs-zoomtools {
-  position: absolute; right: 10px; top: 50%; bottom: auto; transform: translateY(-50%);
-  z-index: 6; display: flex; flex-direction: column; gap: 5px;
+  position: absolute; right: 10px; bottom: 48px; top: auto; transform: none;
+  z-index: 6; display: flex; flex-direction: column; gap: 4px;
 }
 .vs-zoomtools button {
-  width: 30px; height: 30px; border-radius: var(--radius-btn); border: 1px solid rgba(126,201,162,.35);
+  width: 28px; height: 28px; border-radius: var(--radius-btn); border: 1px solid rgba(126,201,162,.35);
   background: rgba(9,26,21,.74); color: #dff0e7; font-size: var(--fs-h3); font-weight: 700; cursor: pointer;
   display: flex; align-items: center; justify-content: center; padding: 0;
   box-shadow: 0 1px 4px rgba(4, 16, 12, .35); backdrop-filter: blur(3px);
@@ -782,7 +782,7 @@ body.rp-preview .rp-page {
   #vs-area-card, #vs-biz-card { grid-area: auto; }
   .vs-card-land { position: static; }
   .vs-cond-body { max-height: none; overflow: visible; }
-  .vs-canvas-wrap { height: 360px; }
+  .vs-canvas-wrap { height: var(--dc-map-h, 432px); }
   .vs-h1 { font-size: var(--fs-h2); }
   .vs-head { padding: 13px 13px; }
   .vs-kpis { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
@@ -811,7 +811,7 @@ body.rp-preview .rp-page {
 }
 @media (max-width: 420px) {
   .vs-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .vs-canvas-wrap { height: 320px; }
+  .vs-canvas-wrap { height: var(--dc-map-h, 384px); }
   /* 모바일: 주소·지번 입력칸 글자를 줄여 긴 주소가 잘리지 않게 한다 */
   .vs-search input[type=text] { font-size: 12.5px; padding: 0 9px; letter-spacing: -0.01em; }
   .vs-h1 { font-size: var(--fs-h3); }
@@ -948,3 +948,15 @@ body.rp-preview .rp-page {
 .vs-inc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .vs-inc select { width: 100%; } .vs-ctl-hint.warn { color: #8a5a00; }
 #vs-cmp { margin-top: 10px; } table.vs-cmp { min-width: 0; } table.vs-cmp small { display: block; font-weight: 500; color: var(--muted); white-space: normal; } table.vs-cmp tr.df td { font-weight: 700; } table.vs-cmp td, table.vs-cmp th { white-space: normal; }
 @media print { .vs-checks { display: none; } }
+
+/* ===== 층별 면적표 헤더: 제목 + 평/㎡ 토글만 ===== */
+.vs-area-head { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ===== 모바일: 표·요약 행의 세로 간격을 층별 면적표(약 26px)와 같은 촘촘한 수준으로 통일한다. PC 화면은 그대로 ===== */
+@media (max-width: 820px) {
+  .vs-def { padding: 5px 0; }                 /* 배치 요약 등 키-값 행 */
+  .vs-desig { padding: 4px 0; }
+  .vs-zone { padding: 7px 10px; }
+  table.vs-table th, table.vs-table td { padding: 5px 4px; }
+  #vs-panel-reason .vs-table th, #vs-panel-reason .vs-table td { padding: 4px 3px; }
+}

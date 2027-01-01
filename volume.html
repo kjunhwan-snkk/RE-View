@@ -13,8 +13,8 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="규모검토 · 알이뷰 REview" />
 <meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202701012100" />
-<link rel="stylesheet" href="volume.css?v=202701012100" />
+<link rel="stylesheet" href="styles.css?v=202701012300" />
+<link rel="stylesheet" href="volume.css?v=202701012300" />
 </head>
 <body>
 <nav id="dc-nav"></nav>
@@ -120,6 +120,8 @@
             <button type="button" id="vs-zoom-out" aria-label="축소">－</button>
             <button class="fs-caption" type="button" id="vs-zoom-fit" aria-label="전체 맞춤" >⤢</button>
           </div>          <div class="vs-3d-hint" id="vs-3d-hint" hidden>한 손가락 회전 · 두 손가락 이동·확대 · 휠 확대</div>
+          <!-- 지도(미리보기) 아래 ㅡ 높이 조절 손잡이: 아래로 끌면 커지고 위로 끌면 작아진다(탭 = 기본↔확대) -->
+          <div class="dc-map-grip vs-noprint" id="vs-grip" role="slider" tabindex="0" aria-label="지도 높이 조절 — 아래로 끌면 커지고 위로 끌면 작아집니다" aria-orientation="vertical" aria-valuemin="160" aria-valuemax="660" aria-valuenow="384"><span class="dc-map-grip-bar" aria-hidden="true"></span></div>
         </div>
         <div class="vs-viewer-foot">
           <div class="vs-legend">
@@ -164,8 +166,7 @@
       <section class="vs-card" id="vs-area-card">
         <div class="vs-card-head">
           <h2>층별 면적표</h2>
-          <div style="display:flex;align-items:center;gap:8px">
-            <span class="vs-mini" id="vs-area-sum">전용 + 층공용 + 주차·설비 = 층전체</span>
+          <div class="vs-area-head">
             <div class="vs-unit-toggle" id="vs-area-unit" role="group" aria-label="면적 단위">
               <button type="button" data-u="pyeong" class="on">평</button>
               <button type="button" data-u="m2">㎡</button>
@@ -269,9 +270,9 @@
     </div></div>
 </nav>
 
-<script src="common.js?v=202701012100"></script>
+<script src="common.js?v=202701012300"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="volume.js?v=202701012100"></script>
+<script src="volume.js?v=202701012300"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);

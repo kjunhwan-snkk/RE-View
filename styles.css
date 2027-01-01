@@ -119,7 +119,13 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { max-width: 100%; overflow-x: hidden; }
+/* overflow-x: clip — hidden과 달리 스크롤 컨테이너를 만들지 않아 상단 메뉴(position: sticky)가 스크롤해도 화면 위에 고정된다 */
+html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+/* overflow: clip 을 모르는 구형 브라우저: 상단 메뉴를 화면 고정으로 대신한다 */
+@supports not (overflow: clip) {
+  .dc-nav { position: fixed; left: 0; right: 0; top: 0; }
+  body { padding-top: var(--nav-h); }
+}
 body {
   font-family: var(--font-sans);
   font-size: var(--fs-body);
@@ -418,55 +424,75 @@ button, input, select { font-family: inherit; }
 }
 
 /* ========== Map Edge Docks (밸류맵형 좌우 끝 접이식 메뉴) ========== */
+/* 지도 좌우 가장대(세로 가운데) 대신 지도 아래쪽 양쪽 모서리에 둔다. 펼친 목록은 아래를 기준으로 위로 자란다. */
 .dc-edge-dock {
-  position: absolute; top: 50%; transform: translateY(-50%);
-  z-index: 36; display: flex; flex-direction: column; gap: 6px;
+  position: absolute; top: auto; bottom: 30px; transform: none;
+  z-index: 36; display: flex; flex-direction: column; gap: 5px;
   align-items: center; pointer-events: none;
 }
 .dc-edge-dock > * { pointer-events: auto; }
 .dc-edge-dock-left { left: 10px; align-items: flex-start; }
 .dc-edge-dock-right { right: 10px; align-items: flex-end; }
-.dc-edge-items { display: flex; flex-direction: column; gap: 6px; align-items: inherit; }
+.dc-edge-items { display: flex; flex-direction: column; gap: 5px; align-items: inherit; }
 .dc-edge-dock[data-open="false"] .dc-edge-items { display: none; }
 .dc-edge-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  height: 40px; padding: 0 13px 0 11px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 32px; padding: 0 10px 0 8px; border-radius: 999px;
   background: var(--paper); border: 1px solid var(--line); color: var(--ink);
   font-size: var(--fs-label); font-weight: 700; white-space: nowrap;
   box-shadow: var(--shadow); cursor: pointer;
   transition: background .12s, color .12s, border-color .12s;
 }
-.dc-edge-btn svg { width: 17px; height: 17px; flex-shrink: 0; opacity: .85; }
+.dc-edge-btn svg { width: 14px; height: 14px; flex-shrink: 0; opacity: .85; }
 @media (hover: hover) { .dc-edge-btn:hover { background: var(--bg); } }
 .dc-edge-btn.on { background: var(--brand-navy); color: #fff; border-color: var(--brand-navy); }
 .dc-edge-btn.on svg { opacity: 1; }
 .dc-edge-toggle {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px;
-  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
   background: var(--paper); border: 1px solid var(--line); color: var(--ink);
   box-shadow: var(--shadow); cursor: pointer; padding: 0;
   transition: background .12s, width .15s, height .15s, border-radius .15s;
 }
 @media (hover: hover) { .dc-edge-toggle:hover { background: var(--bg); } }
-.dc-edge-ico { width: 19px; height: 19px; flex-shrink: 0; }
-.dc-edge-chev { font-size: 15px; font-weight: 800; line-height: 1; color: var(--muted); display: inline-block; transition: transform .15s; }
+.dc-edge-ico { width: 16px; height: 16px; flex-shrink: 0; }
+.dc-edge-chev { font-size: 13px; font-weight: 800; line-height: 1; color: var(--muted); display: inline-block; transition: transform .15s; }
 .dc-edge-dock[data-open="true"] .dc-edge-ico { display: none; }
-.dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 34px; height: 34px; }
-.dc-edge-dock[data-open="true"] .dc-edge-chev { font-size: 18px; color: var(--ink); }
+.dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 30px; height: 30px; }
+.dc-edge-dock[data-open="true"] .dc-edge-chev { font-size: 15px; color: var(--ink); }
 /* 화살표 방향: 접힘 = 바깥쪽(› / ‹), 펼침 = 안쪽(‹ / ›) */
 .dc-edge-dock-left .dc-edge-chev { transform: rotate(0deg); }
 .dc-edge-dock-left[data-open="true"] .dc-edge-chev { transform: rotate(180deg); }
 .dc-edge-dock-right .dc-edge-chev { transform: rotate(180deg); }
 .dc-edge-dock-right[data-open="true"] .dc-edge-chev { transform: rotate(0deg); }
 .dc-edge-dot {
-  display: none; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px;
+  display: none; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px;
   border-radius: 50%; background: var(--brand-blue); border: 1.5px solid #fff;
 }
 .dc-edge-dock[data-active="true"][data-open="false"] .dc-edge-dot { display: block; }
 @media (max-width: 900px) {
-  .dc-edge-btn { height: 44px; padding: 0 14px 0 12px; }
-  .dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 44px; height: 44px; }
+  .dc-edge-btn { height: 34px; padding: 0 11px 0 9px; }
+  .dc-edge-toggle { width: 38px; height: 38px; }
+  .dc-edge-dock[data-open="true"] .dc-edge-toggle { width: 32px; height: 32px; }
 }
+
+/* ========== Map Height Grip (지도 아래 ㅡ 높이 조절 손잡이) ========== */
+/* 모바일 지도에서만 보인다(.dc-map-resizable). 아래로 끌면 지도가 커지고 위로 끌면 작아지며, 탭하면 기본↔확대. */
+.dc-map-grip {
+  display: none; position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+  z-index: 39; width: 62px; height: 24px; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, .95); border: 1px solid var(--line); border-radius: var(--radius-chip);
+  box-shadow: 0 2px 10px rgba(17, 43, 35, .20); padding: 0; cursor: ns-resize;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.dc-map-resizable .dc-map-grip { display: inline-flex; }
+.dc-map-grip-bar { display: block; width: 30px; height: 4px; border-radius: 2px; background: #6f877b; transition: background .12s, width .12s; }
+.dc-map-grip.dragging { background: #fff; border-color: var(--brand-blue-line); }
+.dc-map-grip.dragging .dc-map-grip-bar { background: var(--brand-blue); width: 38px; }
+@media (hover: hover) { .dc-map-grip:hover .dc-map-grip-bar { background: var(--brand-navy); } }
+.dc-map-grip:focus { outline: none; }
+.dc-map-grip:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
+body.dc-map-resizing, body.dc-map-resizing * { cursor: ns-resize !important; -webkit-user-select: none; user-select: none; }
 
 /* ========== Modal (Building / Deal Detail) ========== */
 .dc-modal-backdrop {
