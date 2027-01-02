@@ -21,16 +21,19 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy playwright scikit-learn
       - run: python scripts/score_model.py
+      - name: 시장 국면 가격 방향 대조
+        continue-on-error: true
+        run: python scripts/check_market_flow.py
       - name: 결과 저장
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p /tmp/out && cp data/accuracy.json data/adjust.json /tmp/out/
+          mkdir -p /tmp/out && cp data/accuracy.json data/adjust.json /tmp/out/ && { cp data/market_check.json /tmp/out/ || true; }
           for i in 1 2 3; do
             # 채점하는 동안 일일 갱신이 먼저 올라왔을 수 있어, 최신 main 위에 결과 두 파일만 얹고 버전표를 다시 만든다
             git fetch origin main && git reset --hard origin/main
-            cp /tmp/out/*.json data/ && python scripts/stamp_version.py
-            git add data/accuracy.json data/adjust.json data/version.json
+            cp /tmp/out/*.json data/ && { python scripts/build_market_flow.py || true; } && python scripts/stamp_version.py
+            git add data/accuracy.json data/adjust.json data/market_check.json data/market_flow.json data/version.json
             git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
             git commit -m "월간 채점 갱신"
             git push && exit 0

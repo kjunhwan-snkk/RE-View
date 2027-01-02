@@ -1449,6 +1449,15 @@ def main():
                 print("LANDPPP:", (r.stdout or "").strip()[:400], file=sys.stderr)
         except Exception as e:  # noqa: BLE001 - 지수 생성 실패가 실거래 갱신을 막지 않게
             print("LANDPPP_WARN:", e, file=sys.stderr)
+    # 시장분석 '시장 국면' 칸(data/market_flow.json) 갱신. 실패하면 어제 자료가 남는다(화면에 기준일이 적혀 있음).
+    if not args.dry_run:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_market_flow.py")],
+                               capture_output=True, text=True, timeout=300)
+            print("MARKET_FLOW:" if r.returncode == 0 else "MARKET_FLOW_WARN:",
+                  ((r.stdout if r.returncode == 0 else r.stderr) or "").strip()[-200:], file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 - 실패가 실거래 갱신을 막지 않게
+            print("MARKET_FLOW_WARN:", e, file=sys.stderr)
     # 홈 첫 화면 요약(data/home.json) 갱신 — deals_*.json/meta.json 을 바꾼 모든 경우(수집·역추적·이력 동기화) 뒤에 실행.
     # 실패해도 홈은 home.json 형식 검사·사후 비교로 전체 데이터 경로로 되돌아가므로 수집을 막지 않는다.
     if not args.dry_run:

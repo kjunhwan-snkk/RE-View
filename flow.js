@@ -8,15 +8,15 @@
   function hf(h) { return h.slice(2, 4) + (h.slice(4) === "H1" ? "상" : "하"); }
   function dirOf(p) { return !p || p.chg == null ? "low" : p.dir; }
   function volChg(v) { return v[1] ? v[0] / v[1] - 1 : null; }
-  /* 신호 넷: 금리, 기업심리(전국 공통), 거래량, 가격. 셋 이상이 같은 쪽이고 반대보다 많을 때만 우위라고 한다 */
+  /* 신호 넷: 금리, 기업심리(전국 공통), 거래량, 가격. 셋 이상이 같은 쪽이고, 그 구의 거래량과 가격이 둘 다 같은 쪽일 때만 우위라고 한다 */
   function judge(g) {
     var m = D.macro, r = m.rate.now - m.rate.before, s = m.sentiment.now - m.sentiment.before, v = volChg(g.vol), enough = g.vol[0] + g.vol[1] >= 40, d = dirOf(g.price);
     var S = [{ k: "금리", d: r >= .25 ? -1 : r <= -.25 ? 1 : 0, t: m.rate.before.toFixed(2) + " → " + m.rate.now.toFixed(2) + "%" },
       { k: "기업심리", d: s <= -2 ? -1 : s >= 2 ? 1 : 0, t: m.sentiment.before + " → " + m.sentiment.now },
       { k: "거래량", d: !enough || v == null ? null : v <= -.1 ? -1 : v >= .1 ? 1 : 0, t: g.vol[1] + " → " + g.vol[0] + "건" },
       { k: "가격", d: d === "low" ? null : d === "down" ? -1 : d === "up" ? 1 : 0, t: d === "low" ? "거래 부족" : pct(g.price.chg) }];
-    var n = S.filter(function (x) { return x.d === -1; }).length, u = S.filter(function (x) { return x.d === 1; }).length, k = S.filter(function (x) { return x.d != null; }).length;
-    return { S: S, call: k < 3 ? "판단 보류" : n >= 3 && n > u ? "매수자 우위" : u >= 3 && u > n ? "매도자 우위" : "균형" };
+    var n = S.filter(function (x) { return x.d === -1; }).length, u = S.filter(function (x) { return x.d === 1; }).length, both = function (d) { return S[2].d === d && S[3].d === d; };
+    return { S: S, call: S[2].d == null || S[3].d == null ? "판단 보류" : n >= 3 && both(-1) ? "매수자 우위" : u >= 3 && both(1) ? "매도자 우위" : "균형" };
   }
   function say(g, J) {
     var d = dirOf(g.price), v = volChg(g.vol), y = g.price && g.price.y2, a;
@@ -58,13 +58,17 @@
     return L.map(function (o) { var a = Number(o[1].slice(11, 15)), b = Number(o[1].slice(15)); return '<a class="fl-o" href="address.html?address=' + encodeURIComponent("서울특별시 " + D.gu[o[0]].name + " " + o[5] + " " + a + (b ? "-" + b : "")) + '"><span><b>' + (sg === "all" ? D.gu[o[0]].name + " " : "") + o[5] + " " + a + (b ? "-" + b : "") + "</b><small>" + o[2].replace(/-/g, ".") + '</small></span><span class="num">' + DC.fmtEok(o[3]) + '</span><span class="num fl-t ' + (o[4] > 1 ? "up" : "dn") + '">' + o[4].toFixed(2) + "배</span></a>"; }).join("") +
       '<p class="st-note">비슷한 거래로 만든 추정가와 견준 배수입니다. 1.4배 이상이거나 0.65배 이하인 ' + n + "건 가운데 " + L.length + "건입니다. 추정가의 오차가 " + Math.round(D.odd_err * 100) + "% 안팎이라, 값보다 이유를 찾아볼 거래로 보십시오.</p>";
   }
+  function again(p) { /* 가격검토 정식 산식으로 다시 잰 값 */
+    var a = p.ck, b = p.y2 && p.y2.ck, f = function (t, x) { return t + ' <b class="' + cls(x.chg) + '">' + pct(x.chg) + "</b> (" + pct(x.lo) + " ~ " + pct(x.hi) + ")"; };
+    return a || b ? '<p class="st-note">가격검토 산식으로 다시 재면 ' + [a && f("1년 전보다", a), b && f("2년 전보다", b)].filter(Boolean).join(" · ") + "입니다. 두 계산의 방향이 같을 때만 올랐다거나 내렸다고 적습니다.</p>" : "";
+  }
   function head(sg) {
     if (sg !== "all") {
       var g = D.gu[sg], J = judge(g), p = g.price;
       return '<div class="fl-top"><span class="fl-call ' + (J.call === "매수자 우위" ? "b" : J.call === "매도자 우위" ? "s" : "") + '">' + J.call + "</span><p>" + say(g, J) + "</p></div>" +
         '<div class="fl-sig">' + J.S.map(function (x) { return "<div><span>" + x.k + '</span><strong class="num">' + x.t + '</strong><em class="' + (x.d === -1 ? "dn" : x.d === 1 ? "up" : "") + '">' + (x.d === -1 ? "▼ 나빠짐" : x.d === 1 ? "▲ 좋아짐" : x.d === 0 ? (x.k === "가격" ? "단정 못함" : "변화 작음") : "판단 제외") + "</em></div>"; }).join("") + "</div>" +
         (p && p.s ? '<div class="fl-ch"><div class="fl-h"><b>가격 흐름 참고</b><small>첫 반기 = 100</small></div>' + chart(p) +
-          '<p class="st-note">1년 전보다 <b class="' + cls(p.chg) + '">' + pct(p.chg) + "</b> (95% 구간 " + pct(p.lo) + " ~ " + pct(p.hi) + ")" + (p.y2 ? " · 2년 전보다 <b class=\"" + cls(p.y2.chg) + '">' + pct(p.y2.chg) + "</b> (" + pct(p.y2.lo) + " ~ " + pct(p.y2.hi) + ")" : "") + ". 마지막 반기는 신고가 더 들어올 수 있습니다.</p></div>" : "");
+          '<p class="st-note">1년 전보다 <b class="' + cls(p.chg) + '">' + pct(p.chg) + "</b> (95% 구간 " + pct(p.lo) + " ~ " + pct(p.hi) + ")" + (p.y2 ? " · 2년 전보다 <b class=\"" + cls(p.y2.chg) + '">' + pct(p.y2.chg) + "</b> (" + pct(p.y2.lo) + " ~ " + pct(p.y2.hi) + ")" : "") + ". 마지막 반기는 신고가 더 들어올 수 있습니다.</p>" + again(p) + "</div>" : "");
     }
     var A = Object.keys(D.gu).map(function (c) { return D.gu[c]; }), nm = function (f) { return A.filter(f).map(function (g) { return g.name; }); }, dn = nm(function (g) { return dirOf(g.price) === "down"; }), up = nm(function (g) { return dirOf(g.price) === "up"; }), b = nm(function (g) { return judge(g).call === "매수자 우위"; }), w = A.reduce(function (s, g) { return [s[0] + g.vol[0], s[1] + g.vol[1]]; }, [0, 0]), y2 = nm(function (g) { return g.price && g.price.y2 && g.price.y2.dir === "up" && dirOf(g.price) !== "up"; });
     return '<div class="fl-top"><p>최근 1년 동안 가격이 뚜렷하게 ' + (dn.length ? "내린 구는 <b>" + dn.join(", ") + "</b>입니다" : "내린 구는 없습니다") + (up.length ? ". 오른 구는 <b>" + up.join(", ") + "</b>입니다" : ". 뚜렷하게 오른 구는 없습니다") + "." + (y2.length ? " 2년 전과 비교하면 <b>" + y2.join(", ") + "</b>가 올랐습니다." : "") + " 서울 거래는 " + w[1] + "건에서 " + w[0] + "건으로 " + Math.abs((w[0] / w[1] - 1) * 100).toFixed(0) + "% " + (w[0] < w[1] ? "줄었습니다" : "늘었습니다") + ".</p></div>" +
@@ -76,7 +80,7 @@
     el.innerHTML = '<div class="st-h"><h2>' + (sg === "all" ? "서울" : D.gu[sg].name) + ' 시장 국면</h2><small>' + D.latest.replace(/-/g, ".") + " 기준</small></div>" + head(sg) +
       '<div class="sg-seg fl-seg" role="group" aria-label="표 선택"><button type="button" data-t="gu"' + (tab === "gu" ? ' class="on"' : "") + '>구별 비교</button><button type="button" data-t="odd"' + (tab === "odd" ? ' class="on"' : "") + ">눈에 띄는 거래</button></div><div>" +
       (tab === "gu" ? '<div class="fl-list">' + guTable(sg) + '</div><button type="button" class="st-btn" data-more>25개 구 모두 보기</button>' : odd(sg)) + "</div>" +
-      '<details class="st-more"><summary>계산 방법 ' + DC.icoChev + "</summary><p>가격은 공시지가, 대지면적, 용적률, 건물 나이, 용도지역을 같게 맞춘 뒤 남는 시점의 차이입니다. 공식 지수가 아닙니다. 두 반기 모두 30건 이상이고 우연으로 보기 어려울 때(99% 구간)만 오름이나 내림으로 적습니다. 막대는 95% 구간, 가운데 선은 변화 없음입니다.</p><p>거래량은 신고가 덜 끝난 마지막 달을 빼고 " + D.vol_from + "~" + D.vol_to + "월을 1년 전 같은 달과 비교했습니다. 법인은 최근 1년 건물 거래의 법인 매수 비중, 배수는 최근 2년 거래가를 공시지가로 나눈 가운데 값입니다. 토지만의 거래는 뺐습니다. 이 칸은 화면 위의 기간·금액 조건을 따르지 않습니다.</p><p>매수자 우위는 금리, 기업심리, 거래량, 가격 가운데 셋 이상이 나빠졌을 때 적습니다. 자료: 국토교통부 실거래가, " + D.macro.rate.src + ", " + D.macro.sentiment.src + ".</p></details>";
+      '<details class="st-more"><summary>계산 방법 ' + DC.icoChev + "</summary><p>가격은 공시지가, 대지면적, 용적률, 건물 나이, 용도지역을 같게 맞춘 뒤 남는 시점의 차이입니다. 공식 지수가 아닙니다. 두 반기 모두 30건 이상이고 우연으로 보기 어려우며(99% 구간), 가격검토 산식으로 다시 재어도(95% 구간) 같은 방향일 때만 올랐다거나 내렸다고 적습니다. 막대는 95% 구간, 가운데 선은 변화 없음입니다.</p><p>거래량은 신고가 덜 끝난 마지막 달을 빼고 " + D.vol_from + "~" + D.vol_to + "월을 1년 전 같은 달과 비교했습니다. 법인은 최근 1년 건물 거래의 법인 매수 비중, 배수는 최근 2년 거래가를 공시지가로 나눈 가운데 값입니다. 토지만의 거래는 뺐습니다. 이 칸은 화면 위의 기간·금액 조건을 따르지 않습니다.</p><p>매수자 우위는 금리, 기업심리, 거래량, 가격 가운데 셋 이상이 나빠지고 그 구의 거래량과 가격이 모두 나빠졌을 때만 적습니다. 매도자 우위는 그 반대입니다. 거래가 모자라 가격이나 거래량을 비교할 수 없으면 판단을 보류합니다. 자료: 국토교통부 실거래가, " + D.macro.rate.src + ", " + D.macro.sentiment.src + ".</p></details>";
     el.onclick = function (e) {
       var t = e.target.closest("button"); if (!t) return;
       if (t.dataset.t) { tab = t.dataset.t; draw(el, sido, sg, pick); } else if (t.dataset.g) pick(t.dataset.g === sg ? "all" : t.dataset.g); else if (t.hasAttribute("data-more")) { el.querySelector(".fl-list").classList.add("all"); t.remove(); }

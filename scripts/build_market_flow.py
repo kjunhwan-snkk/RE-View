@@ -3,7 +3,8 @@
 
 구마다 다섯 가지를 낸다.
 - 반기별 가격: 공시지가·대지·용적률·연식·용도지역을 맞춘 뒤 남는 시점 차이(첫 반기 = 100). 공식 지수가 아니다.
-- 전년·2년 전 같은 반기 대비 변화와 95% 구간. 비교하는 두 반기 모두 30건 이상이고 99% 구간이 0을 벗어날 때만 오름·내림이라고 말한다.
+- 전년·2년 전 같은 반기 대비 변화와 95% 구간. 비교하는 두 반기 모두 30건 이상이고 99% 구간이 0을 벗어나며,
+  정식 산식 대조(check_market_flow.py → market_check.json)도 같은 방향일 때만 오름·내림이라고 말한다. 대조가 없으면 방향을 말하지 않는다.
 - 거래량: 신고가 덜 끝난 마지막 달을 뺀 5개월과 전년 같은 달. 토지 거래는 뺀다.
 - 법인 매수 비중: 최근 12개월 건물 거래.
 - 공시지가 배수: 최근 2년 건물 거래의 가운데 값과 25~75% 구간.
@@ -29,6 +30,15 @@ def main():
     R = [r for r in R if not g(r, 14) and r[0][:2] == "11"]; latest = max(r[3] for r in R); nm = {x[0]: x[1] for x in J("meta.json")["sgg"]}; cum = J("gongsi_growth.json")["cum"]
     macro = J("market_macro.json"); ly = int(latest[:4]); m1 = ly * 12 + int(latest[5:7]) - 2; ago = lambda k: f"{ly - k}{latest[4:]}"
     gus = {}
+    ck = J("market_check.json") if os.path.exists(os.path.join(D, "market_check.json")) else {}
+    def agree(c, p):
+        """정식 산식이 같은 방향이라고 할 때만 방향을 남긴다"""
+        k = ck.get("gu", {}).get(c, {}) if p and ck.get("cur") == p.get("cur") else {}
+        for q, x in ((p, k.get("y1")), ((p or {}).get("y2"), k.get("y2"))):
+            if not q or "dir" not in q: continue
+            if x: q["ck"] = x
+            if q["dir"] in ("up", "down") and (not x or x["dir"] != q["dir"]): q["dir"] = "none"
+        return p
     # 반기 가격
     def ok(r): return r[10] != "직거래" and not g(r, 12) and r[8] and r[9] and r[6] and g(r, 13) and gj(r) > 0
     def fit(c):
@@ -61,7 +71,7 @@ def main():
     for c in sorted({r[0][:5] for r in R}):
         S = [r for r in R if r[0][:5] == c and r[4] != "토지"]; k = [r for r in S if r[3] > ago(1) and r[11]]; m = [r[7] * 1e4 / r[8] / gj(r) for r in S if r[3] > ago(2) and ok(r)]
         q = [round(float(x), 2) for x in np.percentile(m, [25, 50, 75])] if len(m) >= 8 else None
-        gus[c] = dict(name=nm.get(c, c), price=fit(c), vol=vol[c], corp=[sum("법인" in r[11] for r in k), len(k)], mult=q and dict(q=q, n=len(m)))
+        gus[c] = dict(name=nm.get(c, c), price=agree(c, fit(c)), vol=vol[c], corp=[sum("법인" in r[11] for r in k), len(k)], mult=q and dict(q=q, n=len(m)))
     # 눈에 띄는 거래
     T = [r for r in R if r[3] > ago(2) and ok(r) and cum.get(r[0][:5], {}).get(r[3][:4]) is not None]; gl = sorted({r[0][:5] for r in T}); dl = [d for d, n in C.Counter(r[1][:10] for r in T).items() if n >= 15]; zl = sorted({r[13] for r in T})[1:]; hl = sorted({half(r[3]) for r in T})[1:]
     X = np.array([[1, math.log(gj(r)), math.log(r[8]), math.log(max(r[9] / r[8], .1)), math.log(max(int(r[3][:4]) - r[6], 0) + 1)] + [r[13] == z for z in zl] + [r[0][:5] == c for c in gl[1:]] + [r[1][:10] == d for d in dl] + [half(r[3]) == h for h in hl] for r in T], float)
