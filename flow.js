@@ -62,7 +62,7 @@
     if (sg !== "all") {
       var g = D.gu[sg], J = judge(g), p = g.price;
       return '<div class="fl-top"><span class="fl-call ' + (J.call === "매수자 우위" ? "b" : J.call === "매도자 우위" ? "s" : "") + '">' + J.call + "</span><p>" + say(g, J) + "</p></div>" +
-        '<div class="fl-sig">' + J.S.map(function (x) { return "<div><span>" + x.k + '</span><strong class="num">' + x.t + '</strong><em class="' + (x.d === -1 ? "dn" : x.d === 1 ? "up" : "") + '">' + (x.d === -1 ? "▼ 나빠짐" : x.d === 1 ? "▲ 좋아짐" : x.d === 0 ? "변화 작음" : "판단 제외") + "</em></div>"; }).join("") + "</div>" +
+        '<div class="fl-sig">' + J.S.map(function (x) { return "<div><span>" + x.k + '</span><strong class="num">' + x.t + '</strong><em class="' + (x.d === -1 ? "dn" : x.d === 1 ? "up" : "") + '">' + (x.d === -1 ? "▼ 나빠짐" : x.d === 1 ? "▲ 좋아짐" : x.d === 0 ? (x.k === "가격" ? "단정 못함" : "변화 작음") : "판단 제외") + "</em></div>"; }).join("") + "</div>" +
         (p && p.s ? '<div class="fl-ch"><div class="fl-h"><b>가격 흐름 참고</b><small>첫 반기 = 100</small></div>' + chart(p) +
           '<p class="st-note">1년 전보다 <b class="' + cls(p.chg) + '">' + pct(p.chg) + "</b> (95% 구간 " + pct(p.lo) + " ~ " + pct(p.hi) + ")" + (p.y2 ? " · 2년 전보다 <b class=\"" + cls(p.y2.chg) + '">' + pct(p.y2.chg) + "</b> (" + pct(p.y2.lo) + " ~ " + pct(p.y2.hi) + ")" : "") + ". 마지막 반기는 신고가 더 들어올 수 있습니다.</p></div>" : "");
     }
