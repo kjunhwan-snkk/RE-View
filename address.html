@@ -516,6 +516,21 @@
     .ad-fold > summary, a.ad-fold { font-size: 14px; }
     .rep-sheet h2.rep-addr { font-size: 14px; }
   }
+#dc-more { container-type: inline-size; } #dc-more .pm-f1 { border-top: 1px solid var(--line); } #dc-more .pm-f1:first-of-type { margin-top: 8px; }
+.pm-f1 > summary { display: grid; grid-template-columns: 1fr auto 48px 14px; gap: 8px; align-items: center; min-height: 50px; cursor: pointer; list-style: none; font-size: 15px; } .pm-f1 > summary::-webkit-details-marker { display: none; } .pm-f1 > summary small { display: block; font-size: 12px; color: var(--muted); } .pm-f1 > summary strong { font-weight: 700; color: var(--brand-navy); } .pm-f1 > summary > em { font-style: normal; font-size: 13px; text-align: right; color: var(--fc-label); } .pm-f1 > summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin-top: -4px; } .pm-f1[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.pm-c { padding: 2px 0 14px; }
+.pm-t { font-size: 17px; font-weight: 700; color: var(--brand-navy); } .pm-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 6px; } .pm-v strong { font-size: 28px; font-weight: 700; color: var(--brand-navy); } .pm-v span { font-size: 13px; color: var(--muted); }
+.pm-s { font-size: 15px; line-height: 1.6; margin-top: 8px; color: var(--ink); } .pm-n { font-size: 12px; line-height: 1.6; color: var(--muted); margin-top: 10px; }
+.pm-d { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 0 0; border-top: 1px solid var(--line); } .pm-d div { padding: 9px 0; border-bottom: 1px solid #e9f0ec; } .pm-d div:nth-child(even) { padding-left: 14px; } .pm-d dt { font-size: 12px; color: var(--muted); } .pm-d dd { margin: 1px 0 0; font-size: 15px; font-weight: 600; } .pm-d small { font-size: 12px; font-weight: 300; color: var(--muted); margin-left: 5px; }
+.pm-in { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; } .pm-in label { font-size: 13px; color: var(--fc-label); } .pm-in input, .pm-f input, .pm-f select { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 15px; background: #fff; } .pm-in input { width: 112px; margin: 0 2px 0 6px; }
+.pm-k { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 10px; } .pm-k span { display: flex; align-items: center; gap: 5px; } .pm-k i { position: static !important; display: block; } .pm-k .bd { width: 16px; height: 10px; } .pm-k .ak { height: 14px; }
+.bd { background: #dcebe3; border-radius: 2px; } .ak { width: 0; border-left: 2px dashed #b3591c; }
+.pm-r { display: grid; grid-template-columns: 88px 1fr 38px 36px 40px; gap: 6px; align-items: center; min-height: 42px; border-bottom: 1px solid #e9f0ec; font-size: 14px; text-align: right; } .pm-r > :first-child { text-align: left; line-height: 1.25; } .pm-r small { display: block; font-size: 11px; color: var(--muted); } .pm-r.hd { min-height: 34px; font-size: 11px; line-height: 1.2; color: var(--muted); font-weight: 600; }
+.pm-r .tr { position: relative; align-self: stretch; } .pm-r .tr i { position: absolute; top: 0; bottom: 0; border-radius: 0; } .pm-r .tr b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #2e7d5b; } .pm-r.me { font-weight: 700; } .pm-r.me .tr b { background: var(--brand-navy); width: 16px; height: 16px; margin: -8px 0 0 -8px; } .pm-r.in .tr b { background: #fff; border: 3px solid #2e7d5b; box-sizing: border-box; }
+.pm-c .st-btn { display: block; width: 100%; min-height: 44px; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .pm-f { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; } .pm-f input[type=number] { width: 100px; } .pm-f .st-btn { width: auto; margin: 0; padding: 0 16px; } .pm-x { margin-top: 8px; } .pm-x button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; text-decoration: underline; min-height: 36px; margin-right: 10px; }
+.pm-h { margin-top: 12px; font-size: 13px; color: var(--fc-label); } .pm-h summary { cursor: pointer; font-weight: 600; min-height: 32px; } .pm-h p { line-height: 1.65; margin-top: 6px; }
+.pm-c .sg-seg { display: inline-flex; background: #e6eee9; border-radius: 10px; padding: 3px; } .pm-c .sg-seg button { border: 0; background: transparent; min-height: 36px; padding: 0 12px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); } .pm-c .sg-seg .on { background: #fff; color: var(--brand-navy); }
+@container (min-width: 700px) { .pm-r { grid-template-columns: 170px 1fr 80px 80px 80px; } .pm-r.hd br { display: none; } .pm-r small { display: inline; margin-left: 6px; } .pm-d { grid-template-columns: repeat(3, 1fr); } .pm-d div:nth-child(n) { padding-left: 0; } .pm-c .st-btn { width: auto; padding: 0 22px; } }
 </style>
 </head>
 <body>
@@ -610,6 +625,7 @@
 </main>
 
 <script src="common.js?v=202701020130"></script>
+<script src="price-more.js?v=202701021900"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);
@@ -3349,7 +3365,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
             (val.gongsiMultApplied > 0 ? '<div style="margin-top:6px">' + gongsiMultBadge(val, true) + '</div>' : '') +
             '<button type="button" id="dc-go-rep" class="dc-btn" style="margin-top:12px;width:100%;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.25)">리포트 보기 →</button>' +
           '</div>' +
-          trustHtml(val) +
+          '<div id="dc-more"></div>' + trustHtml(val) +
           '<div class="ad-sec">' +
             '<h3 class="fs-h3" style="font-weight:800; color:var(--brand-navy)">주변 거래 대지평당가 비교</h3>' +
             '<div class="dc-dist-bar">' +
@@ -3410,6 +3426,7 @@ DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).
             }).join("") +
           '</div>';
 
+        if (val.hasArea && DC.priceMore) DC.priceMore(DC.$("#dc-more"), { pnu: d.pn, lat: S.targetLat, lng: S.targetLng, sg: String(d.pn || "").slice(0, 5), use: d.u, floors: Number(d.gf) || 0, ba: d.ba, la: aggLa(), gongsi: (val.gongsiPpp || 0) * 1e4 / DC.PY, est: val.totalEst / 1e4, lo: val.rangeLo / 1e4, hi: val.rangeHi / 1e4 });
         var ownBtn = DC.$("#dc-own-toggle");
         if (ownBtn) ownBtn.onclick = function () { S.ownOff = S.ownOff === S.addr ? "" : S.addr; renderPanel(); };
         DC.$("#dc-repick").onclick = function () { S.dcCalculated = false; renderPanel(); renderMap(); };
