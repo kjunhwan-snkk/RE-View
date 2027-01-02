@@ -902,6 +902,7 @@ def append_nationwide_rows(nation_added, log=print):
         size = os.path.getsize(path)
         with open(path, "rb") as f:
             head = f.read(8192)
+            hlen = len(head)  # 8192보다 작은 시트(새로 만든 연도 시트)도 그 길이대로 처리
             m = re.search(rb'<dimension ref="A1:AA(\d+)"/>', head)
             if not m:
                 log(f"NATION_WARN {yr}: dimension not found")
@@ -916,16 +917,23 @@ def append_nationwide_rows(nation_added, log=print):
         pos = size - len(tail) + ti
         new_last = old_last + len(rows)
         tmp = path + ".tmp"
-        new_head = head.replace(m.group(0), f'<dimension ref="A1:AA{new_last}"/>'.encode())
+        new_head = head.replace(m.group(0), f'<dimension ref="A1:AA{new_last}"/>'.encode(), 1)
         with open(path, "rb") as fi, open(tmp, "wb") as fo:
-            fo.write(new_head)
-            remaining = pos - len(new_head)
-            while remaining > 0:
-                b = fi.read(min(4 * 1024 * 1024, remaining))
-                if not b:
-                    break
-                fo.write(b)
-                remaining -= len(b)
+            if pos <= hlen:
+                # 작은 시트(새로 만든 연도 시트): head 안에 </sheetData> 까지 들어 있으므로 pos 앞까지만 쓴다
+                fo.write(head[:pos].replace(m.group(0), f'<dimension ref="A1:AA{new_last}"/>'.encode(), 1))
+            else:
+                fo.write(new_head)
+                # 이미 읽은 원본 head(hlen) 다음 바이트부터 pos 직전까지 이어 쓴다.
+                # (seek 없이 0번부터 읽으면 쓸 때마다 앞부분이 복제되고 끝부분이 잘려 XML 이 깨진다)
+                fi.seek(hlen)
+                remaining = pos - hlen
+                while remaining > 0:
+                    b = fi.read(min(4 * 1024 * 1024, remaining))
+                    if not b:
+                        break
+                    fo.write(b)
+                    remaining -= len(b)
             buf = []
             for k, row in enumerate(rows):
                 buf.append(_nation_row_xml(old_last + 1 + k, row))
