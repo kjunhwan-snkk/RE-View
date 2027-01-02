@@ -22,10 +22,13 @@
     if (!U) return { ok: false, stop: ["모르는 용도"] };
     if (!(site.area > 0) || !(site.bcr > 0) || !(far > 0)) return { ok: false, use: U.name, stop: ["대지·건폐율·용적률이 비어 있음"] };
     var ab = above(site, U, far), a = ab.area, share = U.resCap ? Math.min(1, U.resCap / far) : 1;
-    var need = opt.cars > 0 ? opt.cars * c("parkArea") : null, std = a * (share * U.ug + (1 - share) * G.ug), ug = opt.under != null ? opt.under : need != null ? need : std, tot = a + ug;
+    var need = opt.cars > 0 ? opt.cars * c("parkArea") : null, std = a * (share * U.ug + (1 - share) * G.ug), ug = opt.under != null ? opt.under : need != null ? need : std, tot;
+    if (opt.above > 0) { a = opt.above; if (opt.under == null) ug = 0; std = ug; }   /* 규모검토에서 그린 면적 */
+    tot = a + ug;
     /* 주거와 근생을 섞으면 값과 공사비를 같은 비율로 섞는다. 직접 넣은 단가는 그 용도에만 적용 */
     var mix = function (x, y) { return x * share + y * (1 - share); };
-    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, opt.saleG != null ? opt.saleG : G.sale), value, errs = null;
+    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, opt.saleG != null ? opt.saleG : G.sale), value, errs = null, K = site.gu === "강남구" && A.costK && id !== "T18" ? A.costK.v : 1, ex = A.extra || null, inc = opt.income || null;
+    if (opt.cost == null) cost *= K;
     /* site.money: true면 이 지역 식을 씀, 글이면 그 이유로 막음, 없으면 예전 규칙 */
     if (site.money != null ? site.money !== true : site.gu !== "강남구") st.push(site.money || "금액 자료가 강남구 것뿐임");
     if (tot >= 3000 * PY) st.push("3,000평 이상은 연면적 단가와 수익률로 따로 계산");
@@ -40,18 +43,20 @@
       }
     } else { value = (a + std) / PY * sale / 1e4; /* 단가는 보통 규모의 지하를 포함한 값이라, 주차 때문에 지하가 늘어도 매출은 늘지 않는다 */ if (U.mode === "참고") wn.push("위치 차이를 고치지 않은 단가. 순위 비교에 쓰지 말 것"); }
     if (opt.valueK > 0 && value) value *= opt.valueK;
+    if (inc) value = inc.noi / inc.cap;
     var old = site.old || {}, demo = old.area > 0 ? old.area / PY * A.demo.filter(function (d) { return (old.floors || 1) <= d.maxFloor; })[0].v / 1e4 : 0;
-    var build = tot / PY * cost / 1e4, soft = build * c("soft"), base = build + soft, loan = base * c("ltvBuild"), mb = c("monthsBuild") / 24, mt = c("monthsTotal") / 12;
+    var build = tot / PY * cost / 1e4, soft = build * c("soft"), base = build + soft, loan = base * c("ltvBuild"), ms = inc && ex ? ex.leaseUp.v : 0, mb = c("monthsBuild") / 24 + ms / 12, mt = (c("monthsTotal") + ms) / 12;
     var cut = A.acqTaxCut && A.acqTaxCut.use === id ? A.acqTaxCut.byYear[opt.acqYear || 2027] || 0 : 0;
     var other = { build: build, soft: soft, reserve: build * c("reserve"), interest: loan * c("rateBuild") * mb, fee: loan * c("fee"), newTax: base * c("newTax") * (1 - cut), demo: demo, equity: (base - loan) * c("equity") * mb };
+    if (ex) { other.evict = (opt.tenants > 0 ? opt.tenants : 0) * ex.evict.v; other.legal = ex.legal.v; other.lease = inc ? inc.noi / 12 / (1 - inc.opex) * ex.leaseFee.v : 0; }
     var N = Object.keys(other).reduce(function (s, k) { return s + other[k]; }, 0);
-    var land = 1 + c("acq") - (cut ? A.acqTaxCut.rate * cut : 0) + c("ltvLand") * (c("rateLand") * mt + c("fee")) + (1 - c("ltvLand")) * c("equity") * mt;
+    var land = 1 + c("acq") - (cut ? A.acqTaxCut.rate * cut : 0) + c("ltvLand") * (c("rateLand") * mt + c("fee")) + (1 - c("ltvLand")) * c("equity") * mt + (ex ? ex.holdTax.v * ex.holdTax.months / 12 : 0);
     var fee = c("sellFee") + (U.unitSale ? share * c("sellFeeUnit") : 0), price = function (p) { return (value * (1 - fee) / (1 + p) - N) / land; };
     var r = { ok: !st.length, use: U.name, mode: U.mode, far: far, area: { above: a, under: ug, total: tot, cut: ab.cut, floors: ab.floors }, stop: st, warn: wn };
     if (!r.ok) return r;                       /* 막히면 금액 칸 자체를 만들지 않는다 */
     if (share < 1) r.label = U.name + "(근생 " + Math.round((1 - share) * 100) + "% 섞음)";
     if (cut) wn.push("취득세 " + cut * 100 + "% 감면 반영. 약정, 착공, 매도 기한을 지켜야 함");
-    r.value = value; r.values = errs; r.other = other; r.cost = N; r.land = land; r.target = price(c("profit")); r.limit = price(0);
+    r.unit = cost; r.sellCost = value * fee; r.value = value; r.values = errs; r.other = other; r.cost = N; r.land = land; r.target = price(c("profit")); r.limit = price(0);
     if (r.limit <= 0) { r.text = "땅값이 남지 않음"; }
     return r;
   }

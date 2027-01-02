@@ -185,7 +185,8 @@
           <h2>간단 사업수지</h2>
         </div>
         <div class="vs-card-body">
-          <p class="vs-sell-notice">예상 매각가 자동 계산은 계산 순서 오류가 있어 잠시 가려 두었습니다. 직접 넣은 값으로 계산합니다.</p>
+          <div id="vs-feas"></div>
+          <p class="vs-sell-notice u-old">예상 매각가 자동 계산은 계산 순서 오류가 있어 잠시 가려 두었습니다. 직접 넣은 값으로 계산합니다.</p>
           <div class="vs-biz">
             <div>
               <div class="vs-biz-kpis" id="vs-biz-kpis">
@@ -195,16 +196,16 @@
               </div>
               <div class="vs-row" style="margin-bottom:8px">
                 <div class="vs-field"><label>토지·건물 매입가 <span class="unit">억원</span></label><input type="number" id="biz-buy" step="1" min="0" placeholder="0" /></div>
-                <div class="vs-field"><label>건축공사비 <span class="unit">만원/평</span></label><input type="number" id="biz-unit" step="50" min="0" value="1200" /></div>
+                <div class="vs-field u-old"><label>건축공사비 <span class="unit">만원/평</span></label><input type="number" id="biz-unit" step="50" min="0" value="1200" /></div>
                 <div class="vs-field"><label>예상 매각가 <span class="unit">억원</span></label><input type="number" id="biz-sell" step="1" min="0" placeholder="미입력" /></div>
               </div>
               <p class="vs-sell-ref vs-noprint"><a id="vs-sell-ref" href="address.html?tab=dealcheck">가격검토 주변 시세 보기</a></p>
-              <div class="vs-row" style="margin-bottom:8px">
+              <div class="vs-row u-old" style="margin-bottom:8px">
                 <div class="vs-field"><label>대출금액 <span class="unit">억원</span></label><input type="number" id="biz-loan" step="1" min="0" value="0" /></div>
                 <div class="vs-field"><label>대출금리 <span class="unit">%</span></label><input type="number" id="biz-rate" step="0.1" min="0" value="5.0" /></div>
                 <div class="vs-field"><label>사업기간 <span class="unit">개월</span></label><input type="number" id="biz-months" step="1" min="0" value="24" /></div>
               </div>
-              <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
+              <div class="u-old" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
                 <label class="vs-check"><input type="checkbox" id="biz-vat" checked /> 매입 취득세 등 4.6% 반영</label>
                 <label class="vs-check"><input type="checkbox" id="biz-fee" checked /> 신축 원시취득세 3.16% 반영</label>
                 <label class="vs-check"><input type="checkbox" id="biz-broker" checked /> 중개·법무 1.1% 반영</label>
@@ -272,6 +273,9 @@
 
 <script src="common.js?v=202701020130"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
+<script src="hbu-calc.js"></script>
+<script src="hbu-regions.js"></script>
+<script src="feas.js"></script>
 <script src="volume.js?v=202701020130"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {

@@ -32,9 +32,11 @@
   function optNow() {
     var o = { equity: state.eq / 100 };
     if (state.cars != null && state.cars > 0) o.cars = state.cars;
+    o.tenants = FE.key === base.title ? FE.tenants : home() ? 12 : null;
     return o;
   }
-  function calc(id, which) { return G.one(R, A, plan, reg, siteNow(), id, farOf(which), optNow()); }
+  function calc(id, which) { var P = id === "T12" && which === "base" && DC.feasPlan && DC.feasPlan(base.title), q = optNow(); if (P) { if (P.above > 0) { q.above = P.above; q.under = P.under; } if (P.tenants != null) q.tenants = P.tenants; if (P.cost) q.cost = P.cost; }
+    return G.one(R, A, plan, reg, siteNow(), id, farOf(which), q); }
   function landNow() { return G.land(R, plan, reg, siteNow()); }
   // 땅 시세도 식으로, 매입가도 한 숫자로 나올 때만 사도 되는지 말한다
   function verdictOf(r) {
@@ -175,6 +177,7 @@
       sEl.textContent = bits.join(" · ");
     });
 
+    renderFeas();
     renderRent(rMain.T12);
 
     // 판정 (오피스 기준) — 기본은 짧은 판정 한 줄만, 근거 문장은 ⊕ 뒤에 접어 둔다
@@ -195,6 +198,19 @@
       '<button type="button" class="dc-info-toggle" aria-expanded="false" aria-controls="hb-verdict-more" aria-label="판정 근거 보기"></button>' +
       '<div class="dc-info-body" id="hb-verdict-more" hidden>' + vdDetail + '</div>';
     el("hb-changed").hidden = !isChanged();
+  }
+
+  var FE = { open: false };
+  function renderFeas() {
+    var box = el("hb-feas"), s = state.site; box.innerHTML = "";
+    if (plan.value !== "point" || (s.blocked || {}).T12) return;
+    if (FE.key !== base.title) { FE.key = base.title; FE.cost = null; FE.tenants = home() ? 12 : null; }
+    var P = state.far === "base" && DC.feasPlan(base.title); if (P && P.cost !== undefined) FE.cost = P.cost; if (P && P.tenants != null) FE.tenants = P.tenants; if (P && !(P.above > 0)) P = null;
+    var F = DC.feas(R, A, reg, s, { far: farOf(state.far), above: P ? P.above : null, under: P ? P.under : null, cost: FE.cost, tenants: FE.tenants, equity: state.eq / 100, cars: state.cars > 0 ? state.cars : null }), a = F.deal.area;
+    if (!F.deal.ok) return;
+    box.innerHTML = DC.feasHtml(F, { cost: FE.cost, tenants: FE.tenants, open: FE.open, areaText: P ? "규모검토에서 그린 연면적 " + fmtInt(Math.round(a.total / PY)) + "평 (지상 " + fmtInt(Math.round(a.above / PY)) + ", 지하 " + fmtInt(Math.round(a.under / PY)) + ")" : "법정 용적률 " + farOf(state.far) + "%로 계산한 연면적 " + fmtInt(Math.round(a.total / PY)) + "평 (지상 " + fmtInt(Math.round(a.above / PY)) + ", 지하 " + fmtInt(Math.round(a.under / PY)) + ")" });
+    DC.$$("[data-fs]", box).forEach(function (i) { i.addEventListener("change", function () { FE[i.getAttribute("data-fs")] = i.value === "" ? null : +i.value; var w = {}; w[i.getAttribute("data-fs")] = FE[i.getAttribute("data-fs")]; DC.feasPlan(base.title, w); renderSummary(); }); });
+    var dt = box.querySelector("details"); if (dt) dt.addEventListener("toggle", function () { FE.open = dt.open; });
   }
 
   function stopText(r) { return (r.stop && r.stop[0]) ? r.stop[0] : "계산하지 않음"; }

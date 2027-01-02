@@ -940,3 +940,27 @@ details > summary { -webkit-tap-highlight-color: transparent; }
     scroll-behavior: auto !important;
   }
 }
+
+/* 땅값 한도(최적용도·규모검토 공통) */
+.fs2 { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.fs2 h3 { font-size: var(--fs-h3); font-weight: 800; color: var(--brand-navy); }
+.fs2-sub, .fs2-note { font-size: var(--fs-caption); color: var(--muted); line-height: 1.5; margin: 3px 0 0; }
+.fs2-note b { color: #7a4d00; }
+.fs2 table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.fs2 th { text-align: left; font-weight: 700; }
+.fs2 td { text-align: right; white-space: nowrap; }
+.fs2 thead th, .fs2 thead td { font-size: var(--fs-caption); font-weight: 700; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--line); }
+.fs2-t tbody th, .fs2-t tbody td { padding: 9px 0; border-bottom: 1px solid var(--line); color: var(--brand-navy); }
+.fs2-t tbody td { font-size: 17px; font-weight: 700; padding-left: 10px; }
+.fs2-t tbody td.lim { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+.fs2-t th small { display: block; font-size: var(--fs-caption); font-weight: 600; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.fs2-in { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.fs2-in span { display: block; font-size: var(--fs-caption); font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+.fs2-in small { font-weight: 600; }
+.fs2-in input { width: 100%; box-sizing: border-box; height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; font-size: 16px; font-weight: 700; background: #fff; color: var(--brand-navy); }
+.fs2-d { margin-top: 10px; }
+.fs2-d summary { font-size: var(--fs-label); font-weight: 700; color: var(--brand-navy); cursor: pointer; padding: 6px 0; }
+.fs2-c th, .fs2-c td { font-size: var(--fs-label); padding: 5px 0; border-bottom: 1px solid #edf2ef; font-weight: 600; }
+.fs2-c tr.sum th, .fs2-c tr.sum td { font-weight: 800; color: var(--brand-navy); border-top: 1px solid var(--brand-navy); border-bottom: 0; }
+.uni .u-old { display: none !important; }
+.vs-card .fs2 { margin-top: 0; padding: 0 0 12px; border-top: 0; border-bottom: 1px dashed var(--line); margin-bottom: 12px; }

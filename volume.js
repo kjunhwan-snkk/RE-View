@@ -3684,6 +3684,28 @@
   // 이익·수익률을 낼 수 없을 때 그 이유. 0 이나 0% 로 적지 않는다
   function bizNa(B) { return !B.hasSell ? NO_SELL : !B.hasBuy ? "— (매입가 미입력)" : "—"; }
 
+  /* 최적용도와 같은 계산(hbu-calc.js). 그린 면적을 넣어 땅값 한도를 낸다. 자료가 있는 지역의 오피스만 */
+  var FZ = null, FV = { open: false };
+  function loadFeas() {
+    if (FZ) return; FZ = { ok: false };
+    Promise.all(["hbu.json", "hbu_regions_v15.json"].map(function (f) { return DC.fetchData(f).then(function (r) { return r.json(); }); })).then(function (x) { FZ = { ok: true, A: x[0].assump, Z: x[1] }; renderBiz(); }).catch(function () {});
+  }
+  function feasNow() {
+    loadFeas(); var M = S.M; if (!FZ.ok || !M || !S.jiga || !/업무|오피스/.test(profileOf().label)) return null;
+    var G = RE.REregion, c = G.codeOf(FZ.Z, S.pnu), reg = c && FZ.Z.regions[c]; if (!reg || G.plan(reg).value !== "point") return null;
+    var z = (S.designations || []).map(function (d) { return G.zoneName(d.name); }).filter(Boolean)[0] || "";
+    var b = S.bldg || {}, fl = +String(b.fl || "").split("/")[1] || 0;
+    if (FV.key !== S.addr) { FV.key = S.addr; var P = DC.feasPlan(S.addr) || {}; FV.cost = P.cost || null; FV.tenants = P.tenants == null ? null : P.tenants; }
+    DC.feasPlan(S.addr, { above: M.farArea, under: M.bTotal });
+    var F = DC.feas(RE.REcalc2, FZ.A, reg, { gu: reg.name, zone: z, area: S.la, gj: S.jiga, bcr: M.bcr, old: { area: b.ba, floors: fl } }, { far: M.far, above: M.farArea, under: M.bTotal, cost: FV.cost, tenants: FV.tenants });
+    return F.deal.ok ? F : null;
+  }
+  function renderFeas(F) {
+    var box = $("#vs-feas"); if (!box) return; if (!F) { box.innerHTML = ""; return; }
+    var a = F.deal.area; box.innerHTML = DC.feasHtml(F, { cost: FV.cost, tenants: FV.tenants, open: FV.open, areaText: "이 화면에서 그린 연면적 " + n0(pyeong(a.total)) + "평 (지상 " + n0(pyeong(a.above)) + ", 지하 " + n0(pyeong(a.under)) + ")" });
+    $$("[data-fs]", box).forEach(function (i) { i.addEventListener("change", function () { FV[i.getAttribute("data-fs")] = i.value === "" ? null : +i.value; DC.feasPlan(S.addr, { cost: FV.cost, tenants: FV.tenants }); renderBiz(); }); });
+  }
+
   function bizCalc() {
     var M = S.M, p = S.params.biz;
     if (!M) return null;
@@ -3700,9 +3722,11 @@
     var loan = (p.loan || 0) * 10000;
     var interest = loan * (p.rate / 100) * ((p.months || 0) / 12);
     var total = buy + taxBuy + broker + buildCost + lift + newTax + reserve + interest;
+    var F = S.F = feasNow();
+    if (F) { buildCost = F.deal.other.build * 1e4; total = buy * F.deal.land + F.deal.cost * 1e4; }
     var self = total - loan;
-    var hasSell = hasDirectSell(p);
-    var sell = hasSell ? p.sell * 10000 : null;
+    var hasSell = hasDirectSell(p) || !!F;
+    var sell = hasSell ? (hasDirectSell(p) ? p.sell * 10000 : F.deal.value * 1e4) : null;
     var sellCost = hasSell ? sell * (p.sellCost / 100) : null;
     var hasBuy = buy > 0;
     // 매입가가 없으면 사업이익·수익률을 산정하지 않는다 (총투자만으로 계산하면 의미 없는 수익률이 나옴)
@@ -3723,12 +3747,13 @@
   function renderBiz() {
     var B = bizCalc();
     if (!B) return;
+    renderFeas(S.F);
     var M = S.M;
     var kp = $("#vs-biz-kpis");
     kp.innerHTML =
       '<div class="vs-biz-kpi"><span>총사업비</span><strong id="vs-biz-total">' + eok(B.total) + '</strong></div>' +
       (B.loan ? '<div class="vs-biz-kpi"><span>필요 자기자금</span><strong id="vs-biz-self">' + eok(B.self) + '</strong></div>' : '') +
-      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익</span><strong id="vs-biz-profit">' +
+      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익' + (S.F ? " (거래 사례)" : "") + '</span><strong id="vs-biz-profit">' +
         (B.profit == null ? bizNa(B) : eok(B.profit)) + '</strong></div>' +
       (B.hasBuy && B.hasSell ? '' : '<div class="fs-label" style="grid-column:1/-1; font-weight:700; color:#7a4d00; background:#fdf1d8; border:1px solid #eddcb0; border-radius:8px; padding:6px 9px; line-height:1.45">매입가와 매각가(억원)를 입력하면 사업이익·수익률이 계산됩니다.</div>');
 
@@ -3753,6 +3778,8 @@
       ["", "매각 비용", B.sellCost, B.hasSell ? "매각가 × " + S.params.biz.sellCost + "%" : "-", NO_SELL],
       ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]
     ];
+    $("#vs-biz-card").classList.toggle("uni", !!S.F);
+    if (S.F) rows = [["땅", "매입가", B.buy || null, B.buy ? "직접 입력" : "매입가 미입력"]].concat(DC.feasRows(S.F.deal, B.buy / 1e4).map(function (x) { return ["", x[0], x[1] * 1e4 || null, x[0] === "공사비" ? n0(pyeong(S.F.deal.area.total)) + "평 × " + n0(S.F.deal.unit) + "만원" : ""]; }), [["총사업비", "총사업비", B.total, "비용 합계"], ["매각", "완공 가치", B.sell, hasDirectSell(S.params.biz) ? "직접 입력" : "거래 사례"], ["", "매각 비용", B.sellCost, ""], ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]]);
     $("#vs-biz-table").innerHTML =
       '<table class="vs-table" style="min-width:0"><thead><tr><th>구분</th><th>항목</th><th>금액</th><th>산출 근거</th></tr></thead><tbody>' +
       rows.map(function (r) {
@@ -3762,7 +3789,7 @@
       '</tbody></table>';
     $("#vs-biz-cnt").textContent = "항목 " + rows.length + "개";
     $("#vs-biz-ret").innerHTML =
-      '<div class="vs-def"><dt>손익분기 매각가<small class="vs-bep-note">' + BEP_NOTE + '</small></dt><dd>' + eok(B.bep) + '</dd></div>' +
+      '<div class="vs-def"><dt>손익분기 매각가<small class="vs-bep-note">' + (S.F ? "위 비용을 모두 넣은 값" : BEP_NOTE) + '</small></dt><dd>' + eok(B.bep) + '</dd></div>' +
       '<div class="vs-def"><dt>총투자 대비 수익률</dt><dd>' + (B.roi == null ? bizNa(B) : n1(B.roi) + "%") + '</dd></div>' +
       '<div class="vs-def"><dt>자기자본 수익률</dt><dd>' + (B.roe == null ? bizNa(B) : n1(B.roe) + "%") + '</dd></div>';
 
