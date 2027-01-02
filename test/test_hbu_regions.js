@@ -1,11 +1,11 @@
 /* node test/test_hbu_regions.js [자료 파일] */
 const fs=require('fs'),a=require('assert'),R='../',C=require('../hbu-calc.js').REcalc2,G=require('../hbu-regions.js').REregion,p=f=>JSON.parse(fs.readFileSync(f)),H=p(__dirname+'/../data/hbu.json'),D=p(process.argv[2]||__dirname+'/../data/hbu_regions_v15.json'),A=H.assump,S=H.site;let n=0;const ok=(x,m)=>{a(x,m);n++},eq=(x,y,m)=>{a.equal(x,y,m);n++};
 const er=G.check(D);if(er.length)console.log('자료에서 고칠 곳',er.length,'\n - '+er.join('\n - '));
-// 1. 강남구 46-20은 v14.3 확정값 그대로
+// 1. 강남구 46-20: 2027-01-02 통합 기준(강남 공사비 1,250만원, 법무·보유세 포함, 임차인 수는 미입력). 손 계산과 대조한 값
 const g=D.regions['11680'],P=G.plan(g);eq(P.grade,'A');eq(P.value,'point');
-for(const [id,f,t,l] of [['T12',400,465,528],['T12',440,463,527],['T13',400,449,512],['T04',400,95,121],['T04',440,105,133]]){const r=G.one(C,A,P,g,S,id,f);eq(Math.round(r.target),t,id);eq(Math.round(r.limit),l,id);const o=C.one(A,H.model,S,id,f);eq(o.target,r.target)}
+for(const [id,f,t,l] of [['T12',400,430,492],['T12',440,424,488],['T13',400,410,472],['T04',400,61,87],['T04',440,68,96]]){const r=G.one(C,A,P,g,S,id,f);eq(Math.round(r.target),t,id);eq(Math.round(r.limit),l,id);const o=C.one(A,H.model,S,id,f);eq(o.target,r.target)}
 const ld=G.land(C,P,g,S);eq(Math.round(ld.low),525);eq(Math.round(ld.high),564);
-eq(Math.round(G.one(C,A,P,g,S,'T12',400,{equity:.06}).target),436);
+eq(Math.round(G.one(C,A,P,g,S,'T12',400,{equity:.06}).target),402);
 // 2. 모든 지역 × 모든 용도: B·C·D에는 금액 칸이 아예 없고, A 범위형에는 한 숫자가 없다
 const kind={};let cells=0;
 for(const c in D.regions){const r=D.regions[c],q=G.plan(r);kind[q.grade+' 땅:'+q.land+' 매입가:'+q.value]=(kind[q.grade+' 땅:'+q.land+' 매입가:'+q.value]||0)+1;

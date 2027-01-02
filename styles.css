@@ -964,3 +964,7 @@ details > summary { -webkit-tap-highlight-color: transparent; }
 .fs2-c tr.sum th, .fs2-c tr.sum td { font-weight: 800; color: var(--brand-navy); border-top: 1px solid var(--brand-navy); border-bottom: 0; }
 .uni .u-old { display: none !important; }
 .vs-card .fs2 { margin-top: 0; padding: 0 0 12px; border-top: 0; border-bottom: 1px dashed var(--line); margin-bottom: 12px; }
+.fs2.rng .fs2-t tbody td { font-size: 14px; }
+.fs2.rng .fs2-t tbody td.lim { font-size: 16px; }
+.fs2-d em { font-style: normal; font-size: var(--fs-caption); color: #7a4d00; }
+.fs2-d .dc-btn { margin-top: 10px; }

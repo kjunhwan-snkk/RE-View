@@ -21,13 +21,11 @@
     if (bl[id]) return { ok: false, use: bl[id].split(":")[0], stop: ["법에서 막힘: " + bl[id]] };
     if (!U) return { ok: false, stop: ["모르는 용도"] };
     if (!(site.area > 0) || !(site.bcr > 0) || !(far > 0)) return { ok: false, use: U.name, stop: ["대지·건폐율·용적률이 비어 있음"] };
-    var ab = above(site, U, far), a = ab.area, share = U.resCap ? Math.min(1, U.resCap / far) : 1;
-    var need = opt.cars > 0 ? opt.cars * c("parkArea") : null, std = a * (share * U.ug + (1 - share) * G.ug), ug = opt.under != null ? opt.under : need != null ? need : std, tot;
-    if (opt.above > 0) { a = opt.above; if (opt.under == null) ug = 0; std = ug; }   /* 규모검토에서 그린 면적 */
-    tot = a + ug;
+    var ab = above(site, U, far), a = opt.above > 0 ? opt.above : ab.area /* 규모검토에서 그린 지상 면적이 먼저 */, share = U.resCap ? Math.min(1, U.resCap / far) : 1;
+    var need = opt.cars > 0 ? opt.cars * c("parkArea") : null, std = a * (share * U.ug + (1 - share) * G.ug), ug = opt.under != null ? opt.under : need != null ? need : std, tot = a + ug;
     /* 주거와 근생을 섞으면 값과 공사비를 같은 비율로 섞는다. 직접 넣은 단가는 그 용도에만 적용 */
     var mix = function (x, y) { return x * share + y * (1 - share); };
-    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, opt.saleG != null ? opt.saleG : G.sale), value, errs = null, K = site.gu === "강남구" && A.costK && id !== "T18" ? A.costK.v : 1, ex = A.extra || null, inc = opt.income || null;
+    var cost = mix(opt.cost != null ? opt.cost : U.cost, G.cost), sale = mix(opt.sale != null ? opt.sale : U.sale, opt.saleG != null ? opt.saleG : G.sale), value, errs = null, K = id === "T18" ? 1 : site.gu === "강남구" && A.costK ? A.costK.v : A.costSize && tot < A.costSize.py * PY ? A.costSize.v : 1 /* 강남 가산과 소형 가산은 겹쳐 쓸 근거가 없어 하나만 */, ex = A.extra || null, inc = opt.income || null;
     if (opt.cost == null) cost *= K;
     /* site.money: true면 이 지역 식을 씀, 글이면 그 이유로 막음, 없으면 예전 규칙 */
     if (site.money != null ? site.money !== true : site.gu !== "강남구") st.push(site.money || "금액 자료가 강남구 것뿐임");

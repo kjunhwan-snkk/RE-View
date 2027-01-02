@@ -32,11 +32,14 @@
   function optNow() {
     var o = { equity: state.eq / 100 };
     if (state.cars != null && state.cars > 0) o.cars = state.cars;
-    o.tenants = FE.key === base.title ? FE.tenants : home() ? 12 : null;
     return o;
   }
-  function calc(id, which) { var P = id === "T12" && which === "base" && DC.feasPlan && DC.feasPlan(base.title), q = optNow(); if (P) { if (P.above > 0) { q.above = P.above; q.under = P.under; } if (P.tenants != null) q.tenants = P.tenants; if (P.cost) q.cost = P.cost; }
-    return G.one(R, A, plan, reg, siteNow(), id, farOf(which), q); }
+  // 규모검토에서 그린 면적과 직접 고친 가정은 땅별로 기억한 것을 같이 쓴다(feas.js). 땅 면적이 다르면 그린 면적은 쓰지 않는다
+  function planNow(id, which) {
+    var P = DC.feasPlan(base.title) || {}, drawn = which === "base" && P.use === id && P.above > 0 && Math.abs(P.area / state.site.area - 1) < 0.01;
+    return { plan: drawn ? P : null, opt: DC.feasOpt(P, id, drawn, optNow()) };
+  }
+  function calc(id, which) { var p = planNow(id, which); return G.one(R, A, plan, reg, siteNow(), id, p.plan ? p.plan.far : farOf(which), p.opt); }
   function landNow() { return G.land(R, plan, reg, siteNow()); }
   // 땅 시세도 식으로, 매입가도 한 숫자로 나올 때만 사도 되는지 말한다
   function verdictOf(r) {
@@ -200,17 +203,12 @@
     el("hb-changed").hidden = !isChanged();
   }
 
-  var FE = { open: false };
+  var feasOpen = {};
   function renderFeas() {
-    var box = el("hb-feas"), s = state.site; box.innerHTML = "";
-    if (plan.value !== "point" || (s.blocked || {}).T12) return;
-    if (FE.key !== base.title) { FE.key = base.title; FE.cost = null; FE.tenants = home() ? 12 : null; }
-    var P = state.far === "base" && DC.feasPlan(base.title); if (P && P.cost !== undefined) FE.cost = P.cost; if (P && P.tenants != null) FE.tenants = P.tenants; if (P && !(P.above > 0)) P = null;
-    var F = DC.feas(R, A, reg, s, { far: farOf(state.far), above: P ? P.above : null, under: P ? P.under : null, cost: FE.cost, tenants: FE.tenants, equity: state.eq / 100, cars: state.cars > 0 ? state.cars : null }), a = F.deal.area;
-    if (!F.deal.ok) return;
-    box.innerHTML = DC.feasHtml(F, { cost: FE.cost, tenants: FE.tenants, open: FE.open, areaText: P ? "규모검토에서 그린 연면적 " + fmtInt(Math.round(a.total / PY)) + "평 (지상 " + fmtInt(Math.round(a.above / PY)) + ", 지하 " + fmtInt(Math.round(a.under / PY)) + ")" : "법정 용적률 " + farOf(state.far) + "%로 계산한 연면적 " + fmtInt(Math.round(a.total / PY)) + "평 (지상 " + fmtInt(Math.round(a.above / PY)) + ", 지하 " + fmtInt(Math.round(a.under / PY)) + ")" });
-    DC.$$("[data-fs]", box).forEach(function (i) { i.addEventListener("change", function () { FE[i.getAttribute("data-fs")] = i.value === "" ? null : +i.value; var w = {}; w[i.getAttribute("data-fs")] = FE[i.getAttribute("data-fs")]; DC.feasPlan(base.title, w); renderSummary(); }); });
-    var dt = box.querySelector("details"); if (dt) dt.addEventListener("toggle", function () { FE.open = dt.open; });
+    var box = el("hb-feas"), P0 = DC.feasPlan(base.title) || {}, id = P0.use && calc(P0.use, "base").ok && !(state.site.blocked || {})[P0.use] && planNow(P0.use, state.far).plan ? P0.use : "T12";
+    if ((state.site.blocked || {})[id]) { box.innerHTML = ""; return; }
+    var p = planNow(id, state.far), F = DC.feas({ C: R, G: G, A: A, plan: plan, reg: reg }, siteNow(), id, p.plan ? p.plan.far : farOf(state.far), p.opt);
+    DC.feasDraw(box, F, { addr: base.title, open: feasOpen, from: p.plan ? "규모검토에서 그린 연면적" : "용적률 " + farOf(state.far) + "%로 계산한 연면적" }, renderAll);
   }
 
   function stopText(r) { return (r.stop && r.stop[0]) ? r.stop[0] : "계산하지 않음"; }
@@ -232,7 +230,7 @@
       el("hb-rent-" + x[0] + "-bar").style.width = x[1] ? Math.min(100, x[1].yield / Math.max(pub.yield, nw ? nw.yield : 0, 0.03) * 100).toFixed(1) + "%" : "0";
     });
     el("hb-rone").innerHTML = "R-ONE 비교: " + (q.officeYield ? [[q.officeName, q.officeYield]] : []).concat(q.shops || []).map(function (x) { return esc(x[0]) + " <b>" + pct(x[1], 2) + "</b>"; }).join(" · ");
-    el("hb-rent-src").textContent = [q.rent ? q.rentSrc : "이 지역은 층별 임대료를 아직 모으지 못해 완공 뒤 수익률은 계산하지 않음", q.vacancy != null ? "공실 " + pct(q.vacancy, 1) : null, q.opex != null ? "운영비 " + pct(q.opex, 0) + " 가정" : null, q.newRent ? "신축 실적: " + q.newRent.src : null].filter(Boolean).join(" · ") + ". 임대 수익률은 비교용이며 매입가 계산에는 넣지 않습니다.";
+    el("hb-rent-src").textContent = [q.rent ? q.rentSrc : "이 지역은 층별 임대료를 아직 모으지 못해 완공 뒤 수익률은 계산하지 않음", q.vacancy != null ? "공실 " + pct(q.vacancy, 1) : null, q.opex != null ? "운영비 " + pct(q.opex, 0) + " 가정" : null, q.newRent ? "신축 실적: " + q.newRent.src : null].filter(Boolean).join(" · ") + "." + (q.rent ? " 위 '땅값 한도'의 임대수익 줄에만 쓰고, 목표·한계 매입가에는 넣지 않습니다." : "");
   }
 
   // ---------- 30종 카드 ----------

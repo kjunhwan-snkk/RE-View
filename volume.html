@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="알이뷰 REview" />
 <meta property="og:title" content="규모검토 · 알이뷰 REview" />
 <meta property="og:description" content="필지의 용도지역·건폐율·용적률·주차 기준으로 건축 가능 규모, 주차 배치, 3D 매스, 사업수지를 한 화면에서 검토합니다." />
-<link rel="stylesheet" href="styles.css?v=202701020130" />
+<link rel="stylesheet" href="styles.css?v=202701022100" />
 <link rel="stylesheet" href="volume.css?v=202701020130" />
 </head>
 <body>
@@ -210,7 +210,7 @@
                 <label class="vs-check"><input type="checkbox" id="biz-fee" checked /> 신축 원시취득세 3.16% 반영</label>
                 <label class="vs-check"><input type="checkbox" id="biz-broker" checked /> 중개·법무 1.1% 반영</label>
               </div>
-              <details class="vs-detail vs-noprint">
+              <details class="vs-detail vs-noprint u-old">
                 <summary>세부 단가·비용률 조정</summary>
                 <div class="vs-row" style="margin-top:6px">
                   <div class="vs-field"><label>매입 취득세율 <span class="unit">%</span></label><input type="number" id="biz-tax-buy" step="0.1" value="4.6" /></div>
@@ -273,10 +273,10 @@
 
 <script src="common.js?v=202701020130"></script>
 <script src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
-<script src="hbu-calc.js"></script>
-<script src="hbu-regions.js"></script>
-<script src="feas.js"></script>
-<script src="volume.js?v=202701020130"></script>
+<script src="hbu-calc.js?v=202701022100"></script>
+<script src="hbu-regions.js?v=202701022100"></script>
+<script src="feas.js?v=202701022100"></script>
+<script src="volume.js?v=202701022100"></script>
 <script>
 DC.fetchData("home.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
   if (h && h.latest) document.getElementById("site-asof").textContent = "실거래 자료 기준일 " + DC.fmtDate(h.latest);

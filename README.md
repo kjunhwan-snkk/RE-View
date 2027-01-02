@@ -41,6 +41,7 @@
     flow.js                     시장분석 맨 위 '시장 국면' 칸 (시험: node test/test_market_flow.js)
     scripts/build_market_flow.py data/market_flow.json 생성 (매일 갱신 시 자동 실행)
     scripts/check_market_flow.py data/market_check.json 생성 — 가격 방향을 가격검토 산식으로 대조 (매달 1일 GitHub Actions)
+    feas.js                     땅값 한도 칸(최적용도·규모검토 공통): 완공 가치를 거래 사례와 임대수익 두 가지로 계산. 계산식은 hbu-calc.js 한 곳, 그린 면적과 고친 가정은 기기에만 저장 (시험: node test/test_feas.js)
     price-more.js               가격검토 '다른 방법으로 본 가격' 칸: 타사 추정가 비교(값은 기기에만 저장), 임대수익 환산 (시험: node test/test_price_more.js). 가격 산식에는 넣지 않음
     scripts/build_income.py     data/income.json 생성 — R-ONE 새 분기가 나오면 드라이브 CSV 4개로 직접 실행
     data/market_macro.json      기준금리·기업심리 (사람이 확인해 고치는 파일. 원본은 드라이브 000 DB 소스)

@@ -3684,26 +3684,44 @@
   // 이익·수익률을 낼 수 없을 때 그 이유. 0 이나 0% 로 적지 않는다
   function bizNa(B) { return !B.hasSell ? NO_SELL : !B.hasBuy ? "— (매입가 미입력)" : "—"; }
 
-  /* 최적용도와 같은 계산(hbu-calc.js). 그린 면적을 넣어 땅값 한도를 낸다. 자료가 있는 지역의 오피스만 */
-  var FZ = null, FV = { open: false };
+  /* 최적용도와 같은 계산(hbu-calc.js + hbu-regions.js). 여기서 그린 면적을 넣는다. 금액을 낼 수 없는 지역·용도면 null이고 예전 직접 입력 방식을 쓴다 */
+  var FZ = null, feasOpen = {}, FEAS_USE = { retail: "T13", office: "T12", mixed: "T12", housing: "T01", officetel: "T11", hotel: "T07" };
   function loadFeas() {
     if (FZ) return; FZ = { ok: false };
-    Promise.all(["hbu.json", "hbu_regions_v15.json"].map(function (f) { return DC.fetchData(f).then(function (r) { return r.json(); }); })).then(function (x) { FZ = { ok: true, A: x[0].assump, Z: x[1] }; renderBiz(); }).catch(function () {});
+    Promise.all(["hbu.json", "hbu_regions_v15.json"].map(function (f) { return DC.fetchData(f).then(function (r) { if (!r.ok) throw new Error(f); return r.json(); }); })).then(function (x) { FZ = { ok: true, A: x[0].assump, Z: x[1] }; renderBiz(); }).catch(function () {});
   }
   function feasNow() {
-    loadFeas(); var M = S.M; if (!FZ.ok || !M || !S.jiga || !/업무|오피스/.test(profileOf().label)) return null;
-    var G = RE.REregion, c = G.codeOf(FZ.Z, S.pnu), reg = c && FZ.Z.regions[c]; if (!reg || G.plan(reg).value !== "point") return null;
-    var z = (S.designations || []).map(function (d) { return G.zoneName(d.name); }).filter(Boolean)[0] || "";
-    var b = S.bldg || {}, fl = +String(b.fl || "").split("/")[1] || 0;
-    if (FV.key !== S.addr) { FV.key = S.addr; var P = DC.feasPlan(S.addr) || {}; FV.cost = P.cost || null; FV.tenants = P.tenants == null ? null : P.tenants; }
-    DC.feasPlan(S.addr, { above: M.farArea, under: M.bTotal });
-    var F = DC.feas(RE.REcalc2, FZ.A, reg, { gu: reg.name, zone: z, area: S.la, gj: S.jiga, bcr: M.bcr, old: { area: b.ba, floors: fl } }, { far: M.far, above: M.farArea, under: M.bTotal, cost: FV.cost, tenants: FV.tenants });
+    loadFeas(); var M = S.M, id = FEAS_USE[(S.params && S.params.mainUse) || S.mainUse || "mixed"]; if (!FZ.ok || !M || !(M.farArea > 0) || !(S.jiga > 0) || !id) return null;
+    var G = RE.REregion, c = G.codeOf(FZ.Z, S.pnu), reg = c && FZ.Z.regions[c], z = (S.designations || []).filter(function (d) { return d.flag !== "접함" && G.ZONES.indexOf(d.name) >= 0; }).map(function (d) { return d.name; })[0] || "";
+    if (!reg || G.blocked(c, z)[id]) return null;
+    var b = S.bldg || {}, n = (S.parcels || []).length, site = { gu: reg.name, zone: z, area: M.A, gj: S.jiga, bcr: M.bcrLimit, old: n > 1 ? {} : { area: b.ba || 0, floors: +String(b.fl || "").split("/")[1] || 0 }, blocked: {} };
+    var P = DC.feasPlan(S.addr, { use: id, area: M.A, far: M.far, above: M.farArea, under: M.bTotal }) || { use: id, far: M.far, above: M.farArea, under: M.bTotal };
+    var F = DC.feas({ C: RE.REcalc2, G: G, A: FZ.A, plan: G.plan(reg), reg: reg }, site, id, M.far, DC.feasOpt(P, id, true, {}));
     return F.deal.ok ? F : null;
   }
-  function renderFeas(F) {
-    var box = $("#vs-feas"); if (!box) return; if (!F) { box.innerHTML = ""; return; }
-    var a = F.deal.area; box.innerHTML = DC.feasHtml(F, { cost: FV.cost, tenants: FV.tenants, open: FV.open, areaText: "이 화면에서 그린 연면적 " + n0(pyeong(a.total)) + "평 (지상 " + n0(pyeong(a.above)) + ", 지하 " + n0(pyeong(a.under)) + ")" });
-    $$("[data-fs]", box).forEach(function (i) { i.addEventListener("change", function () { FV[i.getAttribute("data-fs")] = i.value === "" ? null : +i.value; DC.feasPlan(S.addr, { cost: FV.cost, tenants: FV.tenants }); renderBiz(); }); });
+  // 수지 표의 줄. 화면과 보고서가 같이 쓴다: [구분, 항목, 금액(만원), 근거, 없을 때 글]
+  function bizRows(B) {
+    var p = S.params.biz, F = B.F;
+    if (!F) return [
+      ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
+      ["", "매입 취득세 등", B.taxBuy || null, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
+      ["", "매입 중개·법무", B.broker || null, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
+      ["건축비용", "건축공사비", B.buildCost, n0(B.totalP) + "평 × " + n0(B.unit) + "만원"],
+      ["", "주차설비(리프트)", B.lift || null, "-"],
+      ["", "신축 원시취득세 등", B.newTax, "(공사비+설비) × " + B.taxNewRate + "%"],
+      ["", "공사 예비비", B.reserve, "공사비 × " + p.reserve + "%"],
+      ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + p.rate + "% × " + (p.months / 12).toFixed(1) + "년" : "무차입"],
+      ["총사업비", "총사업비", B.total, "비용 합계"],
+      ["매각", "예상 매각대금", B.sell, B.hasSell ? "직접 입력" : "미입력", NO_SELL],
+      ["", "매각 비용", B.sellCost, B.hasSell ? "매각가 × " + p.sellCost + "%" : "-", NO_SELL],
+      ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]
+    ];
+    var g = { "공사비": "건축비용", "명도": "명도", "공사 대출 이자·수수료": "금융" };
+    return [["땅", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"]].concat(DC.feasRows(F, F.deal, B.buy / 1e4).map(function (x) { return [g[x[0]] || "", x[0], x[1] * 1e4 || null, x[2]]; }), [
+      ["총사업비", "총사업비", B.total, "비용 합계"],
+      ["매각", "예상 매각대금", B.sell, B.direct ? "직접 입력" : "거래 사례로 본 완공 가치"],
+      ["", "매각 비용", B.sellCost, "매각가 × " + n1(B.sellRate) + "%"],
+      ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]]);
   }
 
   function bizCalc() {
@@ -3722,40 +3740,46 @@
     var loan = (p.loan || 0) * 10000;
     var interest = loan * (p.rate / 100) * ((p.months || 0) / 12);
     var total = buy + taxBuy + broker + buildCost + lift + newTax + reserve + interest;
-    var F = S.F = feasNow();
-    if (F) { buildCost = F.deal.other.build * 1e4; total = buy * F.deal.land + F.deal.cost * 1e4; }
+    var F = feasNow(), direct = hasDirectSell(p), sellRate = p.sellCost || 0;
+    if (F) {   // 같은 계산: 금액은 억원이라 만원으로 바꾼다
+      var f = F.deal, o = f.other; totalP = pyeong(f.area.total); groundP = pyeong(f.area.above); underP = pyeong(f.area.under);
+      buildCost = o.build * 1e4; newTax = o.newTax * 1e4; reserve = o.reserve * 1e4; lift = 0; interest = (o.interest + o.fee) * 1e4 + buy * F.landFin; taxBuy = buy * F.acq; broker = 0;
+      loan = buy * F.ltvLand + (o.build + o.soft) * F.ltvBuild * 1e4; total = buy * f.land + f.cost * 1e4; sellRate = F.sellFee * 100;
+    }
     var self = total - loan;
-    var hasSell = hasDirectSell(p) || !!F;
-    var sell = hasSell ? (hasDirectSell(p) ? p.sell * 10000 : F.deal.value * 1e4) : null;
-    var sellCost = hasSell ? sell * (p.sellCost / 100) : null;
+    var hasSell = direct || !!F;
+    var sell = hasSell ? (direct ? p.sell * 10000 : F.deal.value * 1e4) : null;
+    var sellCost = hasSell ? sell * (sellRate / 100) : null;
     var hasBuy = buy > 0;
     // 매입가가 없으면 사업이익·수익률을 산정하지 않는다 (총투자만으로 계산하면 의미 없는 수익률이 나옴)
     var profit = (hasSell && hasBuy) ? sell - sellCost - total : null;
     var roi = (profit != null && total > 0) ? profit / total * 100 : null;
     var roe = (profit != null && self > 0) ? profit / self * 100 : null;
-    var bep = total / (1 - (p.sellCost || 0) / 100);
+    var bep = total / (1 - sellRate / 100);
     return {
+      F: F, direct: direct, sellRate: sellRate,
       hasBuy: hasBuy, hasSell: hasSell,
       groundP: groundP, underP: underP, totalP: totalP, buildCost: buildCost,
       buy: buy, taxBuy: taxBuy, broker: broker, newTax: newTax, reserve: reserve,
       lift: lift, loan: loan, interest: interest, total: total, self: self,
       sell: sell, sellCost: sellCost, profit: profit, roi: roi, roe: roe, bep: bep,
-      unit: p.unit || 0, taxBuyRate: p.taxBuy, brokerRate: p.broker, taxNewRate: p.taxNew
+      unit: F ? F.deal.unit : p.unit || 0, taxBuyRate: p.taxBuy, brokerRate: p.broker, taxNewRate: p.taxNew
     };
   }
 
   function renderBiz() {
     var B = bizCalc();
     if (!B) return;
-    renderFeas(S.F);
+    DC.feasDraw($("#vs-feas"), B.F, { addr: S.addr, open: feasOpen, from: "이 화면에서 그린 연면적" }, renderBiz);
+    $("#vs-biz-card").classList.toggle("uni", !!B.F);
     var M = S.M;
     var kp = $("#vs-biz-kpis");
     kp.innerHTML =
       '<div class="vs-biz-kpi"><span>총사업비</span><strong id="vs-biz-total">' + eok(B.total) + '</strong></div>' +
       (B.loan ? '<div class="vs-biz-kpi"><span>필요 자기자금</span><strong id="vs-biz-self">' + eok(B.self) + '</strong></div>' : '') +
-      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익' + (S.F ? " (거래 사례)" : "") + '</span><strong id="vs-biz-profit">' +
+      '<div class="vs-biz-kpi dark ' + (B.profit != null && B.profit < 0 ? "neg" : "") + '"><span>예상 사업이익' + (B.F && !B.direct ? " (거래 사례 기준)" : "") + '</span><strong id="vs-biz-profit">' +
         (B.profit == null ? bizNa(B) : eok(B.profit)) + '</strong></div>' +
-      (B.hasBuy && B.hasSell ? '' : '<div class="fs-label" style="grid-column:1/-1; font-weight:700; color:#7a4d00; background:#fdf1d8; border:1px solid #eddcb0; border-radius:8px; padding:6px 9px; line-height:1.45">매입가와 매각가(억원)를 입력하면 사업이익·수익률이 계산됩니다.</div>');
+      (B.hasBuy && B.hasSell || B.F ? '' : '<div class="fs-label" style="grid-column:1/-1; font-weight:700; color:#7a4d00; background:#fdf1d8; border:1px solid #eddcb0; border-radius:8px; padding:6px 9px; line-height:1.45">매입가와 매각가(억원)를 입력하면 사업이익·수익률이 계산됩니다.</div>');
 
     // 주요 수지는 바뀔 때만 짧게 카운트한다(형식은 eok 그대로)
     if (DC.countChange) {
@@ -3764,22 +3788,7 @@
       if (B.profit != null && isFinite(B.profit)) DC.countChange($("#vs-biz-profit"), B.profit, eok, { key: "vol.biz.profit" });
     }
 
-    var rows = [
-      ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
-      ["", "매입 취득세 등", B.taxBuy || null, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
-      ["", "매입 중개·법무", B.broker || null, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
-      ["건축비용", "건축공사비", B.buildCost, n0(B.totalP) + "평 × " + n0(B.unit) + "만원"],
-      ["", "주차설비(리프트)", B.lift || null, "-"],
-      ["", "신축 원시취득세 등", B.newTax, "(공사비+설비) × " + B.taxNewRate + "%"],
-      ["", "공사 예비비", B.reserve, "공사비 × " + S.params.biz.reserve + "%"],
-      ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + S.params.biz.rate + "% × " + (S.params.biz.months / 12).toFixed(1) + "년" : "무차입"],
-      ["총사업비", "총사업비", B.total, "비용 합계"],
-      ["매각", "예상 매각대금", B.sell, B.hasSell ? "직접 입력" : "미입력", NO_SELL],
-      ["", "매각 비용", B.sellCost, B.hasSell ? "매각가 × " + S.params.biz.sellCost + "%" : "-", NO_SELL],
-      ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]
-    ];
-    $("#vs-biz-card").classList.toggle("uni", !!S.F);
-    if (S.F) rows = [["땅", "매입가", B.buy || null, B.buy ? "직접 입력" : "매입가 미입력"]].concat(DC.feasRows(S.F.deal, B.buy / 1e4).map(function (x) { return ["", x[0], x[1] * 1e4 || null, x[0] === "공사비" ? n0(pyeong(S.F.deal.area.total)) + "평 × " + n0(S.F.deal.unit) + "만원" : ""]; }), [["총사업비", "총사업비", B.total, "비용 합계"], ["매각", "완공 가치", B.sell, hasDirectSell(S.params.biz) ? "직접 입력" : "거래 사례"], ["", "매각 비용", B.sellCost, ""], ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]]);
+    var rows = bizRows(B);
     $("#vs-biz-table").innerHTML =
       '<table class="vs-table" style="min-width:0"><thead><tr><th>구분</th><th>항목</th><th>금액</th><th>산출 근거</th></tr></thead><tbody>' +
       rows.map(function (r) {
@@ -3789,16 +3798,16 @@
       '</tbody></table>';
     $("#vs-biz-cnt").textContent = "항목 " + rows.length + "개";
     $("#vs-biz-ret").innerHTML =
-      '<div class="vs-def"><dt>손익분기 매각가<small class="vs-bep-note">' + (S.F ? "위 비용을 모두 넣은 값" : BEP_NOTE) + '</small></dt><dd>' + eok(B.bep) + '</dd></div>' +
+      '<div class="vs-def"><dt>손익분기 매각가<small class="vs-bep-note">' + (B.F ? "위 비용을 모두 넣은 값" : BEP_NOTE) + '</small></dt><dd>' + eok(B.bep) + '</dd></div>' +
       '<div class="vs-def"><dt>총투자 대비 수익률</dt><dd>' + (B.roi == null ? bizNa(B) : n1(B.roi) + "%") + '</dd></div>' +
       '<div class="vs-def"><dt>자기자본 수익률</dt><dd>' + (B.roe == null ? bizNa(B) : n1(B.roe) + "%") + '</dd></div>';
 
-    $("#vs-biz-note").textContent = "공사비 산정 " + n0(B.totalP) + "평 (지상 " + n0(B.groundP) + "평 " + n0(M.farArea) +
+    $("#vs-biz-note").textContent = B.F ? "공사비 단가는 지하를 포함한 연면적 " + n0(B.totalP) + "평 기준입니다. 매입가·매각가는 억원 단위이며, 부가세·소득·법인세는 반영하지 않았습니다. 매각가를 비우면 거래 사례로 본 완공 가치를 씁니다." : "공사비 산정 " + n0(B.totalP) + "평 (지상 " + n0(B.groundP) + "평 " + n0(M.farArea) +
       "㎡ / 지하 굴착 환산 " + n0(B.underP) + "평). 매입가·매각가는 억원 단위 입력이며, 부가세·소득·법인세는 반영하지 않았습니다." +
       " 예상 매각대금은 직접 넣은 값만 쓰고, 비워 두면 미입력으로 봅니다.";
 
     var basisEl = $("#biz-sell-basis");
-    if (basisEl) basisEl.textContent = "예상 매각대금: " + (B.hasSell ? "직접 입력" : "미입력");
+    if (basisEl) basisEl.textContent = "예상 매각대금: " + (B.direct ? "직접 입력" : B.F ? "거래 사례로 본 완공 가치" : "미입력");
   }
 
   function bindBiz() {
@@ -4538,20 +4547,7 @@
         rpPageFoot(4, total) + '</section>');
 
     /* ---- 5. 사업수지 ---- */
-    var bizRows = [
-      ["대상지 매입", "토지·건물 매입", B.buy || null, B.buy ? "직접 입력" : "미입력"],
-      ["", "매입 취득세 등", B.taxBuy || null, B.buy ? "매입가 × " + B.taxBuyRate + "%" : "-"],
-      ["", "매입 중개·법무", B.broker || null, B.buy ? "매입가 × " + B.brokerRate + "%" : "-"],
-      ["건축비용", "건축공사비", B.buildCost, n0(B.totalP) + "평 × " + n0(B.unit) + "만원"],
-      ["", "주차설비(리프트)", B.lift || null, "-"],
-      ["", "신축 원시취득세 등", B.newTax, "(공사비+설비) × " + B.taxNewRate + "%"],
-      ["", "공사 예비비", B.reserve, "공사비 × " + p.biz.reserve + "%"],
-      ["금융", "대출 이자", B.interest || null, B.loan ? eok(B.loan) + " × " + p.biz.rate + "% × " + (p.biz.months / 12).toFixed(1) + "년" : "무차입"],
-      ["총사업비", "총사업비", B.total, "비용 합계"],
-      ["매각", "예상 매각대금", B.sell, B.hasSell ? "직접 입력" : "미입력", NO_SELL],
-      ["", "매각 비용", B.sellCost, B.hasSell ? "매각가 × " + p.biz.sellCost + "%" : "-", NO_SELL],
-      ["손익", "예상 사업이익", B.profit, "세전", bizNa(B)]
-    ].map(function (r) {
+    var bizHtml = bizRows(B).map(function (r) {
       return '<tr><td class="g">' + (r[0] || "") + '</td><td class="l">' + r[1] + '</td><td class="b">' + (r[2] == null ? (r[4] || "—") : eok(r[2])) + '</td><td class="l note">' + esc(r[3]) + '</td></tr>';
     }).join("");
     var costItems = [
@@ -4559,6 +4555,7 @@
       { l: "신축 취득세", v: B.newTax, c: "#4f9f7b" },
       { l: "공사 예비비", v: B.reserve, c: "#7ec9a2" },
       { l: "주차설비", v: B.lift, c: "#9fc4b2" },
+      { l: "설계·명도·철거 등", v: B.F ? B.total - B.buildCost - B.newTax - B.reserve - B.interest - B.buy - B.taxBuy : 0, c: "#9fc4b2" },
       { l: "매입가·부대비", v: (B.buy + B.taxBuy + B.broker), c: "#b8862a" },
       { l: "대출 이자", v: B.interest, c: "#c9a86a" }
     ].filter(function (x) { return x.v > 0; });
@@ -4574,9 +4571,9 @@
           '<div><span>총사업비</span><b>' + eok(B.total) + '</b></div>' +
           '<div><span>필요 자기자금</span><b>' + eok(B.self) + '</b></div>' +
           '<div class="acc"><span>예상 사업이익</span><b>' + (B.profit == null ? bizNa(B) : eok(B.profit)) + '</b></div>' +
-          '<div><span>손익분기 매각가</span><b>' + eok(B.bep) + '</b><em>' + BEP_NOTE + '</em></div>' +
+          '<div><span>손익분기 매각가</span><b>' + eok(B.bep) + '</b><em>' + (B.F ? "모든 비용 포함" : BEP_NOTE) + '</em></div>' +
         '</div>' +
-        '<table class="rp-tbl rp-tbl-biz"><thead><tr><th>구분</th><th>항목</th><th>금액</th><th>산출 근거</th></tr></thead><tbody>' + bizRows + '</tbody></table>' +
+        '<table class="rp-tbl rp-tbl-biz"><thead><tr><th>구분</th><th>항목</th><th>금액</th><th>산출 근거</th></tr></thead><tbody>' + bizHtml + '</tbody></table>' +
         '<div class="rp-cols rp-cols-top">' +
           '<div class="rp-col">' +
             '<h3 class="rp-h3">비용 구성</h3>' +
@@ -4585,19 +4582,21 @@
           '<div class="rp-col">' +
             '<h3 class="rp-h3">수익성 가정</h3>' +
             '<table class="rp-tbl rp-tbl-kv"><tbody>' +
+              (B.F ? DC.feasAssume(B.F).map(function (x) { return '<tr><th>' + x[0] + '</th><td>' + x[1] + (x[2] ? ' <em class="rp-em">바꾼 값</em>' : '') + '</td></tr>'; }).join("") :
               '<tr><th>공사비 단가</th><td>' + n0(B.unit) + '만원/평 · 산정 ' + n0(B.totalP) + '평</td></tr>' +
               '<tr><th>매입 취득세율</th><td>' + B.taxBuyRate + '% (취득세 4% + 지방교육세 0.4% + 농특세 0.2%)</td></tr>' +
               '<tr><th>신축 취득세율</th><td>' + B.taxNewRate + '%</td></tr>' +
               '<tr><th>매입 중개·법무</th><td>' + B.brokerRate + '%</td></tr>' +
               '<tr><th>공사 예비비</th><td>' + p.biz.reserve + '%</td></tr>' +
               '<tr><th>대출</th><td>' + eok(B.loan) + ' · 금리 ' + p.biz.rate + '% · ' + (p.biz.months / 12).toFixed(1) + '년</td></tr>' +
-              '<tr><th>매각 비용</th><td>' + p.biz.sellCost + '%</td></tr>' +
-              '<tr><th>예상 매각대금</th><td>' + (B.hasSell ? '직접 입력 ' + eok(B.sell) : NO_SELL) + '</td></tr>' +
+              '<tr><th>매각 비용</th><td>' + p.biz.sellCost + '%</td></tr>') +
+              '<tr><th>예상 매각대금</th><td>' + (B.hasSell ? (B.direct ? '직접 입력 ' : '거래 사례 ') + eok(B.sell) : NO_SELL) + '</td></tr>' +
               '<tr><th>수익률</th><td>' + (B.roi == null ? bizNa(B) : '총투자 ' + n1(B.roi) + '% · 자기자본 ' + (B.roe == null ? "—" : n1(B.roe) + "%")) + '</td></tr>' +
             '</tbody></table>' +
           '</div>' +
         '</div>' +
-        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. ' + SELL_NOTICE + ' 매입가와 매각가를 함께 넣으면 사업이익·수익률이 계산됩니다.</p>' +
+        (B.F ? '<p class="rp-note">땅값 한도(이익 0%): 거래 사례 ' + DC.feasLimit(B.F.deal) + (B.F.inc ? ' · 임대수익 ' + DC.feasLimit(B.F.inc) : '') + '. 공사비는 지하를 포함한 연면적 ' + n0(B.totalP) + '평에 평당 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다.</p>' :
+        '<p class="rp-note">공사비는 지상 연면적 ' + n0(B.groundP) + '평과 지하 굴착 환산 ' + n0(B.underP) + '평(층고 4m 기준 근사)에 평단 ' + n0(B.unit) + '만원을 적용했습니다. 법인 중과·감면, 부가세 정산, 소득·법인세는 반영하지 않았습니다. ' + SELL_NOTICE + ' 매입가와 매각가를 함께 넣으면 사업이익·수익률이 계산됩니다.</p>') +
         rpPageFoot(5, total) + '</section>');
 
     /* ---- 6. 적용 기준 ---- */
@@ -4617,7 +4616,7 @@
           '<tr><th>높이 제한</th><td>' + (M.daylight && M.daylight.applies ? '일조권 사선제한 적용 · 필요 이격 ' + n1(M.daylightNeed || M.daylight.need) + 'm <em class="rp-em">확보 ' + n1(M.daylightGap == null ? 0 : M.daylightGap) + 'm</em>' : '용도지역 높이 제한 없음 · 가로구역별 최고높이 별도 확인') + '</td></tr>' +
           '<tr><th>일조권</th><td>건축법 제61조 (정북방향 이격거리 9m 이하 구간의 높이 제한)</td></tr>' +
           '<tr><th>주차 기준</th><td>서울특별시 주차장 설치 및 관리 조례 별표 2 · 건축법 시행령 제27조</td></tr>' +
-          '<tr><th>예상 매각대금 산출</th><td>' + (B.hasSell ? '직접 입력' : NO_SELL) + '</td></tr>' +
+          '<tr><th>예상 매각대금 산출</th><td>' + (B.direct ? '직접 입력' : B.F ? '거래 사례로 본 완공 가치(최적용도와 같은 식)' : NO_SELL) + '</td></tr>' +
         '</tbody></table>' +
         '<h3 class="rp-h3">용도지역별 상한 비교</h3>' +
         '<table class="rp-tbl"><thead><tr><th>용도지역</th><th>편입 면적(㎡ · 평)</th><th>법정 상한 (건폐/용적)</th><th>이번 적용 (건폐/용적)</th></tr></thead><tbody>' + zoneCmp + '</tbody></table>' +
@@ -4723,7 +4722,7 @@
           '<tr><th>상층부 비율</th><td>1층의 ' + p.upperRatio + '%</td><th>지하 바닥</th><td>대지의 ' + p.basementRatio + '%</td></tr>' +
           '<tr><th>주차 방식</th><td>' + (p.parkMode === "machine" ? "기계식(2단)" : p.parkMode === "under" ? "지하 자주식" : "지상 + 지하 자주식") + '</td><th>공사비 단가</th><td>' + n0(B.unit) + '만원/평</td></tr>' +
           '<tr><th>매입가</th><td>' + (B.buy ? eok(B.buy) : "미입력") + '</td><th>매각가</th><td>' + (B.hasSell ? eok(B.sell) : "미입력") + '</td></tr>' +
-          '<tr><th>대출</th><td>' + (B.loan ? eok(B.loan) + " · " + p.biz.rate + "% · " + (p.biz.months / 12).toFixed(1) + "년" : "무차입") + '</td><th>작성 기준일</th><td>' + dateStr + '</td></tr>' +
+          '<tr><th>대출</th><td>' + (B.F ? eok(B.loan) : B.loan ? eok(B.loan) + " · " + p.biz.rate + "% · " + (p.biz.months / 12).toFixed(1) + "년" : "무차입") + '</td><th>작성 기준일</th><td>' + dateStr + '</td></tr>' +
         '</tbody></table>' +
         '<h3 class="rp-h3">근거 자료</h3>' +
         '<div class="rp-src">' +
