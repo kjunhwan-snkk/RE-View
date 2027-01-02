@@ -38,6 +38,10 @@
     scripts/update_molit_db.py  매일 05:30 신규 실거래 수집 + 마스킹 지번 역추적
     scripts/dedupe_deals.py     data/deals_*.json 동일 거래 중복 정리(수동 실행)
     scripts/build_land_ppp.py   data/land_ppp.json 생성 (매일 갱신 시 자동 실행)
+    flow.js                     시장분석 맨 위 '시장 국면' 칸 (시험: node test/test_market_flow.js)
+    scripts/build_market_flow.py data/market_flow.json 생성 (매일 갱신 시 자동 실행)
+    scripts/check_market_flow.py data/market_check.json 생성 — 가격 방향을 가격검토 산식으로 대조 (매달 1일 GitHub Actions)
+    data/market_macro.json      기준금리·기업심리 (사람이 확인해 고치는 파일. 원본은 드라이브 000 DB 소스)
     scripts/subset_fonts.py     원신한 글꼴 서브셋(fonts/*-ks.woff2) + styles.css @font-face 재생성 (수동 실행)
     scripts/build_home_summary.py data/home.json 생성 (매일 갱신·중복정리 시 자동 실행, --check 로 최신 여부 확인)
     build_data.py             (과거) deals.db → data/*.json 생성 스크립트
